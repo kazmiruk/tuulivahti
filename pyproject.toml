@@ -24,6 +24,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
+  "matplotlib>=3.9",
   "pytest>=8.3",
   "pytest-recording>=0.13",
   "respx>=0.21",

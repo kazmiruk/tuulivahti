@@ -71,4 +71,4 @@ Data licences are separate from code licences and do not change the code's licen
 
 | Package | Licence | Why allowed | Approved by / date |
 |---|---|---|---|
-| | | | |
+| pillow (via matplotlib, dev only) | MIT-CMU (HPND-style, permissive) | Not on the allowlist but permissive and MIT-like; needed by matplotlib for the figure generator (M0 task 1b.4) | **Proposed by the coding agent, pending human approval** |

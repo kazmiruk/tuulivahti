@@ -62,7 +62,7 @@ jobs:
           --labels "$PR_LABELS" --pr-body "$PR_BODY"
 
   python:
-    name: Python (ruff, pytest)
+    name: Python (ruff, pytest, figures)
     runs-on: ubuntu-latest
     if: ${{ hashFiles('pyproject.toml') != '' }}
     steps:
@@ -74,3 +74,5 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: pytest
+      - name: Figures regenerate (smoke test)
+        run: python docs/images/src/make_figures.py

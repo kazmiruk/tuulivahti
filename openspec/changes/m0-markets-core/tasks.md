@@ -17,7 +17,7 @@
 - [ ] 1b.2 CI job: run docs check; fail PRs that change engine defaults, formulas or thresholds without touching an explainer or reference doc unless labelled `no-explainer-change`; verify with a test PR
   - Status: rule implemented in `tools/docs_check.py` and verified on fixtures, including a real git branch; the CI job is defined, but the test PR is pending until the GitHub remote accepts pushes (SHA-256 repository, see report).
 - [x] 1b.3 Create `docs/explainers/README.md` index; verify it lists all six planned changes
-- [ ] 1b.4 Add matplotlib to the `dev` extra; CI runs `python docs/images/src/make_figures.py` as a smoke test and the docs check verifies image references, generator coverage and captions; verify with a fixture missing an image
+- [x] 1b.4 Add matplotlib to the `dev` extra; CI runs `python docs/images/src/make_figures.py` as a smoke test and the docs check verifies image references, generator coverage and captions; verify with a fixture missing an image — verified locally (7 fixture tests; full generator run OK); CI smoke step pending first push
 
 ## 1c. Dependency policy in CI
 - [ ] 1c.1 `tools/licence_check.py`: read installed packages' licence metadata (License-Expression, classifiers) and fail on anything not in the allowlist of `docs/dependencies.md`; unknown licences fail until added to the reviewed-exceptions table; verify with a fixture environment containing a GPL package

@@ -22,7 +22,10 @@ Rules implemented here:
     or thresholds also touches an explainer or `docs/engine.md` / `docs/benchmark.md`, unless the
     PR has the label `no-explainer-change` and a one-line reason in the section "Explainer
     exemption" of its description (error otherwise; the reason is printed to the log).
-Image and caption rules are added with M0 task 1b.4. Run: `python tools/docs_check.py`.
+  - images: every `![alt](path)` points to an existing file under `docs/images/` (error);
+    every SVG in `docs/images/` is written by `docs/images/src/make_figures.py` (error);
+    every embedded figure is followed by a line that starts with an italic caption (warning).
+Run: `python tools/docs_check.py`.
 Explained in: docs/explainers/README.md and
 openspec/changes/m0-markets-core/specs/project-documentation/spec.md.
 """
@@ -51,6 +54,10 @@ REQUIRED_HEADINGS = [
 ]
 RESULTS_PLACEHOLDER = "To be filled after implementation"
 _ARCHIVE_PREFIX = re.compile(r"^\d{4}-\d{2}-\d{2}-")
+
+IMAGE_REF = re.compile(r"!\[[^\]]*\]\(([^)\s]+)\)")
+_SKIP_DIRS = {".git", ".venv", "venv", "node_modules", "spikes", "data", "cache", "reports"}
+FIGURE_GENERATOR = Path("docs") / "images" / "src" / "make_figures.py"
 
 # Files whose defaults, formulas or thresholds must stay explained (AGENTS.md, "Hard rules").
 GUARDED_PATHS = (
@@ -222,6 +229,62 @@ def check_module_docstrings(root: Path) -> list[Finding]:
     return findings
 
 
+def markdown_files(root: Path) -> list[Path]:
+    return sorted(
+        p for p in root.rglob("*.md") if not _SKIP_DIRS.intersection(p.relative_to(root).parts[:-1])
+    )
+
+
+def _resolve_image(root: Path, markdown: Path, ref: str) -> Path:
+    base = root if ref.startswith("/") else markdown.parent
+    return (base / ref.lstrip("/")).resolve()
+
+
+def check_images(root: Path) -> list[Finding]:
+    """Image references exist under docs/images/; SVGs have a generator; figures have captions."""
+    findings: list[Finding] = []
+    images_dir = (root / "docs" / "images").resolve()
+    for markdown in markdown_files(root):
+        relative = markdown.relative_to(root).as_posix()
+        lines = markdown.read_text(encoding="utf-8").splitlines()
+        for number, line in enumerate(lines, start=1):
+            for match in IMAGE_REF.finditer(line):
+                ref = match.group(1)
+                if re.match(r"[a-z]+://", ref) or "<" in ref:  # URLs and template placeholders
+                    continue
+                target = _resolve_image(root, markdown, ref)
+                where = f"{relative}:{number}"
+                if not target.is_file():
+                    findings.append(Finding("error", "image", where, f"image {ref} does not exist"))
+                elif images_dir not in target.parents:
+                    findings.append(
+                        Finding("error", "image", where, f"image {ref} must live in docs/images/")
+                    )
+                following = next((x.strip() for x in lines[number:] if x.strip()), "")
+                if not re.match(r"^\*[^*\s].*?\*", following):  # an italic span opens the line
+                    findings.append(
+                        Finding("warning", "caption", where, f"image {ref} has no italic caption")
+                    )
+    generator = root / FIGURE_GENERATOR
+    written = (
+        set(re.findall(r"""save\(\s*\w+\s*,\s*["']([^"']+)["']""", generator.read_text("utf-8")))
+        if generator.is_file()
+        else set()
+    )
+    if images_dir.is_dir():
+        for svg in sorted(images_dir.glob("*.svg")):
+            if svg.stem not in written:
+                findings.append(
+                    Finding(
+                        "error",
+                        "image",
+                        f"docs/images/{svg.name}",
+                        f"no function in {FIGURE_GENERATOR.as_posix()} writes it",
+                    )
+                )
+    return findings
+
+
 def _is_guarded(path: str) -> bool:
     return any(path == g or (g.endswith("/") and path.startswith(g)) for g in GUARDED_PATHS)
 
@@ -302,6 +365,7 @@ def run_checks(root: Path, pre_archive: str | None = None) -> list[Finding]:
             findings.append(Finding("error", "results", pre_archive, "no such active change"))
         else:
             findings += check_results_filled(target)
+    findings += check_images(root)
     findings += check_index_lists_changes(root)
     findings += check_published_explainers(root)
     if (root / "src" / "tuulivahti").is_dir():

@@ -163,6 +163,72 @@ def test_project_documentation__private_modules_are_skipped(tmp_path):
     assert docs_check.run_checks(tmp_path) == []
 
 
+def add_figure(root: Path, name: str = "fig", *, generated: bool = True, svg: bool = True) -> None:
+    images = root / "docs" / "images"
+    (images / "src").mkdir(parents=True, exist_ok=True)
+    if svg:
+        (images / f"{name}.svg").write_text("<svg/>")
+    body = f'save(fig, "{name}")\n' if generated else "pass\n"
+    (images / "src" / "make_figures.py").write_text(body)
+
+
+def with_explainer_body(root: Path, extra: str) -> None:
+    path = root / "openspec" / "changes" / "m9-fixture" / "explainer.md"
+    path.write_text(path.read_text() + "\n" + extra)
+
+
+def test_project_documentation__missing_image_is_reported_with_file_and_reference(tmp_path):
+    root = make_repo(tmp_path)
+    with_explainer_body(root, "![Gone](/docs/images/gone.svg)\n\n*Caption.*\n")
+    errors = [f for f in docs_check.run_checks(root) if f.level == "error"]
+    assert len(errors) == 1
+    assert "explainer.md" in errors[0].where and "gone.svg" in errors[0].message
+
+
+def test_project_documentation__existing_generated_image_with_caption_passes(tmp_path):
+    root = make_repo(tmp_path)
+    add_figure(root)
+    with_explainer_body(root, "![Fig](/docs/images/fig.svg)\n\n*Caption.* More text.\n")
+    assert docs_check.run_checks(root) == []
+
+
+def test_project_documentation__relative_image_path_resolves_from_the_document(tmp_path):
+    root = make_repo(tmp_path)
+    add_figure(root)
+    (root / "docs" / "engine.md").write_text("![Fig](images/fig.svg)\n\n*Caption.*\n")
+    assert docs_check.run_checks(root) == []
+
+
+def test_project_documentation__svg_without_generator_function_fails(tmp_path):
+    root = make_repo(tmp_path)
+    add_figure(root, generated=False)
+    errors = [f for f in docs_check.run_checks(root) if f.level == "error"]
+    assert [f.where for f in errors] == ["docs/images/fig.svg"]
+
+
+def test_project_documentation__image_outside_docs_images_fails(tmp_path):
+    root = make_repo(tmp_path)
+    (root / "shot.png").write_bytes(b"png")
+    with_explainer_body(root, "![Shot](/shot.png)\n\n*Caption.*\n")
+    assert "must live in docs/images" in str(docs_check.run_checks(root)[0])
+
+
+def test_project_documentation__figure_without_caption_warns(tmp_path):
+    root = make_repo(tmp_path)
+    add_figure(root)
+    with_explainer_body(root, "![Fig](/docs/images/fig.svg)\n\nPlain text, no caption.\n")
+    findings = docs_check.run_checks(root)
+    assert rules(findings, "error") == [] and rules(findings, "warning") == ["caption"]
+
+
+def test_project_documentation__template_placeholders_and_urls_are_ignored(tmp_path):
+    root = make_repo(tmp_path)
+    with_explainer_body(
+        root, "![T](/docs/images/<name>.svg)\n\n*C.*\n\n![U](https://example.org/a.png)\n\n*C.*\n"
+    )
+    assert docs_check.run_checks(root) == []
+
+
 def test_project_documentation__repository_passes_its_own_check():
     errors = [f for f in docs_check.run_checks(REPO_ROOT) if f.level == "error"]
     assert errors == [], "\n".join(map(str, errors))
