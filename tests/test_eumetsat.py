@@ -189,6 +189,25 @@ def test_amv_ingestion__product_without_vectors_in_window_is_empty(tmp_path):
     assert frame.height == 0 and frame.schema == VECTOR_SCHEMA
 
 
+def test_amv_ingestion__unreadable_message_is_skipped_and_the_rest_is_used(tmp_path, monkeypatch):
+    path = tmp_path / "p.bin"
+    path.write_bytes(product_bytes([FINLAND_LOW], [FINLAND_MID], [UPWIND_LOW]))
+    real_set = eccodes.codes_set
+    unpacked = {"n": 0}
+
+    def flaky_set(message, key, value):
+        if key == "unpack":
+            unpacked["n"] += 1
+            if unpacked["n"] == 2:  # the second message cannot be unpacked
+                raise eccodes.FunctionNotImplementedError("Function not yet implemented")
+        return real_set(message, key, value)
+
+    monkeypatch.setattr(eccodes, "codes_set", flaky_set)
+    frame = decode_bufr(path, CFG, product_id="P1", slot=SLOT, ingested=SLOT)
+    assert unpacked["n"] == 3
+    assert frame.height == 2  # messages 1 and 3 are used, message 2 is skipped
+
+
 # ------------------------------------------------------------------ counting
 
 

@@ -91,7 +91,9 @@ def decode_bufr(
     """Vectors of one product inside the configured window, as a frame in `VECTOR_SCHEMA`.
 
     Messages that do not carry the required keys are skipped; optional keys (QI2, channel) become
-    missing values. Pressure is converted from Pa to hPa.
+    missing values. Pressure is converted from Pa to hPa. A message that ecCodes cannot unpack
+    (some degraded products contain messages with zero subsets) is skipped with a warning; the
+    other messages of the product are still used.
     """
     import eccodes as ec
 
@@ -103,7 +105,15 @@ def decode_bufr(
             if message is None:
                 break
             try:
-                ec.codes_set(message, "unpack", 1)
+                try:
+                    ec.codes_set(message, "unpack", 1)
+                except Exception as exc:  # ecCodes raises several error types for broken messages
+                    log.warning(
+                        "skipping an unreadable BUFR message in product %s: %s",
+                        product_id,
+                        type(exc).__name__,
+                    )
+                    continue
                 frame = _decode_message(ec, message, window, product_id, slot, ingested)
             finally:
                 ec.codes_release(message)
