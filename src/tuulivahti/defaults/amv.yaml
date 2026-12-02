@@ -15,6 +15,10 @@
 # parallel_downloads  products downloaded at the same time during a backfill (decoding is one by one).
 # max_attempts      tries per request before the source is reported unavailable.
 # backoff_s         first pause between tries; doubles every try.
+# gate              coverage gate (design D10): a slot is covered when the decision boxes together
+#                   hold at least min_vectors vectors (low + middle layer, QI1 >= qi_min); the
+#                   satellite wind may enter the filter only if at least min_share of the slots
+#                   are covered, both inside day_hours_utc (start, end hour) and outside them.
 version: 1
 collection: "EO:EUM:DAT:0998"
 window:
@@ -37,3 +41,8 @@ min_pause_s: 1.0
 parallel_downloads: 3
 max_attempts: 4
 backoff_s: 10.0
+gate:
+  min_vectors: 5
+  min_share: 0.5
+  day_hours_utc: [8, 14]
+  decision_boxes: [finland, upwind]

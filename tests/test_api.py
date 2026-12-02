@@ -399,3 +399,11 @@ def test_demo_api__satellite_departures_series(project, client, make_frame):
         params={"start": iso(T0), "end": iso(T0 + timedelta(hours=3))},
     ).json()
     assert body["series"]["bias_mid:upwind"]["mean"] == [1.5, 3.5]
+
+
+def test_demo_api__satellite_gate_reports_the_verdict(client):
+    body = client.get("/api/v1/satellite/gate").json()
+    assert body["stored_slots"] >= 1
+    assert body["decision"]["share"] is not None
+    assert body["go"] in (True, False)
+    assert "rule" in body and body["attribution"]

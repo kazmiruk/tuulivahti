@@ -32,6 +32,8 @@ Rectangles are the counting boxes.</p>
 <canvas class="map" id="map"></canvas>
 <div class="card" id="mapInfo">Select a period with satellite data.</div>
 <div id="amvcov"></div>
+<h2>Coverage gate</h2>
+<div id="gate"></div>
 <h2>Satellite departure from the model</h2>
 <p class="lead">Observation minus ECMWF at the vector's own position, pressure and time, using the model run that was
 available when the vectors were published. Bias is the mean speed difference; RMS is the root mean square of the vector
@@ -210,7 +212,22 @@ $("slot").oninput = () => { $("slotLabel").textContent = fmtTime(slots[Number($(
 $("slot").onchange = showSlot; $("minqi").onchange = showSlot;
 for (const id of ["modelL", "lowL", "midL", "othL"]) $(id).onchange = () => drawMap(current);
 window.addEventListener("resize", () => drawMap(current));
+async function loadGate() {
+  try {
+    const g = await getJson("/satellite/gate");
+    if (!g.stored_slots) { $("gate").replaceChildren(el("p", { class: "note" }, g.note || "No satellite counts stored.")); return; }
+    const pct = (x) => x === null || x === undefined ? "-" : fmtNum(100 * x, 0) + " %";
+    const rows = [...Object.entries(g.boxes).map(([name, b]) => [name, b]), ["decision: " + g.decision_boxes.join(" + "), g.decision]]
+      .map(([name, b]) => el("tr", {}, el("td", {}, name), el("td", { class: "num" }, String(b.slots)), el("td", { class: "num" }, pct(b.share)),
+        el("td", { class: "num" }, pct(b.share_day)), el("td", { class: "num" }, pct(b.share_other)), el("td", { class: "num" }, fmtNum(b.median_vectors, 0))));
+    $("gate").replaceChildren(
+      el("p", { class: "lead" }, `Verdict: ${g.go ? "GO" : "NO-GO"}. ${g.rule}. Stored slots ${g.stored_slots}, slots without a product ${g.missing_slots}.`),
+      table(["Area", "Slots", "Covered", `Covered ${g.day_hours_utc[0]}-${g.day_hours_utc[1]} UTC`, "Covered other hours", "Median vectors"], rows));
+  } catch (error) { showError($("gate"), error); }
+}
+
 (async () => {
+  loadGate();
   try { geo = await (await fetch("vendor/nordics.geojson")).json(); } catch (e) { geo = null; }
   await setDefaults(); await loadCurve().catch((e) => showError($("curve"), e)); await loadChain();
 })();

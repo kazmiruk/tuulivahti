@@ -38,6 +38,7 @@ from tuulivahti.config import (
 from tuulivahti.data.catalog import Catalog, load_catalog
 from tuulivahti.data.store import Store
 from tuulivahti.data.vectors import VectorStore
+from tuulivahti.engine.amv_gate import run_gate
 from tuulivahti.engine.departures import slot_departures, summarise
 from tuulivahti.engine.job import read_fits
 from tuulivahti.engine.nowcast import MonthFit, build_observations
@@ -723,6 +724,32 @@ class Access:
             "qi_min": self.amv_cfg.qi_min,
             "attribution": attribution_for({"eumetsat"}),
         }
+
+    def satellite_gate(self) -> dict[str, Any]:
+        """The coverage gate over all stored counts (cached; the rule of `vahti coverage`)."""
+
+        def build() -> dict[str, Any]:
+            con = self.connect()
+            try:
+                rows = con.execute(
+                    "SELECT min(ts_start_utc), max(ts_start_utc) FROM series "
+                    "WHERE key IN ('amv_count_low', 'amv_count_mid')"
+                ).fetchall()
+                bounds = rows[0] if rows else None
+                if bounds is None or bounds[0] is None:
+                    return {"stored_slots": 0, "go": False, "note": "no AMV counts stored"}
+                result = run_gate(
+                    con,
+                    self.amv_cfg,
+                    start=bounds[0].astimezone(UTC),
+                    end=bounds[1].astimezone(UTC) + timedelta(minutes=30),
+                )
+            finally:
+                con.close()
+            result["attribution"] = attribution_for({"eumetsat"})
+            return result
+
+        return self.cached("satellite_gate", 600.0, build)
 
     def satellite_slots(self, start: datetime, end: datetime) -> list[int]:
         files = sorted(self.vectors.root.glob("*/*.parquet")) if self.vectors.root.is_dir() else []

@@ -427,3 +427,46 @@ def departures(
         now=now,
     )
     typer.echo(f"slots={result.slots} without_model_run={result.no_run} rows={result.rows}")
+
+
+@app.command()
+def coverage(
+    path: PathOption = Path("."),
+    start: Annotated[
+        str | None,
+        typer.Option("--from", help="First day, YYYY-MM-DD (UTC); default: 30 days ago."),
+    ] = None,
+    end: Annotated[
+        str | None, typer.Option("--to", help="Stop before this day (default: now).")
+    ] = None,
+) -> None:
+    """Satellite coverage gate: share of slots with enough wind vectors; writes amv_gate.json."""
+    from tuulivahti.config import load_amv_config
+    from tuulivahti.engine.amv_gate import run_gate
+
+    paths, _catalog, store, _plugins = _open_project(path)
+    now = datetime.now(UTC)
+    first = (
+        _day(start)
+        if start
+        else (now - timedelta(days=30)).replace(hour=0, minute=0, second=0, microsecond=0)
+    )
+    last = _day(end) if end else now
+    con = store.connect()
+    try:
+        result = run_gate(
+            con,
+            load_amv_config(paths.config_dir / "amv.yaml"),
+            start=first,
+            end=last,
+            out=paths.data_dir / "nowcast" / "amv_gate.json",
+        )
+    finally:
+        con.close()
+    decision = result["decision"]
+    typer.echo(
+        f"slots stored={result['stored_slots']} missing={result['missing_slots']} "
+        f"covered share={decision['share']} day={decision['share_day']} "
+        f"other={decision['share_other']} go={result['go']}"
+    )
+    typer.echo(result["rule"])

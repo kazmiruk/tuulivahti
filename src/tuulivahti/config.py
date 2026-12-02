@@ -145,6 +145,23 @@ class AmvBox(BaseModel):
         )
 
 
+class AmvGate(BaseModel):
+    """Coverage gate for using satellite winds as a second observation (design D10)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    min_vectors: int = Field(default=5, ge=1)
+    min_share: float = Field(default=0.5, gt=0, le=1)
+    day_hours_utc: tuple[int, int] = (8, 14)
+    decision_boxes: list[str] = ["finland", "upwind"]
+
+    @model_validator(mode="after")
+    def _hours(self) -> AmvGate:
+        if not 0 <= self.day_hours_utc[0] < self.day_hours_utc[1] <= 24:
+            raise ValueError("day_hours_utc must be ascending hours inside 0..24")
+        return self
+
+
 class AmvConfig(BaseModel):
     """Settings from `config/amv.yaml` (what the eumetsat plugin keeps and counts)."""
 
@@ -165,12 +182,16 @@ class AmvConfig(BaseModel):
     parallel_downloads: int = Field(default=3, ge=1, le=6)
     max_attempts: int = Field(default=4, ge=1)
     backoff_s: float = Field(default=10.0, ge=0)
+    gate: AmvGate = AmvGate()
 
     @model_validator(mode="after")
     def _boxes_inside_window(self) -> AmvConfig:
         for name, box in self.boxes.items():
             if not self.window.contains(box):
                 raise ValueError(f"box '{name}' lies outside the window")
+        for name in self.gate.decision_boxes:
+            if name not in self.boxes:
+                raise ValueError(f"gate box '{name}' is not a configured box")
         if self.layers_hpa[0] <= self.layers_hpa[1]:
             raise ValueError("layers_hpa must list the lower limit (higher pressure) first")
         return self
