@@ -1,0 +1,39 @@
+# Meteosat-12 FCI atmospheric motion vectors (AMV): what the eumetsat plugin keeps and counts.
+# Explained in: openspec/changes/m6-demo-prototype/design.md (D10) and specs/satellite-winds/spec.md.
+#
+# collection        EUMETSAT Data Store collection of the FCI AMV product (BUFR, half-hourly).
+# window            vectors outside this lat/lon window are dropped when a product is decoded;
+#                   it must contain every box below.
+# boxes             areas the coverage counts are made for (decimal degrees, lon east positive):
+#                   finland = the area of the wind fleet, upwind = where the weather comes from
+#                   (west and south-west), control = a lower-latitude area of known good coverage.
+# qi_min            vectors with quality indicator QI1 (percent) below this are not counted.
+# layers_hpa        pressure limits in hPa: "low" is below the first limit (pressure above 850 hPa
+#                   means near the surface, i.e. wind-turbine heights), "mid" is between the two.
+# slot_minutes      nominal spacing of products.
+# min_pause_s       pause after each download (per connection).
+# parallel_downloads  products downloaded at the same time during a backfill (decoding is one by one).
+# max_attempts      tries per request before the source is reported unavailable.
+# backoff_s         first pause between tries; doubles every try.
+version: 1
+collection: "EO:EUM:DAT:0998"
+window:
+  lat: [49.0, 73.0]
+  lon: [-12.0, 42.0]
+boxes:
+  finland:
+    lat: [59.0, 71.0]
+    lon: [19.0, 32.0]
+  upwind:
+    lat: [55.0, 72.0]
+    lon: [-10.0, 19.0]
+  control:
+    lat: [50.0, 55.0]
+    lon: [10.0, 25.0]
+qi_min: 60
+layers_hpa: [850.0, 600.0]
+slot_minutes: 30
+min_pause_s: 1.0
+parallel_downloads: 3
+max_attempts: 4
+backoff_s: 10.0

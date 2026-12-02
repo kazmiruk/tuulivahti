@@ -1,0 +1,99 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  no-tracked-data:
+    name: No tracked data or secrets
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fail if data, cache, reports or .env are tracked
+        run: |
+          tracked=$(git ls-files | grep -E '^(data|cache|reports)/|(^|/)\.env$' || true)
+          if [ -n "$tracked" ]; then
+            echo "Tracked files that must stay local:"; echo "$tracked"; exit 1
+          fi
+
+  openspec:
+    name: OpenSpec validation
+    runs-on: ubuntu-latest
+    env:
+      OPENSPEC_TELEMETRY: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: npm install -g @fission-ai/openspec@2.2.0
+      - name: Validate every change and the merged specs
+        run: |
+          for c in openspec/changes/m*; do openspec validate "$(basename "$c")" --strict; done
+          if [ -d openspec/specs ] && [ -n "$(ls -A openspec/specs)" ]; then
+            openspec validate --specs --strict
+          fi
+
+  docs:
+    name: Docs check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Explainers, indexes and module docstrings
+        run: python tools/docs_check.py
+      - name: Explainer sync (pull requests only)
+        if: github.event_name == 'pull_request'
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: >
+          python tools/docs_check.py --base "origin/${{ github.base_ref }}"
+          --labels "$PR_LABELS" --pr-body "$PR_BODY"
+
+  python:
+    name: Python (ruff, pytest, figures)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install from the lock file
+        run: |
+          pip install --require-hashes -r requirements.lock
+          pip install --no-deps -e .
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: pytest
+      - name: Figures regenerate (smoke test)
+        run: python docs/images/src/make_figures.py
+
+  dependencies:
+    name: Dependencies (licences, pip-audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install from the lock file
+        run: |
+          pip install --require-hashes -r requirements.lock
+          pip install --no-deps -e .
+      - name: Licence policy (docs/dependencies.md)
+        run: python tools/licence_check.py
+      - name: Known vulnerabilities
+        run: |
+          pip install pip-audit
+          pip-audit -r requirements.lock --disable-pip

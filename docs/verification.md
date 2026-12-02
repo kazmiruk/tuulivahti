@@ -64,6 +64,7 @@ flowchart LR
 1. Poll every 10 minutes for 3 days and log when each run first appears:
    ```python
    from ecmwf.opendata import Client
+
    for src in ["ecmwf", "aws"]:
        c = Client(source=src)
        print(src, c.latest(type="fc", step=0, param="100u"))
@@ -85,13 +86,21 @@ flowchart LR
 Use plain WFS requests (no `fmiopendata`: it is GPL-3.0+, see `docs/dependencies.md`):
 ```python
 import httpx, re
+
 WFS = "https://opendata.fmi.fi/wfs"
-q = {"service": "WFS", "version": "2.0.0", "request": "getFeature",
-     "storedquery_id": "fmi::forecast::harmonie::surface::grid",
-     "starttime": "2026-12-02T00:00:00Z", "endtime": "2026-12-04T00:00:00Z"}
+q = {
+    "service": "WFS",
+    "version": "2.0.0",
+    "request": "getFeature",
+    "storedquery_id": "fmi::forecast::harmonie::surface::grid",
+    "starttime": "2026-12-02T00:00:00Z",
+    "endtime": "2026-12-04T00:00:00Z",
+}
 xml = httpx.get(WFS, params=q, timeout=60).text
 open("spikes/output/v4_meps.xml", "w").write(xml)
-print(sorted(set(re.findall(r"<gml:timePosition>([^<]+)</gml:timePosition>", xml))))  # run/result times
+print(
+    sorted(set(re.findall(r"<gml:timePosition>([^<]+)</gml:timePosition>", xml)))
+)  # run/result times
 print(len(re.findall(r"fileReference>", xml)), "GRIB file references")
 ```
 Repeat daily for 3 days; record which runs disappear and when. Download one referenced GRIB and inspect parameters and levels with eccodes (`grib_ls`). List all stored queries with `request=describeStoredQueries` if names have changed.
@@ -105,9 +114,10 @@ Repeat daily for 3 days; record which runs disappear and when. Download one refe
 2. Download 7 days of Meteosat-12 FCI AMVs (collection EO:EUM:DAT:0998):
    ```python
    import eumdac, datetime as dt
+
    token = eumdac.AccessToken((KEY, SECRET))
    coll = eumdac.DataStore(token).get_collection("EO:EUM:DAT:0998")
-   for p in coll.search(dtstart=dt.datetime(2026,11,25), dtend=dt.datetime(2026,12,2)):
+   for p in coll.search(dtstart=dt.datetime(2026, 11, 25), dtend=dt.datetime(2026, 12, 2)):
        with p.open() as fsrc, open(f"amv/{p}.bin", "wb") as fdst:
            fdst.write(fsrc.read())
    ```
@@ -139,9 +149,15 @@ Repeat daily for 3 days; record which runs disappear and when. Download one refe
 **How.**
 ```python
 import httpx, re
-q = {"service": "WFS", "version": "2.0.0", "request": "getFeature",
-     "storedquery_id": "fmi::observations::weather::sounding::multipointcoverage",
-     "starttime": "2026-11-01T00:00:00Z", "endtime": "2026-11-08T00:00:00Z"}
+
+q = {
+    "service": "WFS",
+    "version": "2.0.0",
+    "request": "getFeature",
+    "storedquery_id": "fmi::observations::weather::sounding::multipointcoverage",
+    "starttime": "2026-11-01T00:00:00Z",
+    "endtime": "2026-11-08T00:00:00Z",
+}
 xml = httpx.get("https://opendata.fmi.fi/wfs", params=q, timeout=120).text
 open("spikes/output/v6_soundings.xml", "w").write(xml)
 print(sorted(set(re.findall(r"<gml:name[^>]*>([^<]+)</gml:name>", xml))))  # stations
@@ -185,6 +201,27 @@ Query month by month (responses are large); count launches per station; check th
 **Decision.** Fee term in settlement.
 **Effort.** 30 minutes.
 
+## V14. Is the 100 m wind a good stand-in for hub height, and is a fixed set of points enough?
+**Question.** Finnish wind turbines have hub heights of roughly 100–170 m (assumption). Is IFS 100 m wind close enough to hub-height wind for a fleet-level correction, and do about a dozen capacity-weighted points reproduce fleet production well?
+**Why.** The prototype `m6-demo-prototype` uses the 100 m wind as background and a handful of points instead of the park registry (M1).
+**How.** For 2025, sample IFS 100 m wind at the configured points, weight by assumed capacity shares, and compare with Fingrid actual production divided by capacity (correlation, bias by wind speed, error after a monotone fit). Check hub heights in the Energy Authority register (V10) when available.
+**Decision.** Keep the 100 m wind (or add a power-law factor to the median hub height); refine points and weights; whether the registry (M1) must come before a public demo.
+**Effort.** 3 hours.
+
+## V15. Can production be inverted to an effective wind speed?
+**Question.** How often is the fleet in the range where the production-to-wind mapping is steep enough to invert (about 10–85 % of capacity), and how much do curtailment and outages distort it?
+**Why.** The Kalman update uses the wind implied by actual production as its observation.
+**How.** From the V14 sample, mark the share of intervals outside the invertible range by season; compare production with the fitted curve around negative day-ahead prices and large outages (UMM, when available).
+**Decision.** Observation variance inflation outside the range; whether updates are skipped there.
+**Effort.** 3 hours.
+
+## V16. Publication lag of Fingrid actual production
+**Question.** How long after the end of an interval is its actual value available through the API (datasets 75 and 181)?
+**Why.** The as-of guard treats an observation as known at `ts_end_utc + lag`; the nowcast cutoff must respect the real lag.
+**How.** From the collector's live runs, compare the newest interval's end with the fetch time for several days; record median and maximum.
+**Decision.** `observation_lag` in `config/` for each actual series.
+**Effort.** 1 hour, after a day of live data.
+
 ---
 
 ## Results log
@@ -193,18 +230,21 @@ Query month by month (responses are large); count launches per station; check th
 |---|---|---|---|---|
 | V1 | 2026-12-02 | Endpoint `/api/datasets/{id}/data`; params `startTime`, `endTime`, `format`, `pageSize` (max 20 000), `page`; rows = `datasetId, startTime, endTime, value` only, no publication time; UTC ISO with ms; newest first; only page 1 has `nextPage`/`lastPage`; no rate-limit headers. A 3-min series 2024–2026 is ~511 k rows ≈ 26 requests. | Backfill chunks of up to 20 000 rows (e.g. 41 days of 3-min data) looped on `lastPage`; count requests client-side; snapshots are required for 245 (no issue time in rows). | `spikes/v1_fingrid_api.py` |
 | V2 | | | | |
-| V3 | | | | |
+| V3 | 2026-12-02 | Partial. The AWS mirror `s3://ecmwf-forecasts` (public HTTP, no key) holds IFS runs 00/06/12/18 UTC back to at least 2024-03 (0.25° `oper` listed for 2024-03-01, 2024-06-01, 2025-01-01, 2026-01-01, 2026-11-25; 0.1° `ifs/0p1` appears in 2026). Per run one GRIB2 file plus a JSON-lines `.index` per step (every 3 h to 144 h, then every 6 h to 360 h); single messages can be fetched by HTTP byte range (the 100 m u or v field is about 1.3 MB). 100u/100v are present in the 0.25° `oper` index of 2025-01-01; 2024-06-01 showed only 10u/10v/2t in the `0p4-beta` stream; the 0.25° indexes of 2024 were not read (HTTP 503 SlowDown). Object `LastModified` is the upload time: 00 UTC run 2024-03-01 06:46, 2024-06-01 07:55, 2025-01-01 08:34, 2026-01-01 and 2026-11-25 07:34 UTC; all steps of a run appear within about 30 s. The bucket throttles bursts with 503 SlowDown. | Replay window for ECMWF-based variants starts 2025-01-01 (100 m wind verified there); `issued_at_utc` = object upload time (conservative: nothing used before it exists); backfill sequentially with at most one request per second and backoff. Portal polling, availability of late steps and 2024 parameters remain open. | `spikes/v3_ecmwf_archive.py` |
 | V4 | | | | |
-| V5a | | | | |
-| V5b | | | | |
+| V5a | 2026-12-02 | Sample of 47 half-hourly Meteosat-12 FCI AMV products from 2026-11-25..12-02 (every 7th product, all times of day; early December, one week only). Each product is ~24 MB BUFR, whole disc, ~90 messages x 5000 vectors, with pressure (Pa), speed, direction, u, v, two quality indices (`percentConfidence` #1 and #2), channel, cloud-top height. Finland box 59–71°N 19–32°E, QI1 >= 60: about 130 vectors per slot, but about 90 % are above 600 hPa (113 per slot by day, 118 in other hours); 700–850 hPa: 3.4 and 2.4 per slot; below 850 hPa (>850 hPa): 9.5 by day and 1.3 in other hours. Upwind box 55–72°N 10°W–19°E: >850 hPa 157 by day, 25 in other hours. Gate proxy (>= 5 vectors with QI1 >= 60 at pressure > 600 hPa per slot): Finland alone 49 % of slots (day 62 %, other hours 44 %); Finland + upwind 94 % (day 100 %, other hours 91 %). The AMV day/night flag is missing in part of the messages and was replaced by a 08–14 UTC split. | Preliminary go for the prototype: a satellite departure over Finland plus the upwind box and a map are feasible; over Finland alone the low-level coverage is marginal and falls to about one vector per slot below 850 hPa outside daylight. AMVs are layer winds, not 100 m winds, so the value for production forecasts is decided by the hold-out comparison (M6 task 2b.5), not by density. Needs four weeks and other seasons before the M2 gate is final (thresholds in `m2-satellite-inputs/design.md` D4 are per cluster, this is a box proxy). | `spikes/v5_amv_density.py` |
+| V5b | 2026-12-02 | Archive in the Data Store collection EO:EUM:DAT:0998 starts on 2025-01-27 (21 products that day; 0 products on probed days 2023-01-10, 2024-01-10, 2025-01-10 and 2025-01-19..26; 44–49 products per day from 2025-02-16). Product metadata has an `ingested` time: median 29 min, range 27–30 min after the nominal 30-minute slot time (47 products). | Replay window for AMVs from 2025-01-27 (about 22 months, compatible with the ECMWF replay from 2025-01-01); `issued_at_utc` = the Data Store `ingested` time of the product (archive products carry it as well, to be confirmed on an older product in task 2b.1). Live latency over days (V5c) not yet measured. | `spikes/v5_amv_density.py` |
 | V5c | | | | |
 | V5d | | | | |
 | V5e | | | | |
 | V6 | | | | |
 | V7 | | | | |
-| V8 | | | | |
-| V9 | | | | |
+| V8 | 2026-12-02 | ENTSO-E A44, bidding zone FI, is `PT60M` (23–24 points) for delivery days up to 30 Sep 2025 (UTC interval starting 30 Sep 22:00) and `PT15M` (96 points) from 1 Oct 2025 (interval starting 30 Sep 22:00 UTC, i.e. Helsinki midnight). Positions are 1-based; time = period start + (position − 1) × resolution in UTC. The curve type is `A03` (variable sized block): a position whose price equals the previous one is omitted (delivery 3 and 4 Oct 2025 showed 23 and 16 omitted positions, each repeating its predecessor; first read as source gaps, corrected the same day). After filling, 2025-10-02..04 has all 288 quarters and 9 Oct–8 Nov 2026 has 2 884 (2 880 + 4 for the 25-hour day of 25 Oct). HTTP 599 gateway timeouts occur and are retried. Unit `EUR`/`MWH`. | `parse_day_ahead` keeps the native resolution per row, fills omitted positions of an A03 curve with the previous price, reports positions missing on any other curve (or before the first point) as gaps, never as zeros, and rejects other units or resolutions. Redistribution terms still V9. | `spikes/v8_entsoe_dayahead.py`, `src/tuulivahti/sources/entsoe.py` |
+| V9 | | Open: the ENTSO-E Transparency Platform terms are not read yet and the token holder has not confirmed redistribution. | Until closed: ENTSO-E raw series are not published (the licence entry in code says so); derived results only. The API and UI (M6) must check this flag before serving raw ENTSO-E rows. | |
 | V10 | | | | |
 | V11 | | | | |
 | V12 | | | | |
 | V13 | 2026-12-02 | FI Imbalance Fee = 1.15 (assumed €/MWh) since 2021-11-01, no changes through 2026; Regulation Imbalance Fee 1.15 since 2025-06-05; Hourly Imbalance Fee ended 2025-10-01; Volume Fee varies 0–1.73 and is not tied to forecast error. | Settlement fee term = 1.15 €/MWh, read from the eSett history as a config default; Volume Fee excluded (assumption, applies to volumes regardless of forecast error and is the same for all variants). Unit to confirm against the eSett price list. | `spikes/v13_esett_fee.py` |
+| V14 | | | | |
+| V15 | | | | |
+| V16 | 2026-12-02 | 20 samples, 90 s apart, one 30-minute window (daytime, UTC 08:00–08:30): dataset 181 (3 min) newest interval ends median 271 s, max 360 s before the fetch; dataset 75 (15 min) median 895 s, max 1304 s. | `observation_lag` defaults: 6 min for 181 and 22 min for 75 (rounded up from the maxima). Short single window; re-measure over a full day on the VM before M6 task 0.2 is ticked. | `spikes/v16_actual_lag.py` |

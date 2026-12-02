@@ -1,0 +1,25 @@
+# Settings for `vahti update` and `vahti backfill` (defaults live here, not in code).
+#
+# update_overlap_hours  how far before the newest stored row an update re-fetches, so that late
+#                       corrections of recent values are picked up
+# future_hours          how far past "now" an update asks, to catch forecasts published ahead
+#                       (e.g. the day-ahead wind forecast for tomorrow)
+# min_interval_s        an update never asks the same series more often than this ...
+# cadence_tolerance_s   ... or more often than its native resolution minus this tolerance, so a
+#                       15-minute series is fetched every 15 minutes even when runs jitter
+#
+# Used by `vahti quality`:
+# gap_intervals         a gap is reported when more than this many consecutive intervals are missing
+# snapshot_gap_s        a snapshot series has a cadence gap when two snapshots are further apart
+# retired_factor        a series is "possibly retired" when its newest interval ended more than
+#                       this many native resolutions ago
+# max_listed_gaps       gaps listed per series (the rest are only counted)
+version: 1
+update_overlap_hours: 24
+future_hours: 36
+min_interval_s: 300
+cadence_tolerance_s: 90
+gap_intervals: 2
+snapshot_gap_s: 1800
+retired_factor: 10
+max_listed_gaps: 20

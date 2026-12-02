@@ -1,0 +1,283 @@
+"""Project paths and environment handling.
+
+Purpose: resolve where data, cache, reports and config live, reading `VAHTI_DATA_DIR` and
+`VAHTI_CACHE_DIR` from the real environment first and from the project's `.env` second.
+Inputs: project root directory; environment variables; optional `<root>/.env`.
+Outputs: `ProjectPaths` (absolute paths), `read_env()` (a plain dict; nothing is written to
+`os.environ`, and credentials are never logged) and `IngestConfig` from `config/ingest.yaml`
+(update cadence, backfill and quality-report thresholds) and `SettleConfig` from
+`config/settle.yaml` (fee, spread, lead time, series keys and variant definitions).
+Explained in: docs/architecture.md (Storage) and docs/sources.md (credentials come from `.env`).
+"""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Mapping
+from datetime import date
+from pathlib import Path
+
+import yaml
+from dotenv import dotenv_values
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+DEFAULT_DATA_DIR = "data"
+DEFAULT_CACHE_DIR = "cache"
+DEFAULT_REPORTS_DIR = "reports"
+DEFAULT_CONFIG_DIR = "config"
+
+
+class ProjectPaths(BaseModel):
+    """Absolute directories used by the project."""
+
+    root: Path
+    config_dir: Path
+    data_dir: Path
+    cache_dir: Path
+    reports_dir: Path
+
+
+def read_env(root: Path, environ: Mapping[str, str] | None = None) -> dict[str, str]:
+    """Merge `<root>/.env` with the environment; real environment variables win."""
+    values: dict[str, str] = {k: v for k, v in dotenv_values(root / ".env").items() if v}
+    values.update(os.environ if environ is None else environ)
+    return values
+
+
+def _resolve(root: Path, value: str | None, default: str) -> Path:
+    path = Path(value.strip() if value and value.strip() else default).expanduser()
+    return path if path.is_absolute() else (root / path).resolve()
+
+
+def resolve_paths(root: Path, env: Mapping[str, str] | None = None) -> ProjectPaths:
+    """Resolve project directories; relative values are relative to `root`."""
+    root = root.resolve()
+    env = read_env(root) if env is None else env
+    return ProjectPaths(
+        root=root,
+        config_dir=root / DEFAULT_CONFIG_DIR,
+        data_dir=_resolve(root, env.get("VAHTI_DATA_DIR"), DEFAULT_DATA_DIR),
+        cache_dir=_resolve(root, env.get("VAHTI_CACHE_DIR"), DEFAULT_CACHE_DIR),
+        reports_dir=root / DEFAULT_REPORTS_DIR,
+    )
+
+
+class IngestConfig(BaseModel):
+    """Settings from `config/ingest.yaml`."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    version: int = 1
+    update_overlap_hours: int = Field(default=24, ge=0)
+    future_hours: int = Field(default=36, ge=0)
+    min_interval_s: int = Field(default=300, ge=0)
+    cadence_tolerance_s: int = Field(default=90, ge=0)
+    gap_intervals: int = Field(default=2, ge=0)
+    snapshot_gap_s: int = Field(default=1800, gt=0)
+    retired_factor: int = Field(default=10, gt=0)
+    max_listed_gaps: int = Field(default=20, gt=0)
+
+
+def load_ingest_config(path: Path) -> IngestConfig:
+    if not Path(path).is_file():
+        return IngestConfig()
+    return IngestConfig.model_validate(yaml.safe_load(Path(path).read_text("utf-8")) or {})
+
+
+class EcmwfPoint(BaseModel):
+    """A sampling point of the ECMWF fields (assumed capacity share: V14)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    id: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=360)
+    share: float = Field(default=0.0, ge=0)
+
+
+class EcmwfConfig(BaseModel):
+    """Settings from `config/ecmwf.yaml` (what and how the ecmwf plugin collects)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    version: int = 1
+    base_url: str = "https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com"
+    stream: str = "ifs/0p25/oper"
+    run_hours: list[int] = [0, 6, 12, 18]
+    backfill_run_hours: list[int] = [0, 12]
+    recent_hours: int = Field(default=48, ge=0)
+    steps_h: list[int] = [0, 3, 6, 9, 12, 15, 18, 21, 24, 27]
+    params: list[str] = ["100u", "100v", "10u", "10v", "2t"]
+    backfill_params: list[str] = ["100u", "100v"]
+    step_interval_s: int = Field(default=10800, gt=0)
+    min_interval_s: float = Field(default=1.0, ge=0)
+    max_attempts: int = Field(default=5, ge=1)
+    backoff_s: float = Field(default=5.0, ge=0)
+    points: list[EcmwfPoint] = []
+
+
+def load_ecmwf_config(path: Path) -> EcmwfConfig:
+    if not Path(path).is_file():
+        return EcmwfConfig()
+    return EcmwfConfig.model_validate(yaml.safe_load(Path(path).read_text("utf-8")) or {})
+
+
+class AmvBox(BaseModel):
+    """A latitude/longitude rectangle in decimal degrees (longitude east positive)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    lat: tuple[float, float]
+    lon: tuple[float, float]
+
+    @model_validator(mode="after")
+    def _ordered(self) -> AmvBox:
+        if self.lat[0] >= self.lat[1] or self.lon[0] >= self.lon[1]:
+            raise ValueError("box limits must be ascending (south < north, west < east)")
+        return self
+
+    def contains(self, other: AmvBox) -> bool:
+        return (
+            self.lat[0] <= other.lat[0]
+            and other.lat[1] <= self.lat[1]
+            and self.lon[0] <= other.lon[0]
+            and other.lon[1] <= self.lon[1]
+        )
+
+
+class AmvConfig(BaseModel):
+    """Settings from `config/amv.yaml` (what the eumetsat plugin keeps and counts)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    version: int = 1
+    collection: str = "EO:EUM:DAT:0998"
+    window: AmvBox = AmvBox(lat=(49.0, 73.0), lon=(-12.0, 42.0))
+    boxes: dict[str, AmvBox] = {
+        "finland": AmvBox(lat=(59.0, 71.0), lon=(19.0, 32.0)),
+        "upwind": AmvBox(lat=(55.0, 72.0), lon=(-10.0, 19.0)),
+        "control": AmvBox(lat=(50.0, 55.0), lon=(10.0, 25.0)),
+    }
+    qi_min: float = Field(default=60.0, ge=0, le=100)
+    layers_hpa: tuple[float, float] = (850.0, 600.0)
+    slot_minutes: int = Field(default=30, gt=0)
+    min_pause_s: float = Field(default=1.0, ge=0)
+    parallel_downloads: int = Field(default=3, ge=1, le=6)
+    max_attempts: int = Field(default=4, ge=1)
+    backoff_s: float = Field(default=10.0, ge=0)
+
+    @model_validator(mode="after")
+    def _boxes_inside_window(self) -> AmvConfig:
+        for name, box in self.boxes.items():
+            if not self.window.contains(box):
+                raise ValueError(f"box '{name}' lies outside the window")
+        if self.layers_hpa[0] <= self.layers_hpa[1]:
+            raise ValueError("layers_hpa must list the lower limit (higher pressure) first")
+        return self
+
+
+def load_amv_config(path: Path) -> AmvConfig:
+    if not Path(path).is_file():
+        return AmvConfig()
+    return AmvConfig.model_validate(yaml.safe_load(Path(path).read_text("utf-8")) or {})
+
+
+class NowcastConfig(BaseModel):
+    """Settings from `config/nowcast.yaml` (see the comments in that file)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    version: int = 1
+    observation_key: str = "wind_actual_3m"
+    min_rows_per_interval: int = Field(default=3, ge=1)
+    capacity_key: str = "wind_capacity_fcst_basis"
+    observation_lag_s: int = Field(default=360, ge=0)
+    cycle_minutes: int = Field(default=15, gt=0)
+    lead_max_min: int = Field(default=360, gt=0)
+    lead_step_min: int = Field(default=15, gt=0)
+    store_leads_min: list[int] = [30, 60, 120, 180, 240, 360]
+    replay_start: date = date(2025, 1, 1)
+    train_months: int = Field(default=6, ge=1)
+    min_train_days: int = Field(default=25, ge=1)
+    holdout_months: int = Field(default=2, ge=0)
+    bin_width: float = Field(default=0.5, gt=0)
+    min_per_bin: int = Field(default=20, ge=1)
+    min_samples: int = Field(default=2000, ge=1)
+    invertible_low: float = Field(default=0.10, ge=0, le=1)
+    invertible_high: float = Field(default=0.85, ge=0, le=1)
+    tau_grid_min: list[float] = [45, 90, 180, 360, 720]
+    sigma_y_grid: list[float] = [0.01, 0.02, 0.04]
+    sigma_obs_floor: float = Field(default=0.3, gt=0)
+    tune_leads_min: list[int] = [60, 180]
+    tune_stride_cycles: int = Field(default=4, ge=1)
+    quantile_z: float = Field(default=1.2816, gt=0)
+    max_obs_sigma_factor: float = Field(default=3.0, gt=0)
+
+    @model_validator(mode="after")
+    def _consistent(self) -> NowcastConfig:
+        leads = self.leads_min
+        for name, chosen in (
+            ("store_leads_min", self.store_leads_min),
+            ("tune_leads_min", self.tune_leads_min),
+        ):
+            if not set(chosen) <= set(leads):
+                raise ValueError(f"{name} must be among the forecast leads")
+        if self.invertible_low >= self.invertible_high:
+            raise ValueError("invertible_low must be below invertible_high")
+        return self
+
+    @property
+    def leads_min(self) -> list[int]:
+        return list(range(self.lead_step_min, self.lead_max_min + 1, self.lead_step_min))
+
+
+def load_nowcast_config(path: Path) -> NowcastConfig:
+    if not Path(path).is_file():
+        return NowcastConfig()
+    return NowcastConfig.model_validate(yaml.safe_load(Path(path).read_text("utf-8")) or {})
+
+
+class SettleKeys(BaseModel):
+    """Catalogue keys that settlement reads."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    actual: str = "wind_actual_15m"
+    capacity: str = "wind_capacity_fcst_basis"
+    da_price: str = "da_price_fi"
+    imbalance_price: str = "imbalance_price"
+
+
+class VariantDef(BaseModel):
+    """A settlement variant: a day-ahead position forecast and an optional correction forecast."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    day_ahead: str
+    correction: str | None = None
+
+
+class SettleConfig(BaseModel):
+    """Settings from `config/settle.yaml`."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    version: int = 1
+    fee_eur_per_mwh: float = Field(default=1.15, ge=0)
+    spread_eur_per_mwh: float = Field(default=5.0, ge=0)
+    lead_time_minutes: int = Field(default=60, ge=0)
+    keys: SettleKeys = SettleKeys()
+    variants: dict[str, VariantDef] = Field(
+        default_factory=lambda: {
+            "fg-da": VariantDef(day_ahead="wind_fcst_fg_da"),
+            "fg-da+fg-rt": VariantDef(day_ahead="wind_fcst_fg_da", correction="wind_fcst_fg_rt"),
+            "fg-da+tv-kf": VariantDef(day_ahead="wind_fcst_fg_da", correction="nowcast_tvkf"),
+            "fg-da+bg-curve": VariantDef(day_ahead="wind_fcst_fg_da", correction="nowcast_bgcurve"),
+        }
+    )
+
+
+def load_settle_config(path: Path) -> SettleConfig:
+    if not Path(path).is_file():
+        return SettleConfig()
+    return SettleConfig.model_validate(yaml.safe_load(Path(path).read_text("utf-8")) or {})

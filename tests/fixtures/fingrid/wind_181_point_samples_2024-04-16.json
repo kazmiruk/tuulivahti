@@ -1,0 +1,113 @@
+{
+"recorded_at_utc": "2026-12-02T01:45:28+00:00",
+"why": "dataset 181 changes from instantaneous samples (start == end) to 3-minute intervals",
+"request": {
+"dataset": "181",
+"startTime": "2024-04-16T11:30:00Z",
+"endTime": "2024-04-16T12:00:00Z"
+},
+"data": [
+{
+"datasetId": 181,
+"startTime": "2024-04-16T11:58:00.000Z",
+"endTime": "2024-04-16T11:58:00.000Z",
+"value": 1251
+},
+{
+"datasetId": 181,
+"startTime": "2024-04-16T11:57:00.000Z",
+"endTime": "2024-04-16T12:00:00.000Z",
+"value": 1251
+},
+{
+"datasetId": 181,
+"startTime": "2024-04-16T11:55:00.000Z",
+"endTime": "2024-04-16T11:55:00.000Z",
+"value": 1263
+},
+{
+"datasetId": 181,
+"startTime": "2024-04-16T11:54:00.000Z",
+"endTime": "2024-04-16T11:57:00.000Z",
+"value": 1263
+},
+{
+"datasetId": 181,
+"startTime": "2024-04-16T11:52:00.000Z",
+"endTime": "2024-04-16T11:52:00.000Z",
+"value": 1263.9
+},
+{
+"datasetId": 181,
+"startTime": "2024-04-16T11:51:00.000Z",
+"endTime": "2024-04-16T11:54:00.000Z",
+"value": 1263.9
+},
+{
+"datasetId": 181,
+"startTime": "2024-04-16T11:49:00.000Z",
+"endTime": "2024-04-16T11:49:00.000Z",
+"value": 1249.59999
+},
+{
+"datasetId": 181,
+"startTime": "2024-04-16T11:48:00.000Z",
+"endTime": "2024-04-16T11:51:00.000Z",
+"value": 1249.6
+},
+{
+"datasetId": 181,
+"startTime": "2024-04-16T11:46:00.000Z",
+"endTime": "2024-04-16T11:46:00.000Z",
+"value": 1246.5
+},
+{
+"datasetId": 181,
+"startTime": "2024-04-16T11:45:00.000Z",
+"endTime": "2024-04-16T11:48:00.000Z",
+"value": 1246.5
+},
+{
+"datasetId": 181,
+"startTime": "2024-04-16T11:43:00.000Z",
+"endTime": "2024-04-16T11:43:00.000Z",
+"value": 1207.5
+},
+{
+"datasetId": 181,
+"startTime": "2024-04-16T11:42:00.000Z",
+"endTime": "2024-04-16T11:45:00.000Z",
+"value": 1207.5
+},
+{
+"datasetId": 181,
+"startTime": "2024-04-16T11:40:00.000Z",
+"endTime": "2024-04-16T11:40:00.000Z",
+"value": 1229.9
+},
+{
+"datasetId": 181,
+"startTime": "2024-04-16T11:39:00.000Z",
+"endTime": "2024-04-16T11:42:00.000Z",
+"value": 1229.9
+},
+{
+"datasetId": 181,
+"startTime": "2024-04-16T11:37:00.000Z",
+"endTime": "2024-04-16T11:37:00.000Z",
+"value": 1205.5
+},
+{
+"datasetId": 181,
+"startTime": "2024-04-16T11:34:00.000Z",
+"endTime": "2024-04-16T11:35:00.000Z",
+"value": 1207
+},
+{
+"datasetId": 181,
+"startTime": "2024-04-16T11:31:00.000Z",
+"endTime": "2024-04-16T11:31:00.000Z",
+"value": 1178
+}
+]
+}

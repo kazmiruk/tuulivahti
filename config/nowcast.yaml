@@ -1,0 +1,48 @@
+# Settings of the hub-wind nowcast TV-KF (what the replay and the live cycle compute).
+# Explained in: openspec/changes/m6-demo-prototype/design.md (D3-D5) and docs/engine.md.
+#
+# observation_key       series of measured production; the 3-minute series is averaged to the
+#                       15-minute interval (at least min_rows_per_interval rows must exist)
+# capacity_key          series with the installed capacity used to turn production into a share
+# observation_lag_s     an interval is known this long after it ends (V16)
+# cycle_minutes         spacing of forecast cycles
+# lead_max_min / lead_step_min   leads 15 min ... 6 h every 15 min
+# store_leads_min       leads whose median is written to the series store for settlement
+# replay_start          first day with background wind (ECMWF archive start)
+# train_months          length of the training window before each monthly refit
+# min_train_days        a month is skipped when its training window is shorter than this
+# holdout_months        the last months of the replay are reported separately and never tuned on
+# bin_width / min_per_bin / min_samples   power curve fit (m/s, samples)
+# invertible_low / invertible_high   production counts as an observation of wind only between
+#                       these shares of the curve's plateau (steep part of the curve)
+# tau_grid_min / sigma_y_grid   candidate decay times (minutes) and production noise (share of
+#                       capacity); the pair with the lowest error at tune_leads_min is chosen
+# sigma_obs_floor       noise of an observation in wind units that never goes away (m/s)
+# tune_leads_min / tune_stride_cycles   leads and cycle spacing used when tuning
+# quantile_z            z-value of the P10/P90 band (1.2816 for 80 %)
+# max_obs_sigma_factor  an observation whose variance exceeds this many sigma_clim^2 is skipped
+version: 1
+observation_key: wind_actual_3m
+min_rows_per_interval: 3
+capacity_key: wind_capacity_fcst_basis
+observation_lag_s: 360
+cycle_minutes: 15
+lead_max_min: 360
+lead_step_min: 15
+store_leads_min: [30, 60, 120, 180, 240, 360]
+replay_start: 2025-01-01
+train_months: 6
+min_train_days: 25
+holdout_months: 2
+bin_width: 0.5
+min_per_bin: 20
+min_samples: 2000
+invertible_low: 0.10
+invertible_high: 0.85
+tau_grid_min: [45, 90, 180, 360, 720]
+sigma_y_grid: [0.01, 0.02, 0.04]
+sigma_obs_floor: 0.3
+tune_leads_min: [60, 180]
+tune_stride_cycles: 4
+quantile_z: 1.2816
+max_obs_sigma_factor: 3.0
