@@ -35,3 +35,8 @@ variants:
   fg-da+bg-curve:
     day_ahead: wind_fcst_fg_da
     correction: nowcast_bgcurve
+  # persistence: the newest measured production held constant; the simplest correction a trader
+  # could make, so the filter has to beat it to be worth anything.
+  fg-da+persistence:
+    day_ahead: wind_fcst_fg_da
+    correction: nowcast_persist

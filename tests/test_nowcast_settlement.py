@@ -42,6 +42,7 @@ def forecasts(replay: bool) -> pl.DataFrame:
                     "lead_min": lead,
                     "p50_mw": p50,
                     "bg_curve_mw": 900.0,
+                    "persistence_mw": 700.0,
                     "replay": replay,
                 }
             )
@@ -66,7 +67,7 @@ def test_settlement__nowcast_variant_matches_the_hand_calculation(store, make_fr
         cfg,
         start=T0,
         end=T0 + timedelta(hours=1),
-        variants=["fg-da", "fg-da+tv-kf", "fg-da+bg-curve"],
+        variants=["fg-da", "fg-da+tv-kf", "fg-da+bg-curve", "fg-da+persistence"],
     )
     cost = {row["variant"]: row["cost_eur"] for row in result.summary.iter_rows(named=True)}
     # fg-da: delta = (800 - 1000) * 0.25 = -50 MWh; C = -50 * (50 - 80) + 1.15 * 50 = 1 557.50
@@ -77,6 +78,9 @@ def test_settlement__nowcast_variant_matches_the_hand_calculation(store, make_fr
     assert cost["fg-da+tv-kf"] == pytest.approx(4 * 576.875, abs=0.005)
     # bg-curve (900 MW): Q_id = -25 MWh; delta = -25; C = 25 * 30 + 1.15 * 25 + 5 * 25 = 903.75
     assert cost["fg-da+bg-curve"] == pytest.approx(4 * 903.75, abs=0.005)
+    # persistence (700 MW): Q_id = (700 - 1000) * 0.25 = -75 MWh; delta = -50 + 75 = 25;
+    # C = 25 * (50 - 80) + 1.15 * 25 + 5 * 75 = -750 + 28.75 + 375 = -346.25
+    assert cost["fg-da+persistence"] == pytest.approx(4 * -346.25, abs=0.005)
 
 
 def test_settlement__replay_and_live_nowcast_rows_are_marked(store, make_frame):

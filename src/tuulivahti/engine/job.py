@@ -9,7 +9,8 @@ Inputs: the series store (ECMWF 100 m wind, production, capacity, Fingrid day-ah
 Outputs under `<data>/nowcast/`: `forecasts/<YYYY-MM>.parquet` (all leads, P10/P50/P90 and the
 baselines, `replay` flag), `fits.json` (curve knots and parameters of each monthly refit),
 `metrics.parquet` (error by lead, variant and period), and the median forecasts at the leads in
-`store_leads_min` as store series `nowcast_tvkf` and `nowcast_bgcurve` for settlement.
+`store_leads_min` as store series `nowcast_tvkf`, `nowcast_bgcurve` and `nowcast_persist` for
+settlement.
 Explained in: openspec/changes/m6-demo-prototype/explainer.md and design.md (D3-D6).
 """
 
@@ -52,7 +53,16 @@ VARIANTS = {
     "persistence": "persistence_mw",
     "fg-da": "fg_da_mw",
 }
-STORE_KEYS = {"nowcast_tvkf": "p50_mw", "nowcast_bgcurve": "bg_curve_mw"}
+STORE_KEYS = {
+    "nowcast_tvkf": "p50_mw",
+    "nowcast_bgcurve": "bg_curve_mw",
+    "nowcast_persist": "persistence_mw",
+}
+STORE_SOURCE_IDS = {
+    "nowcast_tvkf": "tv-kf-p50",
+    "nowcast_bgcurve": "bg-curve",
+    "nowcast_persist": "persistence",
+}
 
 
 @dataclass
@@ -197,7 +207,7 @@ def series_rows(
                 "resolution_s": [INTERVAL_S] * part.height,
                 "issued_at_utc": part["issued_at_utc"],
                 "source": ["tuulivahti"] * part.height,
-                "source_id": ["tv-kf-p50" if key == "nowcast_tvkf" else "bg-curve"] * part.height,
+                "source_id": [STORE_SOURCE_IDS[key]] * part.height,
                 "quality_flag": pl.Series(
                     ["replay" if flag else None for flag in part["replay"]], dtype=pl.String
                 ),

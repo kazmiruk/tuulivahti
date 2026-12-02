@@ -13,17 +13,19 @@ chain in plain language and lists what the prototype does not do.</p>
   few hours after the model start). Between the 3-hourly model times the wind is interpolated linearly. Each forecast
   value is used only from the time it was published.</li>
   <li><b>Fleet wind and power curve.</b> The farm winds are weighted by capacity into one fleet wind. A monotone power curve,
-  fitted each month on the preceding month only, turns wind into production share of capacity. This is the
-  <i>background</i>.</li>
+  fitted each month on the preceding month only (above the winds that month contains it follows a curve fitted on the
+  preceding twelve months), turns wind into production share of capacity. This is the <i>background</i>.</li>
   <li><b>Effective wind.</b> Measured production (Fingrid, 3-minute data averaged to 15 minutes, available with a small delay)
-  is converted back to a wind with the same curve. This only works on the steep part of the curve; on the flat parts the
-  effective wind is not defined and the filter ignores that interval.</li>
+  is converted back to a wind with the same curve. This only gives a number on the steep part of the curve. On the flat parts it is still a bound: production on
+  the plateau means the wind is at least that of the plateau's edge, production near zero that it is at most that of the lower
+  edge, and the filter uses that bound only when its current estimate is on the wrong side of it.</li>
   <li><b>Kalman filter.</b> A one-dimensional filter tracks the difference between effective wind and background. The
   difference is trusted for a while (the decay time was tuned on earlier data) and then falls back towards zero, because the
   model is right on average. The result is the corrected wind, with an uncertainty band, and through the power curve a
   production forecast with P10, P50 and P90 for 15 minutes to 6 hours ahead.</li>
   <li><b>Comparison.</b> The forecast is scored against actual production and against Fingrid's day-ahead forecast, the
-  background curve and persistence on the same intervals.</li>
+  background curve and persistence (the last measured production held constant) on the same intervals. Persistence is
+  the bar to clear: in this replay the filter is behind it at 15 and 60 minutes ahead and ahead of it from about two hours.</li>
   <li><b>Savings.</b> A hypothetical portfolio starts from Fingrid's day-ahead forecast, trades the nowcast correction a
   fixed time before delivery at the day-ahead price plus a spread, and settles the rest at the imbalance price with a fee.</li>
 </ol>

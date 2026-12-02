@@ -359,3 +359,14 @@ series:
     issue_rule: source_issue_time
     derived: true
     description: "Baseline of the nowcast: ECMWF fleet wind through the fleet power curve, no correction"
+
+  - key: nowcast_persist
+    source: tuulivahti
+    source_id: persistence
+    unit: MW
+    resolution_s: 900
+    backfill_start: 2025-02-01
+    forecast: true
+    issue_rule: source_issue_time
+    derived: true
+    description: "Baseline of the nowcast: the newest measured national production held constant, no weather model"

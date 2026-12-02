@@ -213,7 +213,7 @@ def test_demo_api__savings_summary_and_assumptions(client):
     assert body["missing_inputs"] == []
     assert [s["spread_eur_per_mwh"] for s in body["by_spread"]] == [0.0, 5.0]
     variants = {r["variant"] for r in body["by_spread"][0]["summary"]}
-    assert {"fg-da", "fg-da+tv-kf", "fg-da+bg-curve"} <= variants
+    assert {"fg-da", "fg-da+tv-kf", "fg-da+bg-curve", "fg-da+persistence"} <= variants
     assert body["assumptions"]["fee_eur_per_mwh"] > 0 and "replay" in body["replay_note"]
     assert body["daily"]["fg-da"]["cumulative_cost_eur"]
     # imbalance 80 vs day-ahead 50: every interval is in the "above day-ahead" regime
@@ -407,3 +407,16 @@ def test_demo_api__satellite_gate_reports_the_verdict(client):
     assert body["decision"]["share"] is not None
     assert body["go"] in (True, False)
     assert "rule" in body and body["attribution"]
+
+
+def test_demo_api__savings_window_edges_off_the_grid_are_floored(client):
+    body = client.get(
+        "/api/v1/savings",
+        params={
+            "start": iso(T0 + timedelta(minutes=7, seconds=13)),
+            "end": iso(T0 + timedelta(hours=1, minutes=4, seconds=59)),
+            "spread": [0],
+        },
+    ).json()
+    assert body["excluded"].get("missing_da_price", 0) == 0
+    assert body["intervals_total"] > 0

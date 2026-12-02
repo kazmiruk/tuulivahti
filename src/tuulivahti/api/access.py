@@ -53,7 +53,7 @@ MAX_POINTS = 4000
 MAX_WINDOW_DAYS = 400
 MAX_CHAIN_DAYS = 62
 PLAUSIBLE_SPEED = 100.0  # m/s; faster "winds" are retrieval errors
-SAVINGS_VARIANTS = ["fg-da", "fg-da+bg-curve", "fg-da+tv-kf"]
+SAVINGS_VARIANTS = ["fg-da", "fg-da+bg-curve", "fg-da+persistence", "fg-da+tv-kf"]
 
 
 class ApiError(ValueError):
@@ -101,6 +101,11 @@ def attribution_for(sources: set[str]) -> list[dict[str, str]]:
                 }
             )
     return lines
+
+
+def _floor_quarter(moment: datetime) -> datetime:
+    """Round a timestamp down to the 15-minute grid."""
+    return moment.replace(minute=moment.minute - moment.minute % 15, second=0, microsecond=0)
 
 
 @dataclass
@@ -592,6 +597,9 @@ class Access:
         portfolio: str,
         regime_threshold: float = 10.0,
     ) -> dict[str, Any]:
+        # Settlement intervals lie on the 15-minute grid; a window edge with seconds (the default
+        # "now") would match no interval and every one would be reported as missing a price.
+        start, end = _floor_quarter(start), _floor_quarter(end)
         key = f"savings:{start}:{end}:{spreads}:{lead_minutes}:{portfolio}:{regime_threshold}"
 
         def build() -> dict[str, Any]:

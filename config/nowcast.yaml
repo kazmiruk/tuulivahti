@@ -18,6 +18,15 @@
 # bin_width / min_per_bin / min_samples   power curve fit (m/s, samples)
 # invertible_low / invertible_high   production counts as an observation of wind only between
 #                       these shares of the curve's plateau (steep part of the curve)
+# tail_months           the curve above the winds seen in the training window is taken from a curve
+#                       fitted on this many months (0 or at most train_months: off); a one-month
+#                       window often lacks strong winds and would end on a plateau that is too low
+#                       (V19: hold-out MAE at 15 min 299 -> 267 MW, before the hold-out 239 -> 218)
+# censor_high / censor_low   production above the steep part (on the plateau) says the wind is at
+#                       least that of its upper edge, production near zero that it is at most that
+#                       of its lower edge; such an observation moves the correction only when the
+#                       current estimate is on the wrong side of the edge (V19: 60 min MAE before
+#                       the hold-out 321 -> 305 MW, hold-out 364 -> 344 MW)
 # tau_grid_min / sigma_y_grid   candidate decay times (minutes) and production noise (share of
 #                       capacity); the pair with the lowest error at tune_leads_min is chosen
 # sigma_obs_floor       noise of an observation in wind units that never goes away (m/s)
@@ -42,6 +51,9 @@ min_per_bin: 20
 min_samples: 2000
 invertible_low: 0.10
 invertible_high: 0.85
+tail_months: 12
+censor_high: true
+censor_low: true
 tau_grid_min: [45, 90, 180, 360, 720]
 sigma_y_grid: [0.01, 0.02, 0.04]
 sigma_obs_floor: 0.3

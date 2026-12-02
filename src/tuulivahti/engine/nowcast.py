@@ -159,11 +159,33 @@ def filter_pass(
     w_eff[ok] = curve.invert(obs.share[ok])
     slope = np.full(obs.share.size, np.nan)
     slope[ok] = np.maximum(curve.slope(w_eff[ok]), 1e-3)
+    # Outside the steep part production still bounds the wind: on the plateau the wind is at least
+    # that of the upper edge, near zero at most that of the lower edge (one-sided observations).
+    finite = np.isfinite(bg_obs) & np.isfinite(obs.share)
+    above = finite & ~ok & (obs.share > cfg.invertible_high * curve.plateau) & cfg.censor_high
+    below = finite & ~ok & (obs.share < cfg.invertible_low * curve.plateau) & cfg.censor_low
+    w_high = float(curve.invert(cfg.invertible_high * curve.plateau))
+    w_low = float(curve.invert(cfg.invertible_low * curve.plateau))
     for i in range(lo, hi):
         cycle = cycles_s[i]
         while pointer < avail.size and avail[pointer] <= cycle:
             last_share = float(obs.share[pointer])
-            if ok[pointer]:
+            if above[pointer] or below[pointer]:
+                time = float(obs.start_s[pointer] + MID_S)
+                if t_last is None:
+                    prior_r, prior_var = np.zeros(k), np.full(k, cands.sigma_clim**2)
+                else:
+                    factor = np.exp(-max(time - t_last, 0.0) / cands.tau_s)
+                    prior_r = factor * r
+                    prior_var = factor**2 * var + (1 - factor**2) * cands.sigma_clim**2
+                edge = (w_high if above[pointer] else w_low) - bg_obs[pointer]
+                # the bound only acts when the current estimate lies on the wrong side of it
+                active = prior_r < edge if above[pointer] else prior_r > edge
+                gain = prior_var / (prior_var + cands.sigma_floor**2)
+                r = np.where(active, prior_r + gain * (edge - prior_r), prior_r)
+                var = np.where(active, (1 - gain) * prior_var, prior_var)
+                t_last = time
+            elif ok[pointer]:
                 time = float(obs.start_s[pointer] + MID_S)
                 if t_last is None:
                     prior_r, prior_var = np.zeros(k), np.full(k, cands.sigma_clim**2)
@@ -252,6 +274,24 @@ def fit_month(
     except CurveError as exc:
         log.warning("month %s: no curve (%s)", month, exc)
         return None
+    if cfg.tail_months > cfg.train_months:
+        long_train = (
+            (avail < start_s)
+            & (avail >= epoch(add_months(month, -cfg.tail_months)))
+            & np.isfinite(bg_obs)
+        )
+        try:
+            curve = curve.with_tail(
+                PowerCurve.fit(
+                    bg_obs[long_train],
+                    obs.share[long_train],
+                    bin_width=cfg.bin_width,
+                    min_per_bin=cfg.min_per_bin,
+                    min_samples=cfg.min_samples,
+                )
+            )
+        except CurveError as exc:
+            log.warning("month %s: no tail curve (%s)", month, exc)
     inside = train & curve.invertible(obs.share, low=cfg.invertible_low, high=cfg.invertible_high)
     if inside.sum() < 200:
         return None

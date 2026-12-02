@@ -25,7 +25,17 @@ The system SHALL derive the effective wind of an interval by inverting the fleet
 
 #### Scenario: Near rated power
 - **WHEN** production is at 92 % of capacity
-- **THEN** the interval is marked not invertible and the filter performs no update with it
+- **THEN** the interval is marked not invertible and gives no effective wind
+
+The system SHALL treat a not invertible interval as a one-sided observation unless disabled in `config/nowcast.yaml` (`censor_high`, `censor_low`): production on the plateau means the wind is at least that of the upper edge of the invertible range, production near zero that it is at most that of the lower edge, and the correction is moved to that edge only when the current estimate lies on the wrong side of it.
+
+#### Scenario: Plateau production is a lower bound
+- **WHEN** production is on the plateau and the background wind is below the wind at the upper edge of the invertible range
+- **THEN** the correction rises so that the corrected wind equals that edge, and when the background is already above the edge the correction is unchanged
+
+#### Scenario: One-sided observations disabled
+- **WHEN** `censor_high` and `censor_low` are false and production lies outside the invertible range
+- **THEN** the filter performs no update with it
 
 ### Requirement: Kalman correction
 The system SHALL maintain a one-state filter on the difference between effective wind and background wind, propagate it with `r(t+Δt) = e^(−Δt/τ) r(t)` and the matching variance recursion of `docs/engine.md` section 4, and update it with each invertible observation available at the cycle time (`ts_end_utc + observation_lag` at or before the cutoff).

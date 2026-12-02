@@ -4,8 +4,8 @@
 - [ ] 0.1 V3 (rest): read the 0.25° `oper` index of 2024 runs to find the first date with 100u/100v; poll the portal for availability of late steps; record in `docs/verification.md` (partial result already logged 2026-12-02; spike `spikes/v3_ecmwf_archive.py`)
 - [ ] 0.5 V5a–V5c (V5a and V5b first results 2026-12-02: preliminary go, archive from 2025-01-27, publication ~29 min; V5c live latency over days and a four-week density figure remain): seven days of FCI AMVs (EO:EUM:DAT:0998) with the EUMETSAT key; decode BUFR; density per slot in the Finland, upwind and control boxes by layer, quality and daylight; archive depth; publication time versus sensing time; record the go/no-go in `docs/verification.md`
 - [ ] 0.2 V16 (first measurement 2026-12-02 recorded; repeat for a full day on the VM): from live runs measure the publication lag of datasets 75 and 181 (median, maximum); set `observation_lag` in config
-- [ ] 0.3 V14: for 2025 sample IFS 100 m wind at candidate points, compare the weighted mean with Fingrid production per capacity (correlation, bias by speed); decide points and weights, or move the registry (M1) first
-- [ ] 0.4 V15: share of intervals outside the invertible range by season; production versus curve around negative day-ahead prices; decide variance inflation and skipping rule
+- [x] 0.3 V14: for 2025 sample IFS 100 m wind at candidate points, compare the weighted mean with Fingrid production per capacity (correlation, bias by speed); decide points and weights, or move the registry (M1) first
+- [x] 0.4 V15: share of intervals outside the invertible range by season; production versus curve around negative day-ahead prices; decide variance inflation and skipping rule
 
 ## 1. ECMWF plugin
 - [x] 1.1 Dependency decision for GRIB decoding (eccodes) per `docs/dependencies.md`; verify install on the laptop and on the VM (eccodes and eccodeslib in `requirements.lock`, licence check passes; eccodes 2.50.0 imports on the VM)
@@ -40,10 +40,10 @@
 
 ## 2b. Satellite winds
 - [x] 2b.1 Plugin `eumetsat`: live and archive AMV ingestion with availability time (`ingested_utc`), BUFR decode, quality filter, licence and attribution; tests with synthetic BUFR built with ecCodes (`tests/test_eumetsat.py`); live check 2026-12-02: three products in 45 s, 26 505 vectors in the window
-- [ ] 2b.2 Coverage statistics job and the gate (M2 design); figures in the report
+- [x] 2b.2 Coverage statistics job and the gate (`vahti coverage`, `engine/amv_gate.py`, `GET /satellite/gate`, card on the wind chain page; result in `docs/verification.md` V5a and design D10; the figure is the page card, there is no report in M6)
 - [x] 2b.3 Departure from ECMWF at the vector's position and pressure; per-slot aggregates with counts and missing handling (`vahti levels`, `vahti departures`, `tests/test_departures.py`; first real run 2026-12-02: 44 slots, upwind mid layer bias −1.6 m/s, RMS vector difference 3.2 m/s)
-- [ ] 2b.4 Collection of AMVs on the VM (live), archive backfill to the depth found in V5b
-- [ ] 2b.5 Second observation in the filter (gain fitted on the training window) and the with/without comparison on the hold-out; decision recorded in `design.md`
+- [x] 2b.4 Collection of AMVs on the VM (live: update timer every 5 minutes, latest slot present), archive backfill from 2026-09-01 (4 416 slots; shallower than the depth found in V5b on purpose, D10: three months suffice for the hold-out)
+- [x] 2b.5 Decision on the second observation recorded in `design.md` D10: not used. Deviation from the task as written: the test is a regression of the correction and of the TV-KF error on the departure (V18), not a filter variant, because even the free regression shows no gain
 
 ## 6. API
 - [x] 6.1 Application skeleton, `/api/v1/health`, OpenAPI, read-only store access, 405 on writes
@@ -56,7 +56,7 @@
 ## 7. UI
 - [x] 7.1 Static pages served by the application; vendored charting library and its row in `docs/dependencies.md`
 - [x] 7.2 Data availability page
-- [ ] 7.3 Wind chain page with the AMV map (vectors, layers, quality, rejected count) and the satellite departure series
+- [x] 7.3 Wind chain page with the AMV map (vectors, layers, quality, rejected count) and the satellite departure series
 - [x] 7.4 Forecast versus actual page with replay label
 - [x] 7.5 Savings page with assumptions and negative results visible
 - [x] 7.6 Method and limits page; link to limits on every results page

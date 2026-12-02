@@ -6,7 +6,7 @@ The full pipeline (satellite winds, analysis cycle, benchmark against live Fingr
 
 ## What Changes
 
-- ECMWF open-data plugin: IFS 0.25° 100 m wind (and 10 m wind, 2 m temperature) from the AWS mirror; live four runs a day, archive replay from 2025-01-01; each run dated by its object upload time.
+- ECMWF open-data plugin: IFS 0.25° 100 m wind (and 10 m wind, 2 m temperature) from a public mirror (Google Cloud by default, AWS selectable); live four runs a day, archive replay from 2025-01-01; each run dated by its object upload time.
 - Fleet wind model: a configured set of capacity-weighted points, a fleet power curve fitted on Fingrid actual production, and the wind implied by actual production ("effective wind").
 - Kalman nowcast `TV-KF`: a one-state filter on the difference between effective wind and the ECMWF background, decaying with time constant τ (the propagation step of `docs/engine.md` section 4, fed by production instead of satellite vectors); forecasts P10/P50/P90 from 15 minutes to 6 hours every 15 minutes, stored with `issued_at_utc`.
 - Replay backtest 2025-01-01 → now with rolling refits, labelled as replay, plus a live cycle on the collector VM.

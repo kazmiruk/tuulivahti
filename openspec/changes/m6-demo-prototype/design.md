@@ -4,9 +4,10 @@ Formulas and the propagation step: `docs/engine.md` section 4; settlement: `docs
 
 ## Decisions
 
-### D1. Background wind: ECMWF IFS 100 m from the AWS mirror
+### D1. Background wind: ECMWF IFS 100 m from a public mirror (Google Cloud by default, AWS as the alternative)
 - Alternatives: ERA5 (reanalysis, flagged `not_as_of`, never a model input at prediction time); MEPS (10 m only in open data, V4); ICON or other models (not in the project's source list).
 - Chosen because it is open, keyless, has an archive from 2025-01-01 with 100 m wind verified (V3) and a single field is a 1.3 MB byte-range download.
+- Mirror: the AWS bucket returned HTTP 503 SlowDown for most requests on 2026-12-02 (also from the VM), which stopped the archive backfill and the live collection. The Google Cloud mirror (`https://storage.googleapis.com/ecmwf-open-data`) holds the same paths, index files and `Last-Modified` times (within about a second of the AWS objects), so it is now the default `base_url` (config only, same plugin); AWS stays selectable. Retry pauses grow to a cap (`backoff_max_s`), the pause between requests is 0.3 s, and the archive backfill fetches only the 00 and 12 UTC runs.
 - Each run is dated by object upload time (V3). Unverified: availability of late steps on the portal, 2024 parameters (V3).
 - Storage: rows per point (`entity_id` = point id) and parameter (`ecmwf_u100`, `ecmwf_v100`, `ecmwf_u10`, `ecmwf_v10`, `ecmwf_t2m`), `value` = instantaneous field at `ts_start_utc`, interval = step spacing (3 h). The new catalogue issue rule `source_issue_time` keeps the date the plugin set (the index's `Last-Modified`) and rejects rows without one. A run is cached once as a parquet file in the cache directory, so each key and each re-run reuses it. Archive runs older than 48 h use only 00 and 12 UTC and only the 100 m wind, to keep the replay within a day of sequential requests per year of history.
 
@@ -17,9 +18,11 @@ Formulas and the propagation step: `docs/engine.md` section 4; settlement: `docs
 ### D3. Fleet power curve and effective wind
 - The curve maps fleet wind to production per unit of capacity; it is monotone and fitted on training periods ending before each cutoff, between the ECMWF fleet wind and `wind_actual_15m / wind_capacity_fcst_basis`. Effective wind = the wind at which the curve gives the actual production. Alternative: a physical turbine curve scaled to capacity (needs per-turbine data not available).
 - Outside 10–85 % of the curve's plateau (the highest share the fleet reaches, below 100 % of capacity) the mapping is flat or nearly so and the update is skipped; inside it the observation noise in wind units is `sqrt(floor² + (σ_y / slope)²)`, so flat parts of the curve count less (V15 checks the share of intervals skipped and the behaviour around negative prices).
+- One-sided observations (V19): outside the range production still bounds the wind. On the plateau the wind is at least that of the upper edge (`invert(0.85 · plateau)`), near zero at most that of the lower edge (`invert(0.10 · plateau)`); the filter treats the edge as an observation with only the floor noise, and acts only when the current estimate lies on the wrong side of the edge (`censor_high`, `censor_low`, default on). Without it the filter was blind exactly when the fleet produced the most (error bin 60–90 % of capacity: bias −190 to −590 MW at 15 minutes).
+- Curve tail (V19): a one-month window rarely holds the strongest winds, so its curve ended on a plateau as low as 0.49 of capacity in a quiet month (0.62–0.79 later) and could not forecast high production at all. Above the last wind seen in the training window the curve now follows a curve fitted on the preceding `tail_months` (12) months, never below the short curve's last value (`PowerCurve.with_tail`); below it nothing changes, so the seasonal shape stays seasonal.
 
 ### D4. One-state Kalman filter on the wind correction
-- State r = effective wind − background wind (m/s). Propagation `r(t+Δt) = e^(−Δt/τ) r(t)`, `σ²(t+Δt) = e^(−2Δt/τ) σ² + (1 − e^(−2Δt/τ)) σ²_clim` (the formula of `docs/engine.md` section 4). Update with the observation when inside the invertible range. Forecast for lead h: background(t+h) + `e^(−h/τ)` r̂, uncertainty from the same decay; quantiles are mapped through the monotone curve.
+- State r = effective wind − background wind (m/s). Propagation `r(t+Δt) = e^(−Δt/τ) r(t)`, `σ²(t+Δt) = e^(−2Δt/τ) σ² + (1 − e^(−2Δt/τ)) σ²_clim` (the formula of `docs/engine.md` section 4). Update with the observation when inside the invertible range, and with the one-sided observation of D3 outside it. Forecast for lead h: background(t+h) + `e^(−h/τ)` r̂, uncertainty from the same decay; quantiles are mapped through the monotone curve.
 - Parameters τ, σ_obs, σ_clim are tuned on the training window only and stored in `config/`; defaults are recorded here after the first replay.
 - Alternatives: a learned residual model (no clean uncertainty, harder to explain, M4 scope); an ensemble filter or one state per region (the data do not observe regions separately); using Fingrid's rolling forecast as input (not available as history, V2).
 
@@ -28,6 +31,7 @@ Formulas and the propagation step: `docs/engine.md` section 4; settlement: `docs
 - Observation availability uses `ts_end + observation_lag` (V16); the background uses the object upload time.
 
 ### D6. Economics through the existing settlement
+- Variant `fg-da+persistence` (V19): the correction is the newest measured national production held constant (series `nowcast_persist`), the simplest correction a trader could make; the filter has to beat it to be worth anything. In euros it does not at short lead times (see Results of the explainer).
 - Variant `fg-da+tv-kf`: the day-ahead position is FG-DA; the correction is the TV-KF P50 issued at least the lead time (60 minutes) before delivery, minus `Q_da`, valued at `P_da ± spread` (0, 5, 10). If the correction is worse than doing nothing the saving is negative and is shown.
 - Day-ahead prices come from ENTSO-E (M0 section 4); without them the savings page says so.
 

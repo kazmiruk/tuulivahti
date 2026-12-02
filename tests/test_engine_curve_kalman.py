@@ -52,6 +52,18 @@ def test_power_curve__curve_recovery_is_monotone_and_close(sample):
     assert curve.plateau == pytest.approx(0.85, abs=0.03)
 
 
+def test_power_curve__tail_from_a_longer_window_lifts_the_plateau_and_keeps_the_rest(sample):
+    wind, share = sample
+    short = PowerCurve.fit(wind[wind < 9.0], share[wind < 9.0], min_samples=500)
+    long = PowerCurve.fit(wind, share, min_samples=500)
+    joined = short.with_tail(long)
+    assert short.plateau < 0.6 and joined.plateau == pytest.approx(long.plateau)
+    below = short.wind
+    assert np.allclose(joined.power(below), short.power(below))
+    assert np.all(np.diff(joined.share) >= 0) and np.all(np.diff(joined.wind) > 0)
+    assert joined.power(15.0) == pytest.approx(long.power(15.0), abs=0.02)
+
+
 def test_power_curve__inversion_returns_the_wind_in_the_steep_range(sample):
     wind, share = sample
     curve = PowerCurve.fit(wind, share)

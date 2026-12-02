@@ -16,13 +16,16 @@ import pytest
 
 from tuulivahti.config import NowcastConfig
 from tuulivahti.engine.background import Timeline, fleet_speed_table, sweep_background
+from tuulivahti.engine.curve import PowerCurve
 from tuulivahti.engine.nowcast import (
     INTERVAL_S,
     MID_S,
+    Candidates,
     Observations,
     build_observations,
     capacity_at,
     epoch,
+    filter_pass,
     run_replay,
 )
 
@@ -405,6 +408,63 @@ def test_nowcast_catalog__derived_series_are_not_fetched_by_update_or_backfill(t
     root = Path(__file__).resolve().parent.parent
     catalog = load_catalog(root / "config" / "catalog.yaml")
     derived = {entry.key for entry in catalog if entry.derived}
-    assert {"nowcast_tvkf", "nowcast_bgcurve"} <= derived
+    assert {"nowcast_tvkf", "nowcast_bgcurve", "nowcast_persist"} <= derived
     assert derived.isdisjoint(entry.key for entry in _select(catalog, None))
     assert "tuulivahti" not in build_plugins(catalog, {}, tmp_path).unavailable
+
+
+# ------------------------------------------------------------------ one-sided observations
+
+
+def one_observation(share: float, *, background: float, **flags: bool) -> float:
+    """Correction after a single observation of `share` while the background says `background`."""
+    curve = PowerCurve(np.array([0.0, 4.0, 8.0, 12.0, 20.0]), np.array([0.0, 0.0, 0.5, 0.9, 0.9]))
+    cfg = NowcastConfig(**{"censor_high": False, "censor_low": False, **flags})
+    cands = Candidates(
+        tau_s=np.array([6 * 3600.0]),
+        sigma_y=np.array([0.02]),
+        sigma_clim=1.5,
+        sigma_floor=cfg.sigma_obs_floor,
+        max_var=1e9,
+    )
+    start = int(T0.timestamp())
+    obs = Observations(
+        start_s=np.array([start], np.int64),
+        mw=np.array([share * CAPACITY]),
+        capacity_mw=np.array([CAPACITY]),
+        share=np.array([share]),
+    )
+    cycles = np.array([start + 2 * INTERVAL_S], np.int64)
+    points = list(
+        filter_pass(
+            curve=curve,
+            cands=cands,
+            cfg=cfg,
+            cycles_s=cycles,
+            lo=0,
+            hi=1,
+            lead_s=np.array([900]),
+            bg_obs=np.array([background]),
+            obs=obs,
+        )
+    )
+    return float(points[0].r[0, 0])
+
+
+def test_nowcast_filter__production_on_the_plateau_is_a_lower_bound_of_the_wind():
+    # share 0.9 is on the plateau (above 85 % of it): the wind is at least that of the 85 % edge.
+    # Background 6 m/s is below that edge (about 11.5 m/s), so the correction must rise; with the
+    # option off the observation is skipped as before.
+    assert one_observation(0.9, background=6.0) == 0.0
+    raised = one_observation(0.9, background=6.0, censor_high=True)
+    assert raised > 3.0
+    # a background already above the edge is not pulled down by a lower bound
+    assert one_observation(0.9, background=15.0, censor_high=True) == 0.0
+
+
+def test_nowcast_filter__production_near_zero_is_an_upper_bound_of_the_wind():
+    # share 0.02 is below 10 % of the plateau: the wind is at most that of the 10 % edge
+    # (about 7.2 m/s); a background of 12 m/s must be pulled down, one of 3 m/s left alone.
+    assert one_observation(0.02, background=12.0) == 0.0
+    assert one_observation(0.02, background=12.0, censor_low=True) < -3.0
+    assert one_observation(0.02, background=3.0, censor_low=True) == 0.0

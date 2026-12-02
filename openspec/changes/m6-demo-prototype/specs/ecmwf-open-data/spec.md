@@ -7,7 +7,7 @@ Provide the ECMWF IFS wind background as stored, as-of-dated series, live and fr
 ## ADDED Requirements
 
 ### Requirement: Fields and grid
-The ECMWF plugin SHALL read the IFS 0.25° `oper` stream from the public AWS mirror and extract 100 m wind components (100u, 100v), 10 m wind components and 2 m temperature for the configured steps, interpolate them bilinearly to the configured points (store rows per point, not whole fields), and MUST NOT fetch whole GRIB files. Pressure-level fields are added when the satellite departures need them (task 2b.3).
+The ECMWF plugin SHALL read the IFS 0.25° `oper` stream from a public mirror of the open data (Google Cloud by default, AWS selectable by `base_url`) and extract 100 m wind components (100u, 100v), 10 m wind components and 2 m temperature for the configured steps, interpolate them bilinearly to the configured points (store rows per point, not whole fields), and MUST NOT fetch whole GRIB files. Pressure-level fields are added when the satellite departures need them (task 2b.3).
 
 #### Scenario: Single fields by byte range
 - **WHEN** a run is fetched

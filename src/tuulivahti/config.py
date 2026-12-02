@@ -256,6 +256,9 @@ class NowcastConfig(BaseModel):
     min_samples: int = Field(default=2000, ge=1)
     invertible_low: float = Field(default=0.10, ge=0, le=1)
     invertible_high: float = Field(default=0.85, ge=0, le=1)
+    tail_months: int = Field(default=12, ge=0)
+    censor_high: bool = True
+    censor_low: bool = True
     tau_grid_min: list[float] = [45, 90, 180, 360, 720]
     sigma_y_grid: list[float] = [0.01, 0.02, 0.04]
     sigma_obs_floor: float = Field(default=0.3, gt=0)
@@ -324,6 +327,9 @@ class SettleConfig(BaseModel):
             "fg-da+fg-rt": VariantDef(day_ahead="wind_fcst_fg_da", correction="wind_fcst_fg_rt"),
             "fg-da+tv-kf": VariantDef(day_ahead="wind_fcst_fg_da", correction="nowcast_tvkf"),
             "fg-da+bg-curve": VariantDef(day_ahead="wind_fcst_fg_da", correction="nowcast_bgcurve"),
+            "fg-da+persistence": VariantDef(
+                day_ahead="wind_fcst_fg_da", correction="nowcast_persist"
+            ),
         }
     )
 

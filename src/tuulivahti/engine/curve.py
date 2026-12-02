@@ -75,6 +75,20 @@ class PowerCurve:
         fitted = pool_adjacent_violators(np.array(means), np.array(counts, float))
         return cls(np.array(centres), np.clip(fitted, 0.0, 1.0), int(wind.size))
 
+    def with_tail(self, longer: PowerCurve) -> PowerCurve:
+        """This curve up to its last knot, then `longer` (never below this curve's last share).
+
+        A short training window rarely holds the strongest winds, so its curve would end on a
+        plateau that is too low; the tail of a curve fitted on a longer window supplies the part
+        above the winds seen in the short window."""
+        keep = longer.wind > self.wind[-1]
+        tail_share = np.maximum(longer.share[keep], self.share[-1])
+        return PowerCurve(
+            np.concatenate([self.wind, longer.wind[keep]]),
+            np.concatenate([self.share, tail_share]),
+            self.samples,
+        )
+
     @property
     def plateau(self) -> float:
         """Highest production share the curve reaches (below 1 for a real fleet)."""
