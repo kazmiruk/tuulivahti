@@ -13,8 +13,8 @@ set -euo pipefail
 
 RG="${RG:-rg-evgenii.kazmiruk}"
 VM="${VM:-vm-tuulivahti}"
-SIZE="${SIZE:-Standard_B4als_v2}" # 4 vCPU, 8 GB RAM; change before M2 (see docs/architecture.md)
-DISK_GB="${DISK_GB:-128}"         # can be grown later without reinstalling
+SIZE="${SIZE:-Standard_B2als_v2}" # 2 vCPU, 4 GB: enough for the collector alone; resize for M2-M3
+DISK_GB="${DISK_GB:-64}"         # the store is small; the disk can be grown later
 ADMIN_USER="${ADMIN_USER:-vahti}"
 IMAGE="${IMAGE:-Canonical:ubuntu-24_04-lts:server:latest}"
 HERE="$(cd "$(dirname "$0")" && pwd)"

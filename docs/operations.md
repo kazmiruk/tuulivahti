@@ -110,10 +110,11 @@ An always-on machine matters because snapshots of the rolling forecast cannot be
 |---|---|
 | `deploy/azure/provision.sh` | Creates NSG (SSH only from your IP, no other inbound port), VM and disk in an existing resource group. Dry run by default; `--apply` creates. Defaults: `Standard_B4als_v2` (4 vCPU, 8 GB), 128 GB Premium SSD, Ubuntu 24.04 LTS; override with `RG`, `VM`, `SIZE`, `DISK_GB`, `LOCATION`. |
 | `deploy/vm/cloud-init.yaml` | First boot: Python, rsync, automatic security updates, `/opt/tuulivahti`. No secrets. |
-| `deploy/vm/deploy.sh <ip>` | Streams the tracked files of `HEAD` to the VM (no git credentials on the server), copies `.env` (mode 600), installs `requirements.lock` with hashes required, enables `vahti-update.timer`. Refuses to run with uncommitted changes. |
-| `deploy/vm/migrate-data.sh <ip>` | Hand-over: stops the laptop agent and the VM timer, copies `data/`, starts the VM timer. Never run two collectors against different copies of the store. |
+| `deploy/vm/deploy.sh <ip>` | Streams the tracked files of `HEAD` to the VM (no git credentials on the server), copies `.env` (mode 600), installs `requirements.lock` with hashes required and the units, but does not start the timer. Refuses to run with uncommitted changes. |
+| `deploy/vm/migrate-data.sh <ip>` | Hand-over: stops the laptop agent, copies `data/`, then enables and starts the VM timer. Never run two collectors against different copies of the store. |
+| `deploy/vm/pull-data.sh <ip>` | Copies the VM's `data/` to the laptop for analysis (read-only on the VM; no `--delete`). Refuses to run while the laptop collector is loaded. |
 | `deploy/vm/vahti-update.{service,timer}` | `vahti update` every 5 minutes as an unprivileged user; writable paths limited to `data/`, `cache/`, `reports/`. |
 
-Order: `az login` → `deploy/azure/provision.sh --apply` → `deploy/vm/deploy.sh <ip>` → `deploy/vm/migrate-data.sh <ip>`. Logs: `journalctl -u vahti-update`.
+Order: `az login` → `deploy/azure/provision.sh --apply` → `deploy/vm/deploy.sh <ip>` → `deploy/vm/migrate-data.sh <ip>`. Afterwards the VM is the only collector; analysis happens locally on a copy made with `deploy/vm/pull-data.sh <ip>`. Logs: `journalctl -u vahti-update`.
 
-Sizing: the M0 workload is tiny (the 2024-2026 Fingrid history is about 30 MB). The reference machine of `docs/architecture.md` (8 cores, 32 GB, about 500 GB) is for the satellite and weather stages (M2-M3); resize the VM and grow the disk then, the data stay. Backups: use Azure Backup for the VM or a daily copy of `data/` to separate storage; decide before M1.
+Sizing: the collector is light. The VM in use is `Standard_B2als_v2` (2 vCPU, 4 GB) with a 64 GB disk; the Fingrid history is about 30 MB. The reference machine of `docs/architecture.md` (8 cores, 32 GB, about 500 GB) is for the satellite and weather stages (M2-M3); resize the VM and grow the disk then, the data stay. Backups: use Azure Backup for the VM or a daily copy of `data/` to separate storage; decide before M1.

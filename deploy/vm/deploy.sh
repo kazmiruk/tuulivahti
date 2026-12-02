@@ -5,7 +5,7 @@
 # HEAD are streamed over SSH, `.env` is copied separately and is never committed or printed.
 # Inputs: VM address; a clean checkout at the commit to deploy; ./.env (optional with --no-env).
 # Outputs: /opt/tuulivahti on the VM with a virtual environment from requirements.lock (hashes
-# required) and the enabled `vahti-update.timer`.
+# required) and the installed (not yet started) `vahti-update` units.
 # Data are not touched. To move an existing store use deploy/vm/migrate-data.sh.
 # Explained in: docs/operations.md ("Virtual machine").
 set -euo pipefail
@@ -37,6 +37,6 @@ cd /opt/tuulivahti
 .venv/bin/vahti init >/dev/null
 sudo install -m 0644 deploy/vm/vahti-update.service deploy/vm/vahti-update.timer /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable --now vahti-update.timer
-systemctl list-timers vahti-update.timer --no-pager
+# the timer is NOT enabled here: migrate-data.sh starts it after the laptop collector has stopped
+systemctl list-unit-files vahti-update.timer --no-pager
 REMOTE

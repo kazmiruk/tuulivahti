@@ -21,8 +21,8 @@ ssh "$TARGET" 'sudo systemctl stop vahti-update.timer vahti-update.service || tr
 echo "2/4 copy data/ (raw series, state, checkpoints, rate-limit counter)"
 rsync -a --delete "$ROOT/data/" "$TARGET:/opt/tuulivahti/data/"
 
-echo "3/4 start the VM timer"
-ssh "$TARGET" 'sudo systemctl start vahti-update.timer && sudo systemctl start vahti-update.service'
+echo "3/4 enable and start the VM timer (the only collector from now on)"
+ssh "$TARGET" 'sudo systemctl enable --now vahti-update.timer && sudo systemctl start vahti-update.service'
 
 echo "4/4 check"
 ssh "$TARGET" 'cd /opt/tuulivahti && .venv/bin/vahti quality | tail -1'
