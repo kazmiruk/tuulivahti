@@ -42,7 +42,7 @@ Private repository today does not relax these rules: the code is planned to be s
 | lightgbm | MIT | allowed |
 | torch | BSD-3/Apache-2.0 family | allowed (only if a neural model is adopted) |
 | matplotlib | Matplotlib licence (PSF-based) | allowed (figures) |
-| pytest, ruff, respx, pytest-recording, pip-licenses | MIT / BSD-3-Clause | allowed (dev only) |
+| pytest, ruff, respx, pytest-recording, pip-audit | MIT / BSD-3-Clause | allowed (dev only) |
 | **fmiopendata** | **GPL-3.0+** | **not allowed** — use direct WFS requests with httpx and eccodes |
 | **satpy** | **GPL-3.0+** | **not allowed in the repository** — own FCI reader with xarray/netCDF4 + pyproj (see M2 design D5); may be used locally, outside the repository, to cross-check our reader |
 | pyresample | LGPL-3.0+ | needs approval; prefer pyproj + scipy (KD-tree) for regridding |
@@ -61,7 +61,8 @@ Data licences are separate from code licences and do not change the code's licen
 
 ## Other rules
 
-- **Pin and lock.** Exact versions in a committed lock file; upgrades in dedicated pull requests.
+- **Pin and lock.** Exact versions with hashes in the committed `requirements.lock`; CI installs only from it (`pip install --require-hashes -r requirements.lock`). Upgrades happen in dedicated pull requests: `uv pip compile pyproject.toml --extra dev --universal --python-version 3.12 --generate-hashes -o requirements.lock`.
+- **Checked in CI.** `python tools/licence_check.py` fails on any installed package that is denied, unknown, or LGPL without an approved row in the exceptions table below (a row marked "pending" does not count); `pip-audit` fails on known vulnerabilities.
 - **Security.** `pip-audit` in CI; Dependabot or equivalent alerts enabled.
 - **Fewer is better.** Prefer the standard library or an existing dependency over a new package for small tasks (e.g. a WFS request needs httpx, not a client library).
 - **Maintained.** Avoid packages without releases or activity for two years unless there is no alternative.

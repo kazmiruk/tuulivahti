@@ -20,9 +20,9 @@
 - [x] 1b.4 Add matplotlib to the `dev` extra; CI runs `python docs/images/src/make_figures.py` as a smoke test and the docs check verifies image references, generator coverage and captions; verify with a fixture missing an image — verified locally (7 fixture tests; full generator run OK); CI smoke step pending first push
 
 ## 1c. Dependency policy in CI
-- [ ] 1c.1 `tools/licence_check.py`: read installed packages' licence metadata (License-Expression, classifiers) and fail on anything not in the allowlist of `docs/dependencies.md`; unknown licences fail until added to the reviewed-exceptions table; verify with a fixture environment containing a GPL package
-- [ ] 1c.2 CI runs the licence check and `pip-audit` on every pull request; verify both run on a test PR
-- [ ] 1c.3 Lock file committed (e.g. `requirements.lock` or `uv.lock`); verify CI installs from it
+- [x] 1c.1 `tools/licence_check.py`: read installed packages' licence metadata (License-Expression, classifiers) and fail on anything not in the allowlist of `docs/dependencies.md`; unknown licences fail until added to the reviewed-exceptions table; verify with a fixture environment containing a GPL package — verified: fixture environments incl. GPL/AGPL/LGPL/unknown/pending cases (tests/test_licence_check.py)
+- [ ] 1c.2 CI runs the licence check and `pip-audit` on every pull request; verify both run on a test PR — CI jobs written; licence check and pip-audit verified locally; test PR pending first push
+- [ ] 1c.3 Lock file committed (e.g. `requirements.lock` or `uv.lock`); verify CI installs from it — `requirements.lock` (hashes) committed; fresh-venv install with `--require-hashes` verified locally, CI confirmation pending
 
 ## 2. Store and as-of
 - [ ] 2.1 Canonical schema and Parquet writer partitioned by key and month

@@ -70,9 +70,32 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -e ".[dev]"
+      - name: Install from the lock file
+        run: |
+          pip install --require-hashes -r requirements.lock
+          pip install --no-deps -e .
       - run: ruff check .
       - run: ruff format --check .
       - run: pytest
       - name: Figures regenerate (smoke test)
         run: python docs/images/src/make_figures.py
+
+  dependencies:
+    name: Dependencies (licences, pip-audit)
+    runs-on: ubuntu-latest
+    if: ${{ hashFiles('requirements.lock') != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install from the lock file
+        run: |
+          pip install --require-hashes -r requirements.lock
+          pip install --no-deps -e .
+      - name: Licence policy (docs/dependencies.md)
+        run: python tools/licence_check.py
+      - name: Known vulnerabilities
+        run: |
+          pip install pip-audit
+          pip-audit -r requirements.lock --disable-pip
