@@ -247,4 +247,4 @@ Query month by month (responses are large); count launches per station; check th
 | V13 | 2026-12-02 | FI Imbalance Fee = 1.15 (assumed €/MWh) since 2021-11-01, no changes through 2026; Regulation Imbalance Fee 1.15 since 2025-06-05; Hourly Imbalance Fee ended 2025-10-01; Volume Fee varies 0–1.73 and is not tied to forecast error. | Settlement fee term = 1.15 €/MWh, read from the eSett history as a config default; Volume Fee excluded (assumption, applies to volumes regardless of forecast error and is the same for all variants). Unit to confirm against the eSett price list. | `spikes/v13_esett_fee.py` |
 | V14 | | | | |
 | V15 | | | | |
-| V16 | | | | |
+| V16 | 2026-12-02 | 20 samples, 90 s apart, one 30-minute window (daytime, UTC 08:00–08:30): dataset 181 (3 min) newest interval ends median 271 s, max 360 s before the fetch; dataset 75 (15 min) median 895 s, max 1304 s. | `observation_lag` defaults: 6 min for 181 and 22 min for 75 (rounded up from the maxima). Short single window; re-measure over a full day on the VM before M6 task 0.2 is ticked. | `spikes/v16_actual_lag.py` |
