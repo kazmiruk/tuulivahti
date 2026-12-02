@@ -271,6 +271,8 @@ class SettleConfig(BaseModel):
         default_factory=lambda: {
             "fg-da": VariantDef(day_ahead="wind_fcst_fg_da"),
             "fg-da+fg-rt": VariantDef(day_ahead="wind_fcst_fg_da", correction="wind_fcst_fg_rt"),
+            "fg-da+tv-kf": VariantDef(day_ahead="wind_fcst_fg_da", correction="nowcast_tvkf"),
+            "fg-da+bg-curve": VariantDef(day_ahead="wind_fcst_fg_da", correction="nowcast_bgcurve"),
         }
     )
 
