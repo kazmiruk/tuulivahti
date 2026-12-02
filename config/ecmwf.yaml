@@ -1,7 +1,10 @@
 # ECMWF open data (IFS 0.25 degree, AWS mirror): what the `ecmwf` plugin collects.
 # Facts: docs/sources.md (ECMWF Open Data), docs/verification.md (V3).
 #
-# base_url / stream     public bucket and stream (no key; the bucket throttles bursts with HTTP 503)
+# base_url / stream     public bucket and stream (no key). Google Cloud mirror of the open data: same
+#                       paths and indexes as the AWS bucket (https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com),
+#                       upload times within a second of it (one run in 35 s), and no throttling on
+#                       2026-12-02, when the AWS bucket answered most requests with HTTP 503 SlowDown
 # run_hours             model runs collected live (UTC hours of initialisation)
 # backfill_run_hours    runs older than `recent_hours` are fetched only for these hours (cheaper
 #                       history: 00 and 12 UTC first)
@@ -23,7 +26,7 @@
 #                       ASSUMPTION (V14): `share` is the assumed share of Finnish wind capacity
 #                       represented by the point; V14 checks and may replace the weights.
 version: 1
-base_url: https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com
+base_url: https://storage.googleapis.com/ecmwf-open-data
 stream: ifs/0p25/oper
 run_hours: [0, 6, 12, 18]
 backfill_run_hours: [0, 12]

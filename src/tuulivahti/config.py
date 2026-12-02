@@ -101,7 +101,7 @@ class EcmwfConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     version: int = 1
-    base_url: str = "https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com"
+    base_url: str = "https://storage.googleapis.com/ecmwf-open-data"
     stream: str = "ifs/0p25/oper"
     run_hours: list[int] = [0, 6, 12, 18]
     backfill_run_hours: list[int] = [0, 12]
