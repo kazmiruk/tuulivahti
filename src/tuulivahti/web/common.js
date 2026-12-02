@@ -121,3 +121,7 @@ function replayBanner(node, contains) {
     ? "Replay: these forecasts were recomputed over the archive with parameters fitted only on earlier data. They are not live results."
     : "";
 }
+
+function table(headers, rows) {
+  return el("table", {}, el("thead", {}, el("tr", {}, headers.map((h, i) => el("th", { class: i > 0 ? "num" : "" }, h)))), el("tbody", {}, rows));
+}

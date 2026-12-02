@@ -43,10 +43,6 @@ async function setDefaults() {
   $("start").value = nowcast.available ? dayInput(Date.parse(nowcast.first_target_utc)) : dayInput(end - 90 * 86400000);
 }
 
-function table(headers, rows) {
-  return el("table", {}, el("thead", {}, el("tr", {}, headers.map((h, i) => el("th", { class: i > 0 ? "num" : "" }, h)))), el("tbody", {}, rows));
-}
-
 async function load() {
   $("summary").replaceChildren("Calculating...");
   try {

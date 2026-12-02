@@ -31,9 +31,10 @@ chain in plain language and lists what the prototype does not do.</p>
 <h2>Satellite observation</h2>
 <p><b>Is the satellite observation used in the published forecast?</b> No. The Kalman filter uses production only.
 Meteosat atmospheric motion vectors are collected and shown on the wind chain page together with their quality and counts.
-They will enter the filter as a second observation only if (a) enough vectors fall into the boxes around Finland to be a
-stable signal, and (b) the filter with them has lower hold-out error than without. The first test has not been run on enough data and the second has not been run at all
-yet, so the prototype does not claim a satellite benefit. The satellite departure from the model (observation minus ECMWF at
+They were tested as a second observation and are not used: the coverage test passes only through the box upwind of Finland
+(over Finland itself the vectors are present in about half of the slots and almost none in December), and the departures
+from the model carry no usable information about the fleet's wind correction or about the nowcast error on two months of autumn
+data (verification V18, details in the design notes). The prototype therefore does not claim a satellite benefit. The satellite departure from the model (observation minus ECMWF at
 the vector's own position and pressure, with the model run that was available at the time) is computed and shown.</p>
 
 <h2>What is not included</h2>
