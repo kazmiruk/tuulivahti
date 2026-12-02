@@ -57,6 +57,21 @@ Full step-by-step setup, including the first prompts for the coding agent: [`SET
 
 `vahti update` (every 5 minutes) keeps the store current and records Fingrid's rolling forecast as snapshots; `vahti backfill --from 2024-01-01` fills history and resumes after a stop. Cron, systemd and launchd examples, exit codes and the request budget are in [`docs/operations.md`](docs/operations.md). `vahti settle --from 2025-01-01 --to 2026-01-01 --variants fg-da,fg-da+fg-rt [--portfolio park:100] [--spread 5]` values forecast variants in euros ([`docs/benchmark.md`](docs/benchmark.md), "Settlement"); it needs the day-ahead price from ENTSO-E.
 
+## Local demo (M6)
+
+The VM only collects data; analysis, API and UI run on the laptop, on a copy of the store. The demo has no authentication and listens on `127.0.0.1` only.
+
+```bash
+bash deploy/vm/pull-data.sh <vm-ip>          # copy the store (read-only on the VM)
+vahti levels --from 2026-09-01               # ECMWF pressure-level crops for the satellite comparison (slow, resumable)
+vahti departures --from 2026-09-01           # AMV minus ECMWF per slot, box and layer
+vahti nowcast --replay                       # hub-wind nowcast over the archive (replay rows are labelled)
+vahti coverage                               # satellite coverage gate -> data/nowcast/amv_gate.json
+vahti serve                                  # API at http://127.0.0.1:8765/api/v1 (docs at /api/v1/docs), UI at /
+```
+
+The pages: data availability (`/`), wind chain with the satellite map and the coverage gate (`/chain.html`), forecast against actual (`/forecast.html`), balancing savings (`/savings.html`), method and limits (`/method.html`). Replay results are labelled as such; the page "Method and limits" lists what the demo does not claim.
+
 ## Explainers
 
 Every change contains `explainer.md`: the problem, the logic step by step with worked numbers, technical decisions with alternatives and costs, how we know it works, limits, and — after implementation — measured results. The project schema makes it mandatory before tasks and implementation. Start with `openspec/changes/m0-markets-core/explainer.md`.
