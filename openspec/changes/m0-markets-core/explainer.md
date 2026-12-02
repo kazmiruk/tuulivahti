@@ -1,0 +1,129 @@
+# Explainer: M0 — Markets core and first showcase
+
+## Summary
+
+M0 builds the foundation everything else is measured on. It collects Finnish market and wind data from Fingrid and ENTSO-E into a local store that remembers *when* each forecast was known, starts recording Fingrid's rolling wind forecast every 15 minutes, and adds a calculator that turns any wind forecast into imbalance euros. Its first output is already a result: how much Fingrid's day-ahead wind forecast error would have cost a portfolio equal to the Finnish wind fleet in 2024–2026. Later milestones (satellites, nowcasts, the benchmark) all plug into this store and this calculator.
+
+## The problem
+
+The project claims it can see wind deviations earlier than the official forecast. To test that claim we need three things that do not exist in one place today:
+
+1. **Fingrid's forecasts as they were at each moment.** If you download Fingrid's rolling forecast for yesterday 14:00 today, you probably get the last version issued minutes before 14:00 (to be confirmed in V2). Its error is tiny. Compare a model that forecasts two hours ahead against that number and Fingrid looks unbeatable; use it as a model input and the model looks brilliant. Either way the result is wrong. The history has to be recorded while it happens — it cannot be reconstructed later.
+
+   ![As-of snapshots](/docs/images/asof-snapshots.svg)
+
+   *Two hours before delivery the forecast was still far off; an overwritten history only shows the last, nearly correct value (illustrative data).*
+2. **Market prices aligned with wind data**, at their native resolution, across market changes in 2024–2025.
+3. **A way to express forecast quality in money**, because a forecast that is slightly worse on average but right on the expensive hours is worth more.
+
+## Key concepts
+
+- **Day-ahead market** — an auction on day D-1 (gate 12:00 CET) that sets a price for every delivery interval of day D in each bidding zone; Finland is zone FI. Resolution moved from hourly to 15 minutes (exact date: V8).
+- **Intraday market** — trading after the day-ahead auction to correct positions until shortly before delivery (gate closure: V11).
+- **Balance responsible party and imbalance** — every producer or retailer belongs to a party that must match its traded position with actual production or consumption in each 15-minute period. The difference is its imbalance.
+- **Single imbalance price** — since 1.11.2021 Finland settles all imbalances at one price per period, regardless of direction. Fingrid publishes it (dataset 319).
+- **mFRR** — manual frequency restoration reserve: bids that Fingrid activates up or down to balance the system. Since 4 March 2025 activations run on the Nordic mFRR energy activation market at 15-minute resolution. The direction that dominates in a period is published (dataset 369).
+- **FG-DA and FG-RT** — Fingrid's day-ahead wind forecast (dataset 246, published once at 12:00 EET for the next day) and its rolling forecast (dataset 245, 72 hours ahead, updated every 15 minutes using measurements from individual parks and several weather providers).
+- **As-of, `issued_at_utc`** — the moment a forecast value became available. A comparison or a model is only fair if it uses values issued before its cutoff.
+- **Snapshot** — a full copy of a forecast horizon saved at a moment in time, so that later overwrites at the source do not erase what was known then.
+
+## How it works
+
+```mermaid
+flowchart LR
+  CAT[config/catalog.yaml] --> PL[Source plugins<br/>Fingrid, ENTSO-E]
+  PL -->|update every 5 min<br/>backfill with checkpoints| ST[(Parquet store<br/>long format)]
+  ST --> Q[Quality report]
+  ST --> SE[Settlement]
+  SE --> R[Report v0]
+```
+
+1. **Catalogue.** Each series is one entry: key, source, dataset ID, unit, expected resolution and flags (`forecast`, `snapshot`, `not_as_of`). Adding a Fingrid dataset is a config change.
+2. **Plugins.** A plugin knows how to fetch a period, take a snapshot and state its licence. The Fingrid client respects the published limits — 10 000 requests per 24 hours and one request every 2 seconds per key — with a token bucket, retries, and a persisted daily counter. A long backfill stops at 95% of the budget and resumes the next day from its checkpoint.
+3. **Store.** Every value becomes one row: `key, entity_id, ts_start_utc, ts_end_utc, value, unit, resolution_s, issued_at_utc, source, source_id, quality_flag, ingested_at_utc`. Example: `wind_actual_15m, FI, 2026-12-01 10:00, 10:15, 3412.7, MW, 900, null, fingrid, 75, null, 2026-12-01 10:21`. Resolution is kept as delivered; when a series switches from hourly to 15 minutes (the imbalance price did on 19.3.2025) one row goes into `resolution_changes`.
+4. **Issue times.**
+   - FG-DA (246): `issued_at_utc` = 12:00 Helsinki time on D-1, i.e. 10:00 UTC in winter and 09:00 UTC in summer.
+   - FG-RT (245): every `vahti update` saves the whole next 72 hours as a snapshot with `issued_at_utc` = fetch time. That is 72 × 4 = 288 values per snapshot and 96 snapshots a day, about 27 600 rows per day or 10 million per year — small for Parquet.
+5. **Leakage guard.** Any table built "as of" a cutoff keeps only forecasts issued before it and observations available before it. For a day-ahead experiment with cutoff 12:00 Helsinki on D-1, nothing issued at 12:05 can leak in.
+6. **Settlement.** For each 15-minute interval:
+   - day-ahead position `Q_da` (MWh) from a day-ahead forecast,
+   - intraday adjustment `Q_id` from corrections issued at least the lead time (default 60 min) before delivery,
+   - imbalance `Δ = Q_actual − Q_da − Q_id`,
+   - cost `C = Δ × (P_da − P_imb) + fee × |Δ|`, where `fee` is eSett's imbalance fee: 1.15 €/MWh in Finland, unchanged since 1.11.2021 (V13; unit assumed €/MWh). eSett also charges a separate volume fee that varies over time; it applies to volumes whatever the forecast error, so it is the same for every variant and left out (assumption, V13).
+
+   **Worked example** (the fee is left out here to keep the arithmetic visible; it would add 1.15 × 25 = 28.75 €). Forecast 1 000 MW for 10:00–10:15, sold day-ahead at 60 €/MWh: `Q_da` = 1 000 × 0.25 = 250 MWh. Actual production 900 MW: 225 MWh, so `Δ` = −25 MWh. The system was short and the imbalance price is 150 €/MWh. Cost = (−25) × (60 − 150) = +2 250 €. Check: revenue = 250 × 60 + (−25) × 150 = 11 250 €; with a perfect forecast it would have been 225 × 60 = 13 500 €; the difference is 2 250 €. If instead the system had been long and the imbalance price were 20 €/MWh, cost = (−25) × (60 − 20) = −1 000 €, a gain. An individual error can earn money when it happens to help the system; a fleet-wide wind error usually *is* the system's error, so it tends to be costly.
+
+   ![Settlement example](/docs/images/settlement-example.svg)
+
+   *The worked example above as a chart: identical −25 MWh error, cost 2 250 € when the system is short, gain 1 000 € when it is long.*
+
+   Intraday corrections are valued at the day-ahead price plus or minus a spread (default 5 €/MWh), because continuous intraday prices are not open data. The report shows 0, 5 and 10 €/MWh.
+7. **Documentation workflow.** The project uses its own OpenSpec schema, `spec-driven-explained`: a change cannot get a task list until it has an `explainer.md` like this one. A docs check in CI verifies the required headings, warns when "How it works" has no numbers, blocks archive while Results is still a placeholder, and fails a pull request that changes engine defaults, formulas or thresholds without touching an explainer or reference doc (unless explicitly labelled). Archived explainers are published to `docs/explainers/`.
+8. **Report v0.** FG-DA error and its cost by month, with the aFRR energy market (12 June 2024) and the mFRR energy activation market (4 March 2025) marked, plus the five costliest days.
+
+## Decisions and why
+
+### Parquet + DuckDB
+- **Chosen:** Parquet files partitioned by key and month, queried with DuckDB.
+- **Alternatives:** PostgreSQL/TimescaleDB; SQLite.
+- **Why they lose:** a database server is operational overhead for a single-user tool; SQLite is slow for the analytical scans we do (months × series).
+- **What it costs us:** no concurrent writers; updates are append-and-deduplicate rather than in-place.
+
+### One long table instead of one table per source
+- **Chosen:** long format with `key` and `entity_id`.
+- **Alternatives:** wide tables per source.
+- **Why they lose:** wide tables break on resolution changes and snapshots (the same target time appears many times with different issue times).
+- **What it costs us:** pivots in derived tables.
+
+### Issue time = availability, snapshots for overwritten forecasts
+- **Chosen:** publication time for once-published forecasts; fetch time for snapshots.
+- **Alternatives:** trust the source's history.
+- **Why they lose:** if 245 history keeps only the latest value (V2), it leaks the future.
+- **What it costs us:** history of FG-RT starts on the day we start; we must run 24/7.
+
+### Settlement assumptions
+- **Chosen:** national fleet as the portfolio; intraday valued at day-ahead ± spread; eSett fee added.
+- **Alternatives:** per-park portfolios; real intraday prices.
+- **Why they lose:** per-park production is not public (only units ≥100 MW might be, V7); continuous intraday prices are not open (V11).
+- **What it costs us:** results are a lower bound (national errors are smoothed) and depend on the spread, so we always show the sensitivity.
+
+### Explainer per change, enforced by tooling
+- **Chosen:** a mandatory explainer artifact in the schema plus a CI docs check.
+- **Alternatives:** a wiki or README written at the end.
+- **Why they lose:** documentation written at the end describes what the code does, not why; it drifts from the code within weeks.
+- **What it costs us:** writing time before coding, and occasional label-based exemptions for trivial changes.
+
+## How we know it works
+
+- Settlement matches hand calculations on three sample days to the cent.
+- DST days have 92 or 100 quarter-hours locally; recorded tests cover both.
+- Running `vahti update` twice adds no rows.
+- The quality report shows a snapshot every 15 minutes and lists the known resolution change of the imbalance price on 19.3.2025.
+- V2 tells us whether snapshots were necessary. If 245 turns out to keep every issue time, snapshots are redundant but harmless.
+- The showcase is weak if FG-DA errors cost almost nothing per MWh; then the story shifts to rare expensive events, which the report already isolates.
+
+## Limits and risks
+
+- Costs are hypothetical; real portfolios trade on their own forecasts → stated in every report.
+- National errors are smoothed across parks → results are a lower bound.
+- Fingrid retires datasets after market changes → catalogue tolerates retired keys and the quality report flags them.
+- API changes → recorded-HTTP tests fail early.
+- If FG-DA is ever revised after publication (V2), its issue time rule must change.
+
+## What it enables next
+
+- M1–M2 add weather and satellite sources through the same plugin and store contracts.
+- M3–M4 store their own nowcasts with `issued_at_utc`, so they are judged exactly like Fingrid's.
+- M5 uses the settlement calculator for the euro comparison and the FG-RT snapshots that start in this milestone.
+
+## Results
+
+To be filled after implementation.
+
+## Glossary
+
+- **BRP** — balance responsible party.
+- **Cutoff** — the moment an experiment pretends to be in; nothing issued later may be used.
+- **FG-DA / FG-RT** — Fingrid day-ahead (246) / rolling (245) wind forecast.
+- **Lead time (intraday)** — how long before delivery a correction must be issued to be tradable.
+- **Snapshot** — a saved copy of a forecast horizon at a moment in time.

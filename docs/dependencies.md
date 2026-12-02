@@ -1,0 +1,68 @@
+# Dependency policy
+
+Why this matters: the repository is under the PolyForm Noncommercial licence now and may move to Apache-2.0 later. Dependencies must allow both — and must not leak copyleft or non-commercial terms into the code.
+
+## Licences
+
+| Category | Licences | Rule |
+|---|---|---|
+| Allowed | MIT, BSD-2/3-Clause, 0BSD, Apache-2.0, ISC, PSF/Python, Matplotlib licence, Zlib, CC0, Unlicense | Use freely; keep their notices (generated `THIRD_PARTY_LICENSES` when distributing) |
+| Allowed with care | MPL-2.0 | Fine as an unmodified dependency; changes to MPL files must stay MPL |
+| Human approval | LGPL-2.1/3.0 | Only as an unmodified, dynamically loaded library; never vendored or modified |
+| Not allowed | GPL-2.0/3.0, AGPL, SSPL, BUSL, Commons Clause, Elastic, PolyForm Noncommercial, CC BY-NC/ND, "research/academic use only" | Copyleft conflicts with a noncommercial licence; non-commercial or source-available terms block a later Apache-2.0 release and commercial use |
+| Unknown / custom | anything else | Not allowed until reviewed and added to the exceptions table below |
+
+Private repository today does not relax these rules: the code is planned to be shown and possibly published, so the dependency choices must survive that.
+
+## Planned stack (checked against PyPI metadata, December 2026)
+
+| Package | Licence | Status |
+|---|---|---|
+| polars | MIT | allowed |
+| pyarrow | Apache-2.0 | allowed |
+| duckdb | MIT | allowed |
+| httpx | BSD-3-Clause | allowed |
+| pydantic | MIT | allowed |
+| typer | MIT | allowed |
+| numpy | BSD-3-Clause and other permissive | allowed |
+| scipy | BSD | allowed |
+| xarray | Apache-2.0 | allowed |
+| eccodes, cfgrib, pdbufr | Apache-2.0 | allowed (eccodes needs the ecCodes C library, also Apache-2.0) |
+| ecmwf-opendata | Apache-2.0 | allowed |
+| cdsapi | Apache-2.0 | allowed |
+| eumdac | MIT | allowed |
+| entsoe-py | MIT | allowed |
+| opencv-python-headless | Apache-2.0 (wheels bundle FFmpeg, LGPL) | allowed: we use the wheel unmodified and do not redistribute it |
+| lightgbm | MIT | allowed |
+| torch | BSD-3/Apache-2.0 family | allowed (only if a neural model is adopted) |
+| matplotlib | Matplotlib licence (PSF-based) | allowed (figures) |
+| pytest, ruff, respx, pytest-recording, pip-licenses | MIT / BSD-3-Clause | allowed (dev only) |
+| **fmiopendata** | **GPL-3.0+** | **not allowed** — use direct WFS requests with httpx and eccodes |
+| **satpy** | **GPL-3.0+** | **not allowed in the repository** — own FCI reader with xarray/netCDF4 + pyproj (see M2 design D5); may be used locally, outside the repository, to cross-check our reader |
+| pyresample | LGPL-3.0+ | needs approval; prefer pyproj + scipy (KD-tree) for regridding |
+| netCDF4, h5netcdf | MIT, BSD | allowed (FCI L1c files are netCDF) |
+| pyproj | MIT | allowed (geostationary projection, geolocation) |
+| pysteps | BSD-3-Clause | allowed — candidate for optical flow (Lucas–Kanade, VET, DARTS) |
+| metpy, cartopy, pyorbital, pyspectral | BSD-3 / Apache-2.0 | allowed |
+
+## Where the policy actually costs effort
+
+Almost nowhere: the scientific Python stack is overwhelmingly permissive. The one real cost is satellite imagery: the standard reader (satpy) is GPL. Writing a thin FCI reader — netCDF chunks, fixed-grid geolocation with pyproj, radiance-to-brightness-temperature calibration from coefficients in the file, cropping to the box — is estimated at 2–4 days including tests. AMVs are unaffected (BUFR via pdbufr/eccodes, Apache-2.0).
+
+## Data and models
+
+Data licences are separate from code licences and do not change the code's licence: Fingrid, FMI, ECMWF Open Data and EUMETSAT AMVs are CC BY 4.0 (attribution); ERA5 under the Copernicus licence; ENTSO-E, eSett and Nord Pool UMM under their terms (V9). Pretrained models or datasets with non-commercial terms are not allowed.
+
+## Other rules
+
+- **Pin and lock.** Exact versions in a committed lock file; upgrades in dedicated pull requests.
+- **Security.** `pip-audit` in CI; Dependabot or equivalent alerts enabled.
+- **Fewer is better.** Prefer the standard library or an existing dependency over a new package for small tasks (e.g. a WFS request needs httpx, not a client library).
+- **Maintained.** Avoid packages without releases or activity for two years unless there is no alternative.
+- **No copied code.** Do not paste code from other repositories, Stack Overflow or memory of known projects without checking its licence and recording it.
+
+## Reviewed exceptions
+
+| Package | Licence | Why allowed | Approved by / date |
+|---|---|---|---|
+| | | | |

@@ -1,0 +1,89 @@
+# Sources
+
+Facts below were checked against the linked pages; items marked (V…) still need verification — see `verification.md`.
+
+## Fingrid Open Data
+
+- Catalogue: https://data.fingrid.fi/en/datasets · API instructions: https://data.fingrid.fi/en/instructions · Developer portal: https://developer-data.fingrid.fi
+- API base `https://data.fingrid.fi/api`; key in header `x-api-key`; 10 000 requests per 24 h and one request every 2 seconds per key.
+- Data endpoint (V1, checked 2026-12-02): `GET /api/datasets/{id}/data` with `startTime`, `endTime` (ISO 8601 UTC, e.g. `2026-12-01T00:00:00Z`), `format=json`, `pageSize` (max 20 000; larger returns HTTP 422), `page`.
+- Response: `{data: [{datasetId, startTime, endTime, value}], pagination: {total, lastPage, nextPage, prevPage, currentPage, perPage, from, to}}`. Times are UTC with milliseconds (`2026-12-01T00:57:00.000Z`). Default order is newest first. Page 1 carries `total`, `lastPage` and `nextPage`; later pages only `currentPage`, `perPage`, `from`, `to`, so loop on page 1's `lastPage`.
+- Rows carry no publication or issue time (relevant for V2). No rate-limit headers are returned, so the client counts requests itself.
+- A 72 h query of dataset 245 starting at the current quarter-hour returns 288 rows (15 min); future windows are accepted.
+
+| Key | ID | Res. | Notes |
+|---|---|---|---|
+| `wind_actual_3m` | 181 | 3 min | Real-time; ~2% of capacity estimated |
+| `wind_actual_15m` | 75 | 15 min | Hourly before 13.06.2023 |
+| `wind_fcst_fg_da` | 246 | 15 min | Day-ahead, published 12:00 EET, not updated (V2) |
+| `wind_fcst_fg_rt` | 245 | 15 min | 72 h, updated every 15 min, based on park measurements, several weather providers, turbine data, day-ahead price effect; snapshot (V2) |
+| `wind_capacity_fcst_basis` | 268 | 1 h | Capacity used in Fingrid's forecast; updated ~weekly |
+| `consumption_15m` | 124 | 15 min | |
+| `consumption_fcst_rt` | 166 | 15 min | 72 h, every 15 min; snapshot |
+| `imbalance_price` | 319 | 15 min | Single price; hourly before 19.3.2025 |
+| `mfrr_price_up` / `_down` | 244 / 106 | 15 min | |
+| `mfrr_activated_up` / `_down` | 375 / 376 | 15 min | |
+| `mfrr_dominating_direction` | 369 | 15 min | −1 / 0 / 1 |
+| `calculated_imbalance` | 397 | 1 min | Valid from 25.6.2025 |
+| `afrr_energy_vwap_up` / `_down` | 347 / 348 | 15 min | |
+| `fcrn_price` | 317 | 1 h | |
+| `fcrd_up_price` / `fcrd_down_price` | 318 / 283 | 1 h | |
+| `ffr_price` | 277 | 1 h | |
+| `bess_installed_mw` | 424 | 1 h | |
+| `bess_charging` / `_discharging` | 399 / 398 | 3 min | |
+
+Market regime dates: aFRR energy market from 12 June 2024; mFRR energy activation market from 4 March 2025 (older mFRR series stop then); single imbalance settlement since 1.11.2021.
+
+## ENTSO-E Transparency Platform
+
+- Token on request; FI bidding zone EIC `10YFI-1--------U`; client `entsoe-py`.
+- Day-ahead price (A44, switch to 15-min resolution: V8); wind forecasts 14.1.D; actual generation per unit 16.1.A (only units ≥100 MW; FI wind availability: V7); unavailability 15.1.
+
+## eSett Open Data
+
+- Free, open REST API for everyone; imbalance prices and fees, aggregated consumption, production and imbalance volumes; 15-min resolution since 22.5.2023. Terms: V9.
+- API base `https://api.opendata.esett.com`, no key; OpenAPI at `/openapi?format=json`. No rate limit is stated; keep requests few.
+- Fees (V13, checked 2026-12-02): `GET /EXP05/History?country=FI&fee=<CODE>` lists the periods in which a fee value was valid (codes from `/EXP05/FeeOptions`, e.g. `IMBALANCE_FEE`). FI `IMBALANCE_FEE` = 1.15, valid since 2021-11-01 and never changed; `REGULATION_IMBALANCE_FEE` = 1.15 since 2025-06-05; `HOURLY_IMBALANCE_FEE` 1.15 from 2023-05-22, 0 from 2025-10-01; `VOLUME_FEE` changes every few months (0 to 1.73). The API does not state the unit; €/MWh is an assumption consistent with eSett's price list.
+
+## Nord Pool REMIT UMM
+
+- Free API for registered users; public RSS feeds. Terms for storage/analysis: V9.
+
+## Wind fleet registry
+
+- Energy Authority (Energiavirasto) power plant register, published as XLSX.
+- Suomen Uusiutuvat wind power statistics and project lists.
+- ENTSO-E installed capacity per production unit (≥100 MW).
+- Formats, coordinates, hub heights, licences: V10.
+
+## FMI Open Data
+
+- WFS `https://opendata.fmi.fi/wfs`; CC BY 4.0. Accessed with direct HTTP requests (`httpx`) and eccodes for GRIB — not with `fmiopendata`, which is GPL-3.0+ (see `dependencies.md`).
+- Observations (10-min), soundings (V6), MEPS forecasts (open data surface level only; stored query `fmi::forecast::harmonie::surface::grid`; runs/retention: V4).
+
+## ECMWF Open Data
+
+- https://www.ecmwf.int/en/forecasts/datasets/open-data · CC BY 4.0 and ECMWF Terms of Use.
+- IFS and AIFS subsets; four runs per day (00, 06, 12, 18 UTC); IFS at 0.25° and 0.1° (from 20 October 2026).
+- Parameters include 100 m wind components (100u, 100v) and pressure levels 1000, 925, 850, 700, 600, 500, … hPa.
+- Portal keeps the most recent 12 runs (~2–3 days); mirrored on AWS, Azure and GCP; client `ecmwf-opendata`. IFS data released at the end of the dissemination schedule. Exact availability times and mirror archives: V3.
+
+## EUMETSAT
+
+- Data Store https://data.eumetsat.int · client `eumdac`.
+- Meteosat-12 FCI AMV product (collection EO:EUM:DAT:0998): BUFR, from tracking clouds/water vapour in consecutive FCI images; channels VIS 0.8, IR 3.8 (night), IR 10.5, WV 6.3, WV 7.3; licence "free and unrestricted, CC BY 4.0"; half-hourly.
+- FCI produces full-disk images every 10 minutes.
+- Data Tailor can subset to a region of interest.
+- MSG AMV product guide shows coverage exploited up to about 60° latitude — density over Finland: V5.
+
+![Viewing zenith over Finland](images/viewing-zenith-map.svg)
+
+*Geostationary geometry: Finland is seen at 71–81° from vertical, so pixels stretch 3–6× and low clouds shift 4–9 km.*
+
+## Copernicus ERA5
+
+- CDS API, registration; 10 m and 100 m wind; reanalysis, flagged not as-of.
+
+## Natural Earth (figures only)
+
+- Country borders for maps in `docs/images/`: Natural Earth 1:50m admin-0 countries (public domain), subset stored in `docs/images/src/nordics.geojson`.

@@ -1,0 +1,113 @@
+# Explainer: M1 — Weather inputs and wind fleet
+
+## Summary
+
+M1 adds what the engine needs to reason about the atmosphere and about where turbines are: weather-model forecasts (ECMWF, and FMI's MEPS near the surface), measured wind at weather stations and from weather balloons, a registry of Finnish wind parks grouped into clusters, and market context (eSett settlement data and outage messages). All of it is stored as-of, so later experiments know exactly what was available when.
+
+## The problem
+
+Fingrid publishes one number for Finnish wind production, but weather is spatial: a front reaching the Ostrobothnian coast affects only the parks there. To turn weather into megawatts we need (a) a forecast of wind at turbine height over the whole region, (b) observations to check and correct that forecast, and (c) the location and capacity of the parks.
+
+Public weather-model history is short. ECMWF's open-data portal keeps only the most recent 12 runs, about 2–3 days. If we do not save each run when it appears, we cannot later test "what would our system have known on 15 January at 09:00".
+
+## Key concepts
+
+- **Numerical weather prediction (NWP) run** — one execution of a weather model. It has a *base time* (the analysis moment, e.g. 00 UTC) and *steps* (forecast hours from the base time). ECMWF runs four times a day (00, 06, 12, 18 UTC).
+- **Availability time** — when a run's files can actually be downloaded. For ECMWF open data this is hours after base time (exact times: V3).
+- **Pressure levels** — weather models report wind at constant pressure rather than height. Roughly: 1000 hPa ≈ near the surface, 925 hPa ≈ 700–800 m, 850 hPa ≈ 1.5 km, 700 hPa ≈ 3 km (approximate; varies with weather).
+- **Hub height** — the height of the turbine rotor centre, typically 100–200 m for modern parks.
+- **MEPS** — FMI's regional high-resolution model. Its open data is surface level only (10 m wind), so it cannot replace ECMWF's 100 m wind and pressure levels.
+- **Sounding** — a weather balloon measuring temperature and wind as it rises; gives real wind at 100–200 m, but only at a few stations, typically twice a day (V6).
+- **Reanalysis (ERA5)** — a re-run of a weather model over the past using all observations, including ones made *after* each moment. Excellent climatology, but not something you could have had in real time.
+- **Wind cluster** — a group of nearby parks treated as one unit in modelling.
+
+## How it works
+
+```mermaid
+flowchart LR
+  EC[ECMWF open data] -->|poll, crop, snapshot| ST[(Store)]
+  MEPS[FMI MEPS] -->|snapshot| ST
+  OBS[FMI stations, soundings] --> ST
+  ESETT[eSett] --> ST
+  UMM[Nord Pool UMM] --> ST
+  ERA[ERA5, not as-of] --> ST
+  REG[Energy Authority + Suomen Uusiutuvat + ENTSO-E] --> RG[Registry snapshots] --> CL[Wind clusters]
+```
+
+1. **ECMWF snapshots.** A poller checks the mirrors every few minutes. When a run appears, the fields we need — 10 m and 100 m wind, wind and temperature at 1000/925/850/700 hPa, 2 m temperature, cloud cover — are cropped to lon 10–35°E, lat 57–71°N and stored with `issued_at_utc` = the time we saw them, plus `run_time_utc` = base time.
+
+   **Why availability matters — example.** A nowcast cycle at 06:00 UTC cannot use the 00 UTC run if that run only becomes available around 06:00–08:00 UTC (V3). It must use the 18 UTC run of the previous day. At that moment the freshest model background is already 12 hours old. This gap is exactly what observations and satellites are meant to fill.
+
+   ![NWP availability](/docs/images/nwp-availability.svg)
+
+   *Each run becomes usable hours after its base time (assumed ~7 h until V3): a 06:00 cycle still runs on the 18 UTC run of the previous day.*
+
+   **Size — rough estimate.** The box at 0.1° is 250 × 140 = 35 000 grid points. About 18 fields × 17 steps (0–48 h every 3 h) ≈ 10.7 million values per run, roughly 40 MB as float32 before compression, ~170 MB per day. Manageable on the reference machine.
+2. **FMI.** Station observations (wind, gust, direction, temperature, roughly every 10 minutes) for stations near clusters and upwind; soundings for training the hub-height model; MEPS surface runs as an optional second background.
+3. **Market context.** eSett settlement data (imbalance volumes, production, fees) is stored with preliminary and final values kept apart. Nord Pool UMM outage messages are stored per version: if an outage end time is extended at 15:00, a table built for a 14:00 cutoff still sees the original end time.
+4. **ERA5.** 10 m and 100 m wind at park locations since 2018, flagged `not_as_of`. It is used to pretrain power curves only. Why the flag: a reanalysis value at 14:00 is built from observations in a window around 14:00, including later ones, so it carries information a real-time system could not have.
+5. **Registry and clusters.** The Energy Authority power plant register gives the list of plants; Suomen Uusiutuvat lists add coordinates and hub heights where available; ENTSO-E adds codes for parks ≥100 MW. Parks are matched by normalised name, municipality and capacity, get a stable `park_id`, and are grouped into 8–15 clusters by capacity-weighted k-means, reviewed once by hand. Each registry build is a snapshot: a park commissioned in June contributes capacity only from June.
+
+   **Example.** If a coastal cluster holds 25% of capacity and an inland cluster 10%, a 3 m/s wind error at the coast matters 2.5 times more for national production than the same error inland. Clusters make that weighting explicit.
+
+   ![Region map](/docs/images/region-map.svg)
+
+   *Spatial scope: Finland box, extended input box and wind clusters (locations illustrative until the registry is built).*
+
+## Decisions and why
+
+### ECMWF as the background, MEPS optional
+- **Chosen:** ECMWF open data (IFS; AIFS optional).
+- **Alternatives:** MEPS only.
+- **Why they lose:** MEPS open data has no 100 m wind and no pressure levels, which we need for both hub height and matching satellite vectors by height.
+- **What it costs us:** coarser resolution than MEPS (0.1° at best); mitigated by observations.
+
+### Save availability time, not just base time
+- **Chosen:** `issued_at_utc` = detection time; base time stored separately.
+- **Alternatives:** base time as issue time.
+- **Why they lose:** base time pretends a run existed hours before it could be downloaded — a hidden leak of several hours.
+- **What it costs us:** we need a poller running 24/7.
+
+### Registry from two sources, clusters by k-means
+- **Chosen:** Energy Authority as primary, Suomen Uusiutuvat as enrichment; k-means clusters with manual review.
+- **Alternatives:** one source; administrative regions as clusters.
+- **Why they lose:** one source misses coordinates or hub heights (V10); administrative regions ignore where capacity actually sits.
+- **What it costs us:** matching effort and an unmatched-parks report to maintain.
+
+### ERA5 kept but quarantined
+- **Chosen:** ingest, flag `not_as_of`, exclude from any cutoff-based table.
+- **Alternatives:** skip ERA5; use it as an input.
+- **Why they lose:** skipping loses years of training data for power curves; using it as an input leaks future information.
+
+## How we know it works
+
+- Registry capacity over time reaches at least 90% of Fingrid's forecast capacity (dataset 268); the report lists the largest unmatched parks.
+- Availability logs show each ECMWF run's detection time; a test confirms that a cutoff before availability uses the previous run.
+- UMM version tests: a table built before an update shows the old version.
+- Snapshot completeness: no run missed for more than 24 hours.
+- The approach is wrong if registry capacity cannot be reconciled with Fingrid's (then cluster weights are unreliable) or if V3 shows availability so late that the background is always 12+ hours old — which strengthens, not weakens, the case for satellites, but changes expectations.
+
+## Limits and risks
+
+- Few soundings → the hub-height model relies on physics plus indirect validation via production (M4).
+- Station coverage inland may be sparse → distance to the nearest station becomes a feature.
+- Terms of eSett and UMM data (V9) may restrict use → those sources are optional.
+- ECMWF mirror retention may be short → replay depends on our own snapshots.
+
+## What it enables next
+
+- M3 uses ECMWF as the background and FMI stations as surface observations.
+- M4 uses soundings for the hub-height model, the registry and clusters for power conversion, UMM for outages and ERA5 for pretraining.
+- M5 uses eSett fees in settlement.
+
+## Results
+
+To be filled after implementation.
+
+## Glossary
+
+- **Base time / step** — model start time / forecast hour from it.
+- **Background** — the model forecast we correct with observations.
+- **Cluster** — group of nearby parks modelled together.
+- **hPa** — hectopascal, unit of air pressure used as a height coordinate.
+- **Reanalysis** — past weather re-computed with all observations, including later ones.

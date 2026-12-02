@@ -1,0 +1,68 @@
+# Tasks: M0 — Markets core
+
+## 0. Verification spikes (docs/verification.md)
+- [x] 0.1 V1: register Fingrid key, confirm endpoint, parameters, pagination; record in docs/sources.md
+- [ ] 0.2 V2: start a manual snapshot script for 245 and 246 today; compare after 24 h and 72 h
+- [ ] 0.3 V8: query A44 for FI across the 15-min switch; record date and encoding
+- [x] 0.4 V13: find eSett imbalance fee level and history
+
+## 1. Skeleton
+- [ ] 1.1 Create `pyproject.toml` (Python 3.12, src layout, `vahti` entry point, extra `dev` with pytest, ruff and a recorded-HTTP library) and package skeleton; verify `pip install -e ".[dev]"`, `ruff check .` and `pytest` pass locally and in the existing CI workflow
+- [ ] 1.2 `vahti init` creates `config/`, `.env.example`, `data/`, `cache/`, `reports/`
+- [ ] 1.3 Catalogue loader with pydantic validation (`config/catalog.yaml`)
+
+## 1b. Documentation tooling
+- [ ] 1b.1 `tools/docs_check.py`: required explainer headings, worked-example warning, pre-archive Results check, published-explainer check, module-docstring links; verify with fixture changes that each rule fails as specified
+- [ ] 1b.2 CI job: run docs check; fail PRs that change engine defaults, formulas or thresholds without touching an explainer or reference doc unless labelled `no-explainer-change`; verify with a test PR
+- [ ] 1b.3 Create `docs/explainers/README.md` index; verify it lists all six planned changes
+- [ ] 1b.4 Add matplotlib to the `dev` extra; CI runs `python docs/images/src/make_figures.py` as a smoke test and the docs check verifies image references, generator coverage and captions; verify with a fixture missing an image
+
+## 1c. Dependency policy in CI
+- [ ] 1c.1 `tools/licence_check.py`: read installed packages' licence metadata (License-Expression, classifiers) and fail on anything not in the allowlist of `docs/dependencies.md`; unknown licences fail until added to the reviewed-exceptions table; verify with a fixture environment containing a GPL package
+- [ ] 1c.2 CI runs the licence check and `pip-audit` on every pull request; verify both run on a test PR
+- [ ] 1c.3 Lock file committed (e.g. `requirements.lock` or `uv.lock`); verify CI installs from it
+
+## 2. Store and as-of
+- [ ] 2.1 Canonical schema and Parquet writer partitioned by key and month
+- [ ] 2.2 Upsert by `(key, entity_id, ts_start_utc, issued_at_utc)`
+- [ ] 2.3 `resolution_changes` detection and table
+- [ ] 2.4 Issued-at rules for once-published and snapshot keys
+- [ ] 2.5 Leakage-guard query helper with tests
+
+## 3. Fingrid plugin
+- [ ] 3.1 Client with rate limiter, retries, daily budget, checkpoints
+- [ ] 3.2 Fetch, snapshot and licence methods
+- [ ] 3.3 Catalogue entries for all M0 Fingrid keys (docs/sources.md)
+- [ ] 3.4 Recorded-HTTP tests incl. DST days and resolution switch
+
+## 4. ENTSO-E plugin
+- [ ] 4.1 Day-ahead price FI (A44), native resolution
+- [ ] 4.2 Wind forecast FI day-ahead and intraday (14.1.D) with snapshots
+- [ ] 4.3 Tests with recorded responses
+
+## 5. Operations
+- [ ] 5.1 `vahti update` runs all keys and snapshots; safe to run every 5 min
+- [ ] 5.2 `vahti backfill --from 2024-01-01` resumes across days
+- [ ] 5.3 systemd timer / cron example in README; start live snapshots
+
+## 6. Quality and attribution
+- [ ] 6.1 `vahti quality` → `reports/quality.md` (coverage, gaps, duplicates, snapshot cadence)
+- [ ] 6.2 `vahti attribution` → `ATTRIBUTION.md`
+
+## 7. Settlement
+- [ ] 7.1 Implement formula, portfolio options, spread parameter
+- [ ] 7.2 Hand-calculated check on three sample days (to the cent)
+- [ ] 7.3 `vahti settle` CLI with variants
+
+## 8. Report v0
+- [ ] 8.1 FG-DA error and imbalance cost 2024–2026, monthly, by regime (before/after 4 March 2025)
+- [ ] 8.2 Five most expensive days chart
+- [ ] 8.3 Limitations section (docs/benchmark.md)
+
+## E. Explainer results and publication
+- [ ] E.1 Fill the Results section of explainer.md with measured numbers and deviations from plan; verify `tools/docs_check.py --pre-archive m0-markets-core` passes
+- [ ] E.2 Reconcile explainer with final design.md and code (decisions, formulas, thresholds); verify by review against the merged diff
+- [ ] E.3 Publish to `docs/explainers/00-m0-markets-core.md` and update `docs/explainers/README.md`; verify the docs check finds both
+
+## Workflow follow-up
+- Archive the change after review; verify `openspec validate --specs --strict` passes on the merged specs.
