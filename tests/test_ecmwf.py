@@ -272,6 +272,18 @@ def test_ecmwf__gives_up_after_the_configured_attempts(tmp_path: Path):
         client.step_index(INIT, 3)
 
 
+@respx.mock
+def test_ecmwf__retry_pause_stops_growing_at_the_cap(tmp_path: Path):
+    prefix = run_prefix(EcmwfConfig(points=POINTS), INIT)
+    base = EcmwfConfig(points=POINTS).base_url
+    respx.get(f"{base}/{prefix}-3h-oper-fc.index").mock(return_value=httpx.Response(503))
+    clock = FakeClock()
+    client = make_client(tmp_path, clock, max_attempts=6, backoff_s=2.0, backoff_max_s=5.0)
+    with pytest.raises(SourceUnavailable):
+        client.step_index(INIT, 3)
+    assert [s for s in clock.sleeps if s >= 2] == [2.0, 4.0, 5.0, 5.0, 5.0]
+
+
 # ------------------------------------------------------------------ configuration and registry
 
 

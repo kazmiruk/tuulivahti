@@ -113,6 +113,7 @@ class EcmwfConfig(BaseModel):
     min_interval_s: float = Field(default=1.0, ge=0)
     max_attempts: int = Field(default=5, ge=1)
     backoff_s: float = Field(default=5.0, ge=0)
+    backoff_max_s: float = Field(default=60.0, gt=0)
     points: list[EcmwfPoint] = []
 
 

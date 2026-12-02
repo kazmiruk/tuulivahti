@@ -14,7 +14,11 @@
 #                       `ecmwf_v100`, `ecmwf_u10`, `ecmwf_v10`, `ecmwf_t2m`)
 # backfill_params       parameters collected for old runs (100 m wind is what the nowcast needs)
 # step_interval_s       validity length stored per row (the step spacing)
-# min_interval_s        pause between requests; max_attempts / backoff_s for HTTP 503 and errors
+# min_interval_s        pause between requests; max_attempts / backoff_s / backoff_max_s for HTTP 503 and
+#                       errors: the pause starts at backoff_s, doubles and stops growing at backoff_max_s.
+#                       The bucket answers SlowDown for most requests at busy times (checked 2026-12-02:
+#                       about one in three succeeded), so many short retries finish a run sooner than
+#                       few long ones
 # points                sampling points (bilinear interpolation of the four grid neighbours).
 #                       ASSUMPTION (V14): `share` is the assumed share of Finnish wind capacity
 #                       represented by the point; V14 checks and may replace the weights.
@@ -29,8 +33,9 @@ params: ["100u", "100v", "10u", "10v", "2t"]
 backfill_params: ["100u", "100v"]
 step_interval_s: 10800
 min_interval_s: 1.0
-max_attempts: 5
-backoff_s: 5.0
+max_attempts: 12
+backoff_s: 2.0
+backoff_max_s: 10.0
 points:
   - {id: satakunta, lat: 61.6, lon: 21.5, share: 0.08}
   - {id: southwest, lat: 60.2, lon: 21.8, share: 0.06}

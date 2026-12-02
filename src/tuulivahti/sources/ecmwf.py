@@ -175,7 +175,7 @@ class EcmwfClient:
                 raise SourceUnavailable(f"ECMWF mirror: {reason} after {attempt} attempts")
             log.warning("retry in %.0f s (%s, attempt %d)", delay, reason, attempt)
             self._sleep(delay)
-            delay *= 2
+            delay = min(delay * 2, self.cfg.backoff_max_s)
         raise AssertionError("unreachable")  # pragma: no cover
 
     def step_index(self, init: datetime, step_h: int) -> StepIndex | None:
