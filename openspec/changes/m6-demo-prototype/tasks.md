@@ -8,15 +8,15 @@
 - [ ] 0.4 V15: share of intervals outside the invertible range by season; production versus curve around negative day-ahead prices; decide variance inflation and skipping rule
 
 ## 1. ECMWF plugin
-- [ ] 1.1 Dependency decision for GRIB decoding (eccodes) per `docs/dependencies.md`; verify install on the laptop and on the VM (laptop done: eccodes and eccodeslib in `requirements.lock`, licence check passes; VM pending)
+- [x] 1.1 Dependency decision for GRIB decoding (eccodes) per `docs/dependencies.md`; verify install on the laptop and on the VM (eccodes and eccodeslib in `requirements.lock`, licence check passes; eccodes 2.50.0 imports on the VM)
 - [x] 1.2 Index parser and byte-range fetch of single messages; decode 100u/100v/10u/10v/2t; bilinear sampling at the configured points (live check 2026-12-02: 108 rows for one run, 100 m wind 8.8 m/s vs 5.2 m/s at 10 m)
 - [x] 1.3 Plugin with `issued_at_utc` = object upload time (index `Last-Modified`); sequential requests, 503 backoff; licence CC BY 4.0
-- [ ] 1.4 Live collection of the four daily runs for steps 0–48 h, run by the update cycle on the VM; pressure-level fields confirmed or dropped
+- [ ] 1.4 Live collection of the four daily runs for steps 0–27 h, run by the update cycle on the VM (first manual run 2026-12-02: 480 rows per key, 4 runs; check that the timer keeps it up for a day); pressure-level fields confirmed or dropped
 - [ ] 1.5 Archive backfill from 2025-01-01 (00 and 12 UTC first) with checkpoints
 - [x] 1.6 Tests: synthetic GRIB messages built with ecCodes, mocked index and range responses, 503 handling, partial-run resume, one download per run for all keys (`tests/test_ecmwf.py`)
 
 ## 2. Markets prerequisite
-- [ ] 2.1 ENTSO-E day-ahead price FI stored (M0 tasks 4.1–4.3). Plugin and live fetch done (`da_price_fi`, V8); the store backfill from 2024-01-01 and the VM collection remain
+- [x] 2.1 ENTSO-E day-ahead price FI stored (M0 tasks 4.1–4.3). Plugin and live fetch done (`da_price_fi`, V8); store backfill from 2024-01-01 done on the VM (56 426 rows, 0 gaps, 0 duplicates; omitted A03 positions filled); the timer collects new days
 
 ## 3. Fleet wind model
 - [ ] 3.1 `config/` points and capacity shares; fleet background wind from stored runs with the as-of rule
