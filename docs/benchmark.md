@@ -42,6 +42,8 @@ Hourly prices and capacity are repeated in each of their quarter hours (derived 
 
 Costs are hypothetical: real portfolios trade on their own forecasts and positions. Intraday prices are not open data, hence the assumed spread.
 
+Nowcast variants (M6): `fg-da+tv-kf` takes the median of the TV-KF nowcast (series `nowcast_tvkf`, one row per cycle and lead, written by `vahti nowcast`) as the correction forecast; `fg-da+bg-curve` takes the ECMWF background wind through the fleet power curve (`nowcast_bgcurve`) as the correction, to show what the filter adds over the background. Both are valued with the same formula, lead time (default 60 min, must be one of `store_leads_min`) and spread. Replay rows carry `quality_flag = replay` and are never mixed with live rows in a table or in a headline; the replay's last two months are the hold-out that parameters were never tuned on. The ECMWF archive used by the replay holds only the 00 and 12 UTC runs, so a replayed background is on average older than a live one; replay savings are therefore a conservative estimate of live savings, not evidence of live performance.
+
 ## Protocol
 
 Rolling origin; untouched final hold-out; strata (season, daylight/dark, clear/cloudy, frontal/non-frontal, regime); block bootstrap by day (1 000 resamples); headline claims only with ≥3 months live and ≥30 ramps.

@@ -34,9 +34,9 @@
 - [ ] 4.7 Record tuned τ, σ_obs, σ_clim and the replay numbers in `design.md` and the explainer
 
 ## 5. Settlement variant
-- [ ] 5.1 Variant `fg-da+tv-kf` from stored nowcast rows (lead time, replay/live separation)
+- [x] 5.1 Variant `fg-da+tv-kf` from stored nowcast rows (lead time, replay/live separation); baseline variant `fg-da+bg-curve`
 - [ ] 5.2 Spread 0/5/10 table for the replay period; hand-calculated check on three intervals
-- [ ] 5.3 Update `docs/benchmark.md` ("Settlement") for nowcast variants
+- [x] 5.3 Update `docs/benchmark.md` ("Settlement") for nowcast variants
 
 ## 2b. Satellite winds
 - [x] 2b.1 Plugin `eumetsat`: live and archive AMV ingestion with availability time (`ingested_utc`), BUFR decode, quality filter, licence and attribution; tests with synthetic BUFR built with ecCodes (`tests/test_eumetsat.py`); live check 2026-12-02: three products in 45 s, 26 505 vectors in the window

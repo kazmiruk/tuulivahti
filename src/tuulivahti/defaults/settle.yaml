@@ -26,3 +26,12 @@ variants:
   fg-da+fg-rt:
     day_ahead: wind_fcst_fg_da
     correction: wind_fcst_fg_rt
+  # m6-demo-prototype: the correction is the median of the TV-KF nowcast issued at least
+  # lead_time_minutes before delivery; the second variant corrects with the plain background wind
+  # through the fleet power curve (no filter), to show what the filter adds.
+  fg-da+tv-kf:
+    day_ahead: wind_fcst_fg_da
+    correction: nowcast_tvkf
+  fg-da+bg-curve:
+    day_ahead: wind_fcst_fg_da
+    correction: nowcast_bgcurve
