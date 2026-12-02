@@ -46,12 +46,12 @@
 - [ ] 2b.5 Second observation in the filter (gain fitted on the training window) and the with/without comparison on the hold-out; decision recorded in `design.md`
 
 ## 6. API
-- [ ] 6.1 Application skeleton, `/api/v1/health`, OpenAPI, read-only store access, 405 on writes
-- [ ] 6.2 Bind to 127.0.0.1 by default; attribution lines in responses; no authentication
-- [ ] 6.3 Forecast, comparison and error-by-lead endpoints with `as_of`
-- [ ] 6.4 Savings endpoint with `missing_inputs`; monitoring endpoints (series, freshness, gaps, request budget)
-- [ ] 6.5 No secrets in output; generic error with request identifier
-- [ ] 6.6 Tests named after the spec scenarios
+- [x] 6.1 Application skeleton, `/api/v1/health`, OpenAPI, read-only store access, 405 on writes
+- [x] 6.2 Bind to 127.0.0.1 by default; attribution lines in responses; no authentication
+- [x] 6.3 Forecast, comparison and error-by-lead endpoints with `as_of`
+- [x] 6.4 Savings endpoint with `missing_inputs`; monitoring endpoints (series, freshness, gaps, request budget)
+- [x] 6.5 No secrets in output; generic error with request identifier
+- [x] 6.6 Tests named after the spec scenarios
 
 ## 7. UI
 - [ ] 7.1 Static pages served by the application; vendored charting library and its row in `docs/dependencies.md`

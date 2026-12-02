@@ -326,3 +326,27 @@ def nowcast(
     typer.echo(
         f"cycles={summary.cycles} rows={summary.rows} fits={summary.months_fitted} {summary.note}"
     )
+
+
+@app.command()
+def serve(
+    path: PathOption = Path("."),
+    host: Annotated[
+        str, typer.Option(help="Interface to listen on; only loopback addresses are accepted.")
+    ] = "127.0.0.1",
+    port: Annotated[int, typer.Option(help="TCP port.")] = 8765,
+) -> None:
+    """Serve the local demo (API under /api/v1, UI at /) on the loopback interface."""
+    import uvicorn
+
+    from tuulivahti.api.app import LOOPBACK_HOSTS, create_app
+
+    if host not in LOOPBACK_HOSTS:
+        typer.echo(
+            f"refusing to listen on {host}: the demo has no authentication and is local only",
+            err=True,
+        )
+        raise typer.Exit(code=EXIT_USAGE)
+    paths = resolve_paths(path)
+    configure_logging(read_env(paths.root))
+    uvicorn.run(create_app(paths), host=host, port=port, log_level="info")

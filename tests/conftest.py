@@ -40,12 +40,15 @@ T0 = datetime(2026, 12, 1, 0, 0, tzinfo=UTC)
 
 SOURCES = {
     "wind_actual_15m": "fingrid",
+    "wind_actual_3m": "fingrid",
     "wind_fcst_fg_da": "fingrid",
     "wind_fcst_fg_rt": "fingrid",
     "da_price_fi": "entsoe",
     "imbalance_price": "fingrid",
     "wind_capacity_fcst_basis": "fingrid",
     "era5_wind100": "cds",
+    "amv_count_low": "eumetsat",
+    "amv_count_mid": "eumetsat",
 }
 
 
