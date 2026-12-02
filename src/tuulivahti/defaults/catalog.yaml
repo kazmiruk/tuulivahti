@@ -9,6 +9,7 @@
 # backfill_start first day `vahti backfill` fetches (UTC date)
 # forecast / snapshot / not_as_of   flags (see the asof-store spec)
 # issue_rule    forecasts only: fetch_time (snapshots) or day_ahead_noon_helsinki
+# snapshot_horizon_s   snapshots only: seconds ahead covered by one snapshot (72 h = 259200)
 version: 1
 series:
   - key: wind_actual_3m
@@ -35,7 +36,7 @@ series:
     backfill_start: 2024-01-01
     forecast: true
     issue_rule: day_ahead_noon_helsinki
-    description: "Fingrid day-ahead wind forecast, published 12:00 Helsinki on D-1 (revisions: V2)"
+    description: "Fingrid day-ahead wind forecast, published 12:00 Helsinki on D-1 (revisions: V2). Fingrid reports the unit as MWh/h, i.e. MW"
 
   - key: wind_fcst_fg_rt
     source: fingrid
@@ -46,4 +47,161 @@ series:
     forecast: true
     snapshot: true
     issue_rule: fetch_time
-    description: "Fingrid rolling wind forecast, 72 h, updated every 15 min; history may be overwritten (V2)"
+    snapshot_horizon_s: 259200
+    description: "Fingrid rolling wind forecast, 72 h, updated every 15 min; history may be overwritten (V2). Fingrid adds the day-ahead price effect at about 15:30 on D-1"
+
+  - key: wind_capacity_fcst_basis
+    source: fingrid
+    source_id: 268
+    unit: MW
+    resolution_s: 3600
+    backfill_start: 2024-01-01
+    description: "Total wind capacity used in Fingrid's wind forecast; updated about weekly"
+
+  - key: consumption_15m
+    source: fingrid
+    source_id: 124
+    unit: MW
+    resolution_s: 900
+    backfill_start: 2024-01-01
+    description: "Electricity consumption in Finland (Fingrid reports MWh/h, i.e. MW)"
+
+  - key: consumption_fcst_rt
+    source: fingrid
+    source_id: 166
+    unit: MW
+    resolution_s: 900
+    backfill_start: 2024-01-01
+    forecast: true
+    snapshot: true
+    issue_rule: fetch_time
+    snapshot_horizon_s: 259200
+    description: "Fingrid consumption forecast, 72 h, updated every 15 min; overwritten, so snapshot"
+
+  - key: imbalance_price
+    source: fingrid
+    source_id: 319
+    unit: EUR/MWh
+    resolution_s: 900
+    backfill_start: 2024-01-01
+    description: "Imbalance price, single price (hourly before 19.3.2025)"
+
+  - key: mfrr_price_up
+    source: fingrid
+    source_id: 244
+    unit: EUR/MWh
+    resolution_s: 900
+    backfill_start: 2024-01-01
+    description: "Up-regulating price in the balancing energy market"
+
+  - key: mfrr_price_down
+    source: fingrid
+    source_id: 106
+    unit: EUR/MWh
+    resolution_s: 900
+    backfill_start: 2024-01-01
+    description: "Down-regulating price in the balancing energy market"
+
+  - key: mfrr_activated_up
+    source: fingrid
+    source_id: 375
+    unit: MW
+    resolution_s: 900
+    backfill_start: 2025-03-04
+    description: "Activated mFRR balancing energy upward, sum (mFRR energy market from 4 March 2025)"
+
+  - key: mfrr_activated_down
+    source: fingrid
+    source_id: 376
+    unit: MW
+    resolution_s: 900
+    backfill_start: 2025-03-04
+    description: "Activated mFRR balancing energy downward, sum (mFRR energy market from 4 March 2025)"
+
+  - key: mfrr_dominating_direction
+    source: fingrid
+    source_id: 369
+    unit: "-1/0/1"
+    resolution_s: 900
+    backfill_start: 2024-06-12
+    description: "Dominating direction in the mFRR energy market (-1, 0, 1)"
+
+  - key: calculated_imbalance
+    source: fingrid
+    source_id: 397
+    unit: MW
+    resolution_s: 60
+    backfill_start: 2025-06-25
+    description: "Calculated imbalance of Finland, 1 min (valid from 25.6.2025)"
+
+  - key: afrr_energy_vwap_up
+    source: fingrid
+    source_id: 347
+    unit: EUR/MWh
+    resolution_s: 900
+    backfill_start: 2024-06-12
+    description: "aFRR energy volume-weighted average price, up (aFRR energy market from 12.6.2024)"
+
+  - key: afrr_energy_vwap_down
+    source: fingrid
+    source_id: 348
+    unit: EUR/MWh
+    resolution_s: 900
+    backfill_start: 2024-06-12
+    description: "aFRR energy volume-weighted average price, down"
+
+  - key: fcrn_price
+    source: fingrid
+    source_id: 317
+    unit: EUR/MW
+    resolution_s: 3600
+    backfill_start: 2024-01-01
+    description: "FCR-N hourly market price"
+
+  - key: fcrd_up_price
+    source: fingrid
+    source_id: 318
+    unit: EUR/MW
+    resolution_s: 3600
+    backfill_start: 2024-01-01
+    description: "FCR-D upward hourly market price"
+
+  - key: fcrd_down_price
+    source: fingrid
+    source_id: 283
+    unit: EUR/MW
+    resolution_s: 3600
+    backfill_start: 2024-01-01
+    description: "FCR-D downward hourly market price"
+
+  - key: ffr_price
+    source: fingrid
+    source_id: 277
+    unit: EUR/MW
+    resolution_s: 3600
+    backfill_start: 2024-01-01
+    description: "Fast Frequency Reserve (FFR) price (Fingrid reports €/MW)"
+
+  - key: bess_installed_mw
+    source: fingrid
+    source_id: 424
+    unit: MW
+    resolution_s: 3600
+    backfill_start: 2026-03-11
+    description: "Total installed battery energy storage capacity (data from 11.3.2026)"
+
+  - key: bess_charging
+    source: fingrid
+    source_id: 399
+    unit: MW
+    resolution_s: 180
+    backfill_start: 2025-08-06
+    description: "Battery energy storage charging power, real time"
+
+  - key: bess_discharging
+    source: fingrid
+    source_id: 398
+    unit: MW
+    resolution_s: 180
+    backfill_start: 2025-07-31
+    description: "Battery energy storage discharging power, real time"

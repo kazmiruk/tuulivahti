@@ -143,3 +143,29 @@ def test_catalog__cli_lists_valid_entries():
     assert result.exit_code == 0
     assert "wind_fcst_fg_rt" in result.stdout
     assert "series OK" in result.stdout
+
+
+SNAPSHOT = """\
+  - key: wind_fcst_fg_rt
+    source: fingrid
+    source_id: 245
+    unit: MW
+    resolution_s: 900
+    backfill_start: 2024-01-01
+    forecast: true
+    snapshot: true
+    issue_rule: fetch_time
+"""
+
+
+def test_catalog__snapshot_series_must_declare_its_horizon(tmp_path):
+    with pytest.raises(CatalogError, match="snapshot_horizon_s"):
+        load_catalog(write(tmp_path, VALID + SNAPSHOT))
+    ok = load_catalog(write(tmp_path, VALID + SNAPSHOT + "    snapshot_horizon_s: 259200\n"))
+    assert ok.get("wind_fcst_fg_rt").snapshot_horizon_s == 259_200
+
+
+def test_catalog__horizon_only_for_snapshot_series(tmp_path):
+    text = VALID + "    snapshot_horizon_s: 3600\n"
+    with pytest.raises(CatalogError, match="only snapshot series have a horizon"):
+        load_catalog(write(tmp_path, text))

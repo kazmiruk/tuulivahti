@@ -59,6 +59,7 @@ flowchart LR
 ```
 data/raw/series/        # long-format time series (Parquet, key=<key>/month=<YYYY-MM>/part.parquet)
 data/raw/resolution_changes.parquet   # key, entity, time, old and new resolution
+data/state/             # rate-limit counters and backfill checkpoints (small JSON files)
 data/raw/nwp/           # extracted NWP fields with issued_at
 data/raw/amv/           # AMV vectors
 data/raw/events/        # UMM, unavailability (message versions)

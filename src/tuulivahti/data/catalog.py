@@ -4,7 +4,8 @@ Purpose: make "add a dataset" a configuration change. Each entry names the serie
 source and source ID, unit, expected resolution, backfill start and the flags `forecast`,
 `snapshot` and `not_as_of`. Forecast entries also say how their `issued_at_utc` is determined
 (`issue_rule`): `fetch_time` for snapshots of overwritten forecasts, or
-`day_ahead_noon_helsinki` for forecasts published once at 12:00 Europe/Helsinki on D-1.
+`day_ahead_noon_helsinki` for forecasts published once at 12:00 Europe/Helsinki on D-1. Snapshot
+entries also state how far ahead a snapshot reaches (`snapshot_horizon_s`).
 Inputs: `config/catalog.yaml` (path argument).
 Outputs: `Catalog` (immutable entries) or a `CatalogError` whose message names every faulty
 entry and field, so a bad edit fails at startup instead of mid-run.
@@ -59,6 +60,12 @@ class CatalogEntry(BaseModel):
     snapshot: bool = False
     not_as_of: bool = False
     issue_rule: IssueRule | None = Field(default=None, validate_default=True)
+    snapshot_horizon_s: int | None = Field(
+        default=None,
+        gt=0,
+        validate_default=True,
+        description="Snapshot series: how far ahead one snapshot reaches (e.g. 259200 = 72 h)",
+    )
     description: str = ""
 
     @field_validator("snapshot")
@@ -78,6 +85,15 @@ class CatalogEntry(BaseModel):
             raise ValueError("snapshot series must use issue_rule: fetch_time")
         if not forecast and value is not None:
             raise ValueError("only forecast series have an issue time; remove issue_rule")
+        return value
+
+    @field_validator("snapshot_horizon_s")
+    @classmethod
+    def _horizon_matches_snapshot(cls, value: int | None, info: ValidationInfo) -> int | None:
+        if info.data.get("snapshot") and value is None:
+            raise ValueError("snapshot series must declare snapshot_horizon_s (seconds ahead)")
+        if not info.data.get("snapshot") and value is not None:
+            raise ValueError("only snapshot series have a horizon; remove snapshot_horizon_s")
         return value
 
 

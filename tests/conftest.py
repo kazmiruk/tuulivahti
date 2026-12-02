@@ -24,7 +24,8 @@ series:
   - {key: wind_fcst_fg_da, source: fingrid, source_id: 246, unit: MW, resolution_s: 900,
      backfill_start: 2024-01-01, forecast: true, issue_rule: day_ahead_noon_helsinki}
   - {key: wind_fcst_fg_rt, source: fingrid, source_id: 245, unit: MW, resolution_s: 900,
-     backfill_start: 2024-01-01, forecast: true, snapshot: true, issue_rule: fetch_time}
+     backfill_start: 2024-01-01, forecast: true, snapshot: true, issue_rule: fetch_time,
+     snapshot_horizon_s: 259200}
   - {key: da_price_fi, source: entsoe, source_id: A44, unit: EUR/MWh, resolution_s: 3600,
      backfill_start: 2024-01-01}
   - {key: era5_wind100, source: cds, source_id: era5, unit: m/s, resolution_s: 3600,
@@ -96,3 +97,30 @@ def make_frame() -> MakeFrame:
         return normalize_frame(pl.DataFrame(rows, schema=schema))
 
     return build
+
+
+def fingrid_row(dataset_id: int, start: datetime, minutes: int, value: float) -> dict:
+    """A row shaped like Fingrid's JSON (times in UTC with milliseconds)."""
+    stamp = "%Y-%m-%dT%H:%M:%S.000Z"
+    end = start + timedelta(minutes=minutes)
+    return {
+        "datasetId": dataset_id,
+        "startTime": start.strftime(stamp),
+        "endTime": end.strftime(stamp),
+        "value": value,
+    }
+
+
+class FakeClock:
+    """Deterministic time source: `sleep` advances `now` instead of waiting."""
+
+    def __init__(self, now: float = 1_800_000_000.0) -> None:
+        self.now = now
+        self.sleeps: list[float] = []
+
+    def time(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.sleeps.append(seconds)
+        self.now += seconds

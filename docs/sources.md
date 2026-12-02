@@ -9,6 +9,9 @@ Facts below were checked against the linked pages; items marked (V…) still nee
 - Data endpoint (V1, checked 2026-12-02): `GET /api/datasets/{id}/data` with `startTime`, `endTime` (ISO 8601 UTC, e.g. `2026-12-01T00:00:00Z`), `format=json`, `pageSize` (max 20 000; larger returns HTTP 422), `page`.
 - Response: `{data: [{datasetId, startTime, endTime, value}], pagination: {total, lastPage, nextPage, prevPage, currentPage, perPage, from, to}}`. Times are UTC with milliseconds (`2026-12-01T00:57:00.000Z`). Default order is newest first. Page 1 carries `total`, `lastPage` and `nextPage`; later pages only `currentPage`, `perPage`, `from`, `to`, so loop on page 1's `lastPage`.
 - Rows carry no publication or issue time (relevant for V2). No rate-limit headers are returned, so the client counts requests itself.
+- Dataset metadata (checked 2026-12-02): `GET /api/datasets/{id}` returns name, `dataPeriodEn`, `updateCadenceEn`, `unitEn`, `dataAvailableFromUtc` and the licence (all M0 datasets: Creative Commons Attribution, CC BY 4.0). Fingrid reports MWh/h for datasets 245, 246 and 124; this is numerically MW and the catalogue stores `MW`.
+- The server may answer HTTP 429 with a `Retry-After` header (seen when recording test fixtures at about one request per 2 s); the client waits that long and retries (at most 5 attempts).
+- Dataset 245 description: the day-ahead price effect is added to the forecast at about 15:30 on D-1, so the rolling forecast can change at that time without new weather information (relevant to V2 and to the benchmark).
 - A 72 h query of dataset 245 starting at the current quarter-hour returns 288 rows (15 min); future windows are accepted.
 
 | Key | ID | Res. | Notes |
@@ -17,20 +20,20 @@ Facts below were checked against the linked pages; items marked (V…) still nee
 | `wind_actual_15m` | 75 | 15 min | Hourly before 13.06.2023 |
 | `wind_fcst_fg_da` | 246 | 15 min | Day-ahead, published 12:00 EET, not updated (V2) |
 | `wind_fcst_fg_rt` | 245 | 15 min | 72 h, updated every 15 min, based on park measurements, several weather providers, turbine data, day-ahead price effect; snapshot (V2) |
-| `wind_capacity_fcst_basis` | 268 | 1 h | Capacity used in Fingrid's forecast; updated ~weekly |
+| `wind_capacity_fcst_basis` | 268 | 1 h | Total wind capacity used in Fingrid's forecast; updated ~weekly |
 | `consumption_15m` | 124 | 15 min | |
 | `consumption_fcst_rt` | 166 | 15 min | 72 h, every 15 min; snapshot |
 | `imbalance_price` | 319 | 15 min | Single price; hourly before 19.3.2025 |
-| `mfrr_price_up` / `_down` | 244 / 106 | 15 min | |
-| `mfrr_activated_up` / `_down` | 375 / 376 | 15 min | |
+| `mfrr_price_up` / `_down` | 244 / 106 | 15 min | EUR/MWh |
+| `mfrr_activated_up` / `_down` | 375 / 376 | 15 min | MW; data from 4.3.2025 |
 | `mfrr_dominating_direction` | 369 | 15 min | −1 / 0 / 1 |
 | `calculated_imbalance` | 397 | 1 min | Valid from 25.6.2025 |
-| `afrr_energy_vwap_up` / `_down` | 347 / 348 | 15 min | |
-| `fcrn_price` | 317 | 1 h | |
+| `afrr_energy_vwap_up` / `_down` | 347 / 348 | 15 min | EUR/MWh; data from 12.6.2024 |
+| `fcrn_price` | 317 | 1 h | EUR/MW |
 | `fcrd_up_price` / `fcrd_down_price` | 318 / 283 | 1 h | |
 | `ffr_price` | 277 | 1 h | |
-| `bess_installed_mw` | 424 | 1 h | |
-| `bess_charging` / `_discharging` | 399 / 398 | 3 min | |
+| `bess_installed_mw` | 424 | 1 h | Data from 11.3.2026 |
+| `bess_charging` / `_discharging` | 399 / 398 | 3 min | Data from 6.8.2025 / 31.7.2025 |
 
 Market regime dates: aFRR energy market from 12 June 2024; mFRR energy activation market from 4 March 2025 (older mFRR series stop then); single imbalance settlement since 1.11.2021.
 

@@ -32,10 +32,10 @@
 - [x] 2.5 Leakage-guard query helper with tests — verified: tests/test_asof.py (day-ahead cutoff, snapshots, reanalysis excluded, lag)
 
 ## 3. Fingrid plugin
-- [ ] 3.1 Client with rate limiter, retries, daily budget, checkpoints
-- [ ] 3.2 Fetch, snapshot and licence methods
-- [ ] 3.3 Catalogue entries for all M0 Fingrid keys (docs/sources.md)
-- [ ] 3.4 Recorded-HTTP tests incl. DST days and resolution switch
+- [x] 3.1 Client with rate limiter, retries, daily budget, checkpoints — verified: tests/test_fingrid.py, tests/test_ratelimit.py (spacing, 95 % budget, restart, backoff, 5 attempts, masked key, checkpoints)
+- [x] 3.2 Fetch, snapshot and licence methods — verified: tests/test_fingrid.py (fetch, snapshot 288 rows, history refusal, licence)
+- [x] 3.3 Catalogue entries for all M0 Fingrid keys (docs/sources.md) — verified: 23 Fingrid series in config/catalog.yaml, units/periods/dates checked against live dataset metadata; tests/test_fingrid.py
+- [x] 3.4 Recorded-HTTP tests incl. DST days and resolution switch — verified: tests/test_fingrid_recorded.py (real recorded responses: 92- and 100-quarter-hour days, two resolution switches)
 
 ## 4. ENTSO-E plugin
 - [ ] 4.1 Day-ahead price FI (A44), native resolution

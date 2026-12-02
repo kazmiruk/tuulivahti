@@ -1,0 +1,677 @@
+{
+"recorded_at_utc": "2026-12-02T01:37:37+00:00",
+"why": "imbalance price changes from hourly to 15-minute values (19.03.2025)",
+"request": {
+"dataset": "319",
+"startTime": "2025-03-18T12:00:00Z",
+"endTime": "2025-03-20T00:00:00Z"
+},
+"data": [
+{
+"datasetId": 319,
+"startTime": "2025-03-19T23:45:00.000Z",
+"endTime": "2025-03-20T00:00:00.000Z",
+"value": -1
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T23:30:00.000Z",
+"endTime": "2025-03-19T23:45:00.000Z",
+"value": -1
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T23:15:00.000Z",
+"endTime": "2025-03-19T23:30:00.000Z",
+"value": -1
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T23:00:00.000Z",
+"endTime": "2025-03-19T23:15:00.000Z",
+"value": -0.5
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T22:45:00.000Z",
+"endTime": "2025-03-19T23:00:00.000Z",
+"value": -10
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T22:30:00.000Z",
+"endTime": "2025-03-19T22:45:00.000Z",
+"value": -9.95
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T22:15:00.000Z",
+"endTime": "2025-03-19T22:30:00.000Z",
+"value": -5
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T22:00:00.000Z",
+"endTime": "2025-03-19T22:15:00.000Z",
+"value": 5.16
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T21:45:00.000Z",
+"endTime": "2025-03-19T22:00:00.000Z",
+"value": -1
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T21:30:00.000Z",
+"endTime": "2025-03-19T21:45:00.000Z",
+"value": -5
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T21:15:00.000Z",
+"endTime": "2025-03-19T21:30:00.000Z",
+"value": -6
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T21:00:00.000Z",
+"endTime": "2025-03-19T21:15:00.000Z",
+"value": -1.99
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T20:45:00.000Z",
+"endTime": "2025-03-19T21:00:00.000Z",
+"value": -2
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T20:30:00.000Z",
+"endTime": "2025-03-19T20:45:00.000Z",
+"value": -2
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T20:15:00.000Z",
+"endTime": "2025-03-19T20:30:00.000Z",
+"value": -2
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T20:00:00.000Z",
+"endTime": "2025-03-19T20:15:00.000Z",
+"value": 0
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T19:45:00.000Z",
+"endTime": "2025-03-19T20:00:00.000Z",
+"value": -8.11
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T19:30:00.000Z",
+"endTime": "2025-03-19T19:45:00.000Z",
+"value": -1
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T19:15:00.000Z",
+"endTime": "2025-03-19T19:30:00.000Z",
+"value": -1.97
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T19:00:00.000Z",
+"endTime": "2025-03-19T19:15:00.000Z",
+"value": 5
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T18:45:00.000Z",
+"endTime": "2025-03-19T19:00:00.000Z",
+"value": -2.76
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T18:30:00.000Z",
+"endTime": "2025-03-19T18:45:00.000Z",
+"value": 8.28
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T18:15:00.000Z",
+"endTime": "2025-03-19T18:30:00.000Z",
+"value": 66.84
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T18:00:00.000Z",
+"endTime": "2025-03-19T18:15:00.000Z",
+"value": 15
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T17:45:00.000Z",
+"endTime": "2025-03-19T18:00:00.000Z",
+"value": 112.43
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T17:30:00.000Z",
+"endTime": "2025-03-19T17:45:00.000Z",
+"value": 15
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T17:15:00.000Z",
+"endTime": "2025-03-19T17:30:00.000Z",
+"value": 16.5
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T17:00:00.000Z",
+"endTime": "2025-03-19T17:15:00.000Z",
+"value": 15
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T16:45:00.000Z",
+"endTime": "2025-03-19T17:00:00.000Z",
+"value": 15
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T16:30:00.000Z",
+"endTime": "2025-03-19T16:45:00.000Z",
+"value": 0
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T16:15:00.000Z",
+"endTime": "2025-03-19T16:30:00.000Z",
+"value": -2
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T16:00:00.000Z",
+"endTime": "2025-03-19T16:15:00.000Z",
+"value": -6
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T15:45:00.000Z",
+"endTime": "2025-03-19T16:00:00.000Z",
+"value": -2.54
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T15:30:00.000Z",
+"endTime": "2025-03-19T15:45:00.000Z",
+"value": -2
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T15:15:00.000Z",
+"endTime": "2025-03-19T15:30:00.000Z",
+"value": -25.25
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T15:00:00.000Z",
+"endTime": "2025-03-19T15:15:00.000Z",
+"value": -7.38
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T14:45:00.000Z",
+"endTime": "2025-03-19T15:00:00.000Z",
+"value": -10
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T14:30:00.000Z",
+"endTime": "2025-03-19T14:45:00.000Z",
+"value": -11
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T14:15:00.000Z",
+"endTime": "2025-03-19T14:30:00.000Z",
+"value": -32.22
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T14:00:00.000Z",
+"endTime": "2025-03-19T14:15:00.000Z",
+"value": -31.78
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T13:45:00.000Z",
+"endTime": "2025-03-19T14:00:00.000Z",
+"value": -15.89
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T13:30:00.000Z",
+"endTime": "2025-03-19T13:45:00.000Z",
+"value": -20.45
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T13:15:00.000Z",
+"endTime": "2025-03-19T13:30:00.000Z",
+"value": -21.04
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T13:00:00.000Z",
+"endTime": "2025-03-19T13:15:00.000Z",
+"value": -26.26
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T12:45:00.000Z",
+"endTime": "2025-03-19T13:00:00.000Z",
+"value": -10
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T12:30:00.000Z",
+"endTime": "2025-03-19T12:45:00.000Z",
+"value": -9.77
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T12:15:00.000Z",
+"endTime": "2025-03-19T12:30:00.000Z",
+"value": -6
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T12:00:00.000Z",
+"endTime": "2025-03-19T12:15:00.000Z",
+"value": -6
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T11:45:00.000Z",
+"endTime": "2025-03-19T12:00:00.000Z",
+"value": -19.62
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T11:30:00.000Z",
+"endTime": "2025-03-19T11:45:00.000Z",
+"value": -35
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T11:15:00.000Z",
+"endTime": "2025-03-19T11:30:00.000Z",
+"value": -26.79
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T11:00:00.000Z",
+"endTime": "2025-03-19T11:15:00.000Z",
+"value": -28.08
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T10:45:00.000Z",
+"endTime": "2025-03-19T11:00:00.000Z",
+"value": -43.99
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T10:30:00.000Z",
+"endTime": "2025-03-19T10:45:00.000Z",
+"value": -17.94
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T10:15:00.000Z",
+"endTime": "2025-03-19T10:30:00.000Z",
+"value": -10
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T10:00:00.000Z",
+"endTime": "2025-03-19T10:15:00.000Z",
+"value": -28.57
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T09:45:00.000Z",
+"endTime": "2025-03-19T10:00:00.000Z",
+"value": -30.64
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T09:30:00.000Z",
+"endTime": "2025-03-19T09:45:00.000Z",
+"value": -26.99
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T09:15:00.000Z",
+"endTime": "2025-03-19T09:30:00.000Z",
+"value": -18.32
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T09:00:00.000Z",
+"endTime": "2025-03-19T09:15:00.000Z",
+"value": -20.01
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T08:45:00.000Z",
+"endTime": "2025-03-19T09:00:00.000Z",
+"value": -23.48
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T08:30:00.000Z",
+"endTime": "2025-03-19T08:45:00.000Z",
+"value": -6
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T08:15:00.000Z",
+"endTime": "2025-03-19T08:30:00.000Z",
+"value": -9.5
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T08:00:00.000Z",
+"endTime": "2025-03-19T08:15:00.000Z",
+"value": -20.33
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T07:45:00.000Z",
+"endTime": "2025-03-19T08:00:00.000Z",
+"value": -25
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T07:30:00.000Z",
+"endTime": "2025-03-19T07:45:00.000Z",
+"value": -17.44
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T07:15:00.000Z",
+"endTime": "2025-03-19T07:30:00.000Z",
+"value": -6.74
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T07:00:00.000Z",
+"endTime": "2025-03-19T07:15:00.000Z",
+"value": 8.92
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T06:45:00.000Z",
+"endTime": "2025-03-19T07:00:00.000Z",
+"value": 72.42
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T06:30:00.000Z",
+"endTime": "2025-03-19T06:45:00.000Z",
+"value": 36.69
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T06:15:00.000Z",
+"endTime": "2025-03-19T06:30:00.000Z",
+"value": 18.19
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T06:00:00.000Z",
+"endTime": "2025-03-19T06:15:00.000Z",
+"value": 5.37
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T05:45:00.000Z",
+"endTime": "2025-03-19T06:00:00.000Z",
+"value": 128
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T05:30:00.000Z",
+"endTime": "2025-03-19T05:45:00.000Z",
+"value": -1
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T05:15:00.000Z",
+"endTime": "2025-03-19T05:30:00.000Z",
+"value": -6.6
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T05:00:00.000Z",
+"endTime": "2025-03-19T05:15:00.000Z",
+"value": -7
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T04:45:00.000Z",
+"endTime": "2025-03-19T05:00:00.000Z",
+"value": 59.23
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T04:30:00.000Z",
+"endTime": "2025-03-19T04:45:00.000Z",
+"value": -3.4
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T04:15:00.000Z",
+"endTime": "2025-03-19T04:30:00.000Z",
+"value": -20.7
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T04:00:00.000Z",
+"endTime": "2025-03-19T04:15:00.000Z",
+"value": -19.56
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T03:45:00.000Z",
+"endTime": "2025-03-19T04:00:00.000Z",
+"value": 28.96
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T03:30:00.000Z",
+"endTime": "2025-03-19T03:45:00.000Z",
+"value": 20
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T03:15:00.000Z",
+"endTime": "2025-03-19T03:30:00.000Z",
+"value": 21.35
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T03:00:00.000Z",
+"endTime": "2025-03-19T03:15:00.000Z",
+"value": 97.38
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T02:45:00.000Z",
+"endTime": "2025-03-19T03:00:00.000Z",
+"value": -2.01
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T02:30:00.000Z",
+"endTime": "2025-03-19T02:45:00.000Z",
+"value": -13.46
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T02:15:00.000Z",
+"endTime": "2025-03-19T02:30:00.000Z",
+"value": 6.6
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T02:00:00.000Z",
+"endTime": "2025-03-19T02:15:00.000Z",
+"value": 53.27
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T01:45:00.000Z",
+"endTime": "2025-03-19T02:00:00.000Z",
+"value": -1.97
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T01:30:00.000Z",
+"endTime": "2025-03-19T01:45:00.000Z",
+"value": -6
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T01:15:00.000Z",
+"endTime": "2025-03-19T01:30:00.000Z",
+"value": -6
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T01:00:00.000Z",
+"endTime": "2025-03-19T01:15:00.000Z",
+"value": -16.42
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T00:45:00.000Z",
+"endTime": "2025-03-19T01:00:00.000Z",
+"value": -40.32
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T00:30:00.000Z",
+"endTime": "2025-03-19T00:45:00.000Z",
+"value": -20.7
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T00:15:00.000Z",
+"endTime": "2025-03-19T00:30:00.000Z",
+"value": -6
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-19T00:00:00.000Z",
+"endTime": "2025-03-19T00:15:00.000Z",
+"value": -27.11
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-18T23:45:00.000Z",
+"endTime": "2025-03-19T00:00:00.000Z",
+"value": -28.96
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-18T23:30:00.000Z",
+"endTime": "2025-03-18T23:45:00.000Z",
+"value": -20.36
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-18T23:15:00.000Z",
+"endTime": "2025-03-18T23:30:00.000Z",
+"value": 6.6
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-18T23:00:00.000Z",
+"endTime": "2025-03-18T23:15:00.000Z",
+"value": 6.6
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-18T22:00:00.000Z",
+"endTime": "2025-03-18T23:00:00.000Z",
+"value": -28.23
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-18T21:00:00.000Z",
+"endTime": "2025-03-18T22:00:00.000Z",
+"value": -15.23
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-18T20:00:00.000Z",
+"endTime": "2025-03-18T21:00:00.000Z",
+"value": -21.58
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-18T19:00:00.000Z",
+"endTime": "2025-03-18T20:00:00.000Z",
+"value": -14.77
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-18T18:00:00.000Z",
+"endTime": "2025-03-18T19:00:00.000Z",
+"value": -16.6
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-18T17:00:00.000Z",
+"endTime": "2025-03-18T18:00:00.000Z",
+"value": -16.4
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-18T16:00:00.000Z",
+"endTime": "2025-03-18T17:00:00.000Z",
+"value": -45.52
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-18T15:00:00.000Z",
+"endTime": "2025-03-18T16:00:00.000Z",
+"value": -21.69
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-18T14:00:00.000Z",
+"endTime": "2025-03-18T15:00:00.000Z",
+"value": -52
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-18T13:00:00.000Z",
+"endTime": "2025-03-18T14:00:00.000Z",
+"value": -19.09
+},
+{
+"datasetId": 319,
+"startTime": "2025-03-18T12:00:00.000Z",
+"endTime": "2025-03-18T13:00:00.000Z",
+"value": -23.25
+}
+]
+}
