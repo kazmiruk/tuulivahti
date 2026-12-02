@@ -27,13 +27,16 @@ Rectangles are the counting boxes.</p>
   <label>Time slot<input type="range" id="slot" min="0" max="0" value="0" style="width:340px"></label>
   <span id="slotLabel"></span>
   <label>Minimum quality index<input type="number" id="minqi" value="60" min="0" max="100" style="width:80px"></label>
-  <label><span><input type="checkbox" id="lowL" checked> low</span><span><input type="checkbox" id="midL" checked> mid</span><span><input type="checkbox" id="othL" checked> other</span></label>
+  <label><span><input type="checkbox" id="modelL" checked> ECMWF wind (black)</span><span><input type="checkbox" id="lowL" checked> low</span><span><input type="checkbox" id="midL" checked> mid</span><span><input type="checkbox" id="othL" checked> other</span></label>
 </div>
 <canvas class="map" id="map"></canvas>
 <div class="card" id="mapInfo">Select a period with satellite data.</div>
 <div id="amvcov"></div>
-<p class="note">Satellite departure from the model (observation minus ECMWF at the same level) is not computed yet: it needs
-pressure-level model fields, see the method page. The filter currently uses production only.</p>
+<h2>Satellite departure from the model</h2>
+<p class="lead">Observation minus ECMWF at the vector's own position, pressure and time, using the model run that was
+available when the vectors were published. Bias is the mean speed difference; RMS is the root mean square of the vector
+difference. A box and layer with too few vectors in a slot has no value. The filter currently uses production only.</p>
+<div id="depbias"></div><div id="deprmse"></div>
 </main>
 <script src="vendor/uplot/uPlot.iife.min.js"></script><script src="common.js"></script>
 <script>
@@ -86,6 +89,7 @@ async function loadChain() {
           values: x.map((t) => { const s = cov.series[k]; const j = s.t.indexOf(t); return j < 0 ? null : s.mean_per_slot[j]; }) })), height: 220 });
     }
   } catch (error) { showError($("amvcov"), error); }
+  try { await loadDepartures(start, end); } catch (error) { showError($("depbias"), error); }
   try { await loadSlots(start, end); } catch (error) { showError($("mapInfo"), error); }
 }
 
@@ -167,6 +171,10 @@ function drawMap(data) {
     ctx.globalAlpha = 0.45 + 0.5 * Math.min(1, Math.max(0, (v.qi1[i] - 60) / 40));
     ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + v.u[i] * 0.6, y - v.v[i] * 0.6); ctx.stroke();
     ctx.fillRect(x - 1, y - 1, 2, 2);
+    if ($("modelL").checked && v.model_u[i] !== null) {
+      ctx.strokeStyle = "#000"; ctx.globalAlpha = 0.8; ctx.lineWidth = 0.8;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + v.model_u[i] * 0.6, y - v.model_v[i] * 0.6); ctx.stroke(); ctx.lineWidth = 1;
+    }
   }
   ctx.globalAlpha = 1;
   const r = data.rejected;
@@ -175,13 +183,32 @@ function drawMap(data) {
       el("b", {}, data.accepted.toLocaleString("en-US") + " accepted"), ` (quality index >= ${data.min_qi}). Rejected: ${r.low_quality_index} low quality, ${r.missing_pressure_or_wind} missing pressure or wind, ${r.implausible_speed} implausible speed.`),
     el("div", {}, `Accepted by layer: low ${counts.low}, mid ${counts.mid}, other ${counts.oth}. Inside the boxes: ` +
       (Object.entries(inBox).map(([k2, n]) => `${k2} ${n}`).join(", ") || "none")),
-    el("div", { class: "note" }, "Model wind at the same level and the aggregated satellite departure are not shown yet (see the note below)."));
+    el("div", {}, data.model_run_utc
+      ? `ECMWF run ${fmtIso(data.model_run_utc)} UTC (newest available when the vectors were published); ${data.compared} vectors compared at their own pressure (500-925 hPa).`
+      : "No ECMWF pressure-level run stored for this slot, so no comparison."),
+    el("div", {}, "Departure (observation minus model): ", data.departure.length
+      ? data.departure.map((d) => `${d.box} ${d.layer}: ${d.n} vectors, speed bias ${d.bias_ms.toFixed(1)} m/s, RMS vector difference ${d.rmse_ms.toFixed(1)} m/s`).join("; ")
+      : `no box and layer has the ${data.departure_min_vectors} vectors needed in this slot.`));
+}
+
+async function loadDepartures(start, end) {
+  const dep = await getJson("/satellite/departures", { start, end });
+  const keys = Object.keys(dep.series || {});
+  if (keys.length === 0) { for (const id of ["depbias", "deprmse"]) $(id).replaceChildren(el("p", { class: "note" }, dep.note || "No departures in this period.")); return; }
+  const all = [...new Set(keys.flatMap((k) => dep.series[k].t))].sort((a, b) => a - b);
+  const colours = ["#1f6feb", "#c2410c", "#067647", "#7c3aed", "#b42318", "#0e7490"];
+  for (const [kind, id, title] of [["bias", "depbias", "Mean speed difference, AMV minus ECMWF (m/s)"], ["rmse", "deprmse", "RMS vector difference, AMV vs ECMWF (m/s)"]]) {
+    const chosen = keys.filter((k) => k.startsWith(kind + "_"));
+    drawChart($(id), { title, unit: "m/s", x: all, height: 220,
+      series: chosen.map((k, n) => ({ label: k.slice(kind.length + 1).replace(":", " "), color: colours[n % colours.length], points: true,
+        values: all.map((t) => { const s = dep.series[k]; const j = s.t.indexOf(t); return j < 0 ? null : s.mean[j]; }) })) });
+  }
 }
 
 $("load").onclick = loadChain;
 $("slot").oninput = () => { $("slotLabel").textContent = fmtTime(slots[Number($("slot").value)]) + " UTC"; };
 $("slot").onchange = showSlot; $("minqi").onchange = showSlot;
-for (const id of ["lowL", "midL", "othL"]) $(id).onchange = () => drawMap(current);
+for (const id of ["modelL", "lowL", "midL", "othL"]) $(id).onchange = () => drawMap(current);
 window.addEventListener("resize", () => drawMap(current));
 (async () => {
   try { geo = await (await fetch("vendor/nordics.geojson")).json(); } catch (e) { geo = null; }

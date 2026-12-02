@@ -41,7 +41,7 @@
 ## 2b. Satellite winds
 - [x] 2b.1 Plugin `eumetsat`: live and archive AMV ingestion with availability time (`ingested_utc`), BUFR decode, quality filter, licence and attribution; tests with synthetic BUFR built with ecCodes (`tests/test_eumetsat.py`); live check 2026-12-02: three products in 45 s, 26 505 vectors in the window
 - [ ] 2b.2 Coverage statistics job and the gate (M2 design); figures in the report
-- [ ] 2b.3 Departure from ECMWF at the vector's position and pressure; per-cycle aggregates with counts and missing handling
+- [x] 2b.3 Departure from ECMWF at the vector's position and pressure; per-slot aggregates with counts and missing handling (`vahti levels`, `vahti departures`, `tests/test_departures.py`; first real run 2026-12-02: 44 slots, upwind mid layer bias −1.6 m/s, RMS vector difference 3.2 m/s)
 - [ ] 2b.4 Collection of AMVs on the VM (live), archive backfill to the depth found in V5b
 - [ ] 2b.5 Second observation in the filter (gain fitted on the training window) and the with/without comparison on the hold-out; decision recorded in `design.md`
 
@@ -63,7 +63,7 @@
 
 ## 8. Running locally
 - [ ] 8.1 `vahti serve` starts API and UI on 127.0.0.1; `vahti nowcast` runs the replay and the live cycle on the local store; README section on the workflow `pull-data.sh` → `vahti nowcast` → `vahti serve`
-- [ ] 8.2 VM: systemd update cycle also collects ECMWF runs and AMVs; deploy script updated; `.env` on the VM carries the EUMETSAT and ECMWF settings
+- [ ] 8.2 VM: systemd update cycle also collects ECMWF runs, AMVs and the pressure-level crops (`vahti levels`); deploy script updated; `.env` on the VM carries the EUMETSAT and ECMWF settings
 - [ ] 8.3 Smoke test on a fresh clone with the pulled data: health, one forecast, one savings call, the AMV map
 
 ## E. Explainer results and publication

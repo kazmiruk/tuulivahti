@@ -294,6 +294,46 @@ series:
     backfill_chunk_days: 1
     description: "Meteosat-12 AMV count, pressure 600 to 850 hPa (middle layer), per box and slot"
 
+  # --- Satellite departures from the model (m6-demo-prototype) --------------------------------------
+  # Per slot, box and layer: mean speed difference (AMV minus ECMWF at the vector's own pressure and
+  # position, model as of the vector's availability) and the root mean square of the vector
+  # difference. Written by `vahti departures`; boxes as in `amv_count_*`.
+  - key: amv_dep_bias_low
+    source: tuulivahti
+    source_id: dep-bias-low
+    unit: m/s
+    resolution_s: 1800
+    derived: true
+    backfill_start: 2026-09-01
+    description: "AMV speed minus ECMWF speed, low layer (above 850 hPa), mean per box and slot"
+
+  - key: amv_dep_bias_mid
+    source: tuulivahti
+    source_id: dep-bias-mid
+    unit: m/s
+    resolution_s: 1800
+    derived: true
+    backfill_start: 2026-09-01
+    description: "AMV speed minus ECMWF speed, middle layer (600 to 850 hPa), mean per box and slot"
+
+  - key: amv_dep_rmse_low
+    source: tuulivahti
+    source_id: dep-rmse-low
+    unit: m/s
+    resolution_s: 1800
+    derived: true
+    backfill_start: 2026-09-01
+    description: "Root mean square AMV minus ECMWF vector difference, low layer, per box and slot"
+
+  - key: amv_dep_rmse_mid
+    source: tuulivahti
+    source_id: dep-rmse-mid
+    unit: m/s
+    resolution_s: 1800
+    derived: true
+    backfill_start: 2026-09-01
+    description: "Root mean square AMV minus ECMWF vector difference, middle layer, per box and slot"
+
   # --- Nowcast output used by settlement (m6-demo-prototype) ---------------------------------------
   # Median forecast of the TV-KF nowcast and of its baseline (the background wind through the fleet
   # power curve), one row per cycle (issued_at_utc), lead in `store_leads_min` and target interval.

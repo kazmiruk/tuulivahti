@@ -182,6 +182,35 @@ def load_amv_config(path: Path) -> AmvConfig:
     return AmvConfig.model_validate(yaml.safe_load(Path(path).read_text("utf-8")) or {})
 
 
+class LevelsConfig(BaseModel):
+    """Settings from `config/levels.yaml` (ECMWF pressure-level winds for the AMV departures)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    version: int = 1
+    levels_hpa: list[int] = [925, 850, 700, 600, 500]
+    run_hours: list[int] = [0, 12]
+    steps_h: list[int] = [6, 9, 12, 15, 18, 21, 24]
+    box: AmvBox = AmvBox(lat=(49.0, 73.0), lon=(-12.0, 42.0))
+    stride: int = Field(default=4, ge=1)
+    min_vectors: int = Field(default=20, ge=1)
+    max_speed_ms: float = Field(default=100.0, gt=0)
+
+    @model_validator(mode="after")
+    def _ordered(self) -> LevelsConfig:
+        if self.levels_hpa != sorted(self.levels_hpa, reverse=True) or len(self.levels_hpa) < 2:
+            raise ValueError("levels_hpa must list at least two levels, highest pressure first")
+        if sorted(self.steps_h) != self.steps_h or len(self.steps_h) < 2:
+            raise ValueError("steps_h must be ascending with at least two steps")
+        return self
+
+
+def load_levels_config(path: Path) -> LevelsConfig:
+    if not Path(path).is_file():
+        return LevelsConfig()
+    return LevelsConfig.model_validate(yaml.safe_load(Path(path).read_text("utf-8")) or {})
+
+
 class NowcastConfig(BaseModel):
     """Settings from `config/nowcast.yaml` (see the comments in that file)."""
 

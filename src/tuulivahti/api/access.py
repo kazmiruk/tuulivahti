@@ -25,21 +25,25 @@ import polars as pl
 from tuulivahti.config import (
     AmvConfig,
     IngestConfig,
+    LevelsConfig,
     NowcastConfig,
     ProjectPaths,
     SettleConfig,
     load_amv_config,
     load_ingest_config,
+    load_levels_config,
     load_nowcast_config,
     load_settle_config,
 )
 from tuulivahti.data.catalog import Catalog, load_catalog
 from tuulivahti.data.store import Store
 from tuulivahti.data.vectors import VectorStore
+from tuulivahti.engine.departures import slot_departures, summarise
 from tuulivahti.engine.job import read_fits
 from tuulivahti.engine.nowcast import MonthFit, build_observations
 from tuulivahti.report.quality import build_report
 from tuulivahti.settle import SettlementResult, parse_portfolio, run_settlement
+from tuulivahti.sources.ecmwf_levels import LevelStore
 from tuulivahti.sources.registry import LICENCES
 
 log = logging.getLogger("tuulivahti.api")
@@ -111,6 +115,8 @@ class Access:
     ingest_cfg: IngestConfig = field(init=False)
     amv_cfg: AmvConfig = field(init=False)
     vectors: VectorStore = field(init=False)
+    levels_cfg: LevelsConfig = field(init=False)
+    levels: LevelStore = field(init=False)
     _cache: dict[str, tuple[float, Any]] = field(default_factory=dict, init=False)
 
     def __post_init__(self) -> None:
@@ -122,6 +128,8 @@ class Access:
         self.ingest_cfg = load_ingest_config(config / "ingest.yaml")
         self.amv_cfg = load_amv_config(config / "amv.yaml")
         self.vectors = VectorStore(self.paths.data_dir / "amv")
+        self.levels_cfg = load_levels_config(config / "levels.yaml")
+        self.levels = LevelStore(self.paths.cache_dir / "ecmwf_levels")
 
     # ------------------------------------------------------------------ plumbing
 
@@ -737,20 +745,77 @@ class Access:
             "low_quality_index": int(frame.filter(finite & ~quality).height),
             "implausible_speed": int(frame.filter(finite & quality & ~plausible).height),
         }
-        data = accepted.select("lat", "lon", "pressure_hpa", "u", "v", "speed", "qi1", "channel")
+        compared, run = slot_departures(
+            frame.filter(finite & quality & plausible),
+            slot,
+            self.levels,
+            self.amv_cfg,
+            self.levels_cfg,
+            {},
+            cutoff=frame["ingested_utc"].min() if total else None,
+        )
+        departure = summarise(compared, self.amv_cfg, self.levels_cfg)
+        data = compared.select(
+            "lat", "lon", "pressure_hpa", "u", "v", "speed", "qi1", "channel", "model_u", "model_v"
+        )
         return {
             "slot_utc": slot.isoformat(),
             "ingested_utc": frame["ingested_utc"][0].isoformat() if total else None,
             "total": total,
             "accepted": accepted.height,
+            "compared": int(compared["compared"].sum()) if compared.height else 0,
             "rejected": rejected,
             "min_qi": min_qi,
             "layers_hpa": list(self.amv_cfg.layers_hpa),
+            "model_run_utc": run.init.isoformat() if run else None,
+            "departure": departure.to_dicts(),
+            "departure_min_vectors": self.levels_cfg.min_vectors,
             "vectors": columns(data),
             "boxes": {
                 n: {"lat": list(b.lat), "lon": list(b.lon)} for n, b in self.amv_cfg.boxes.items()
             },
-            "attribution": attribution_for({"eumetsat"}),
+            "attribution": attribution_for({"eumetsat", "ecmwf"}),
+        }
+
+    def satellite_departures(self, start: datetime, end: datetime) -> dict[str, Any]:
+        """Hourly means of the stored departure series (bias and RMS vector difference)."""
+        keys = [f"amv_dep_{kind}_{layer}" for kind in ("bias", "rmse") for layer in ("low", "mid")]
+        con = self.connect()
+        placeholders = ", ".join("?" for _ in keys)
+        frame = query(
+            con,
+            "SELECT key, entity_id, ts_start_utc, value FROM series "
+            f"WHERE key IN ({placeholders}) AND ts_start_utc >= ? AND ts_start_utc < ? "
+            "ORDER BY ts_start_utc",
+            [*keys, start, end],
+        )
+        con.close()
+        if frame.is_empty():
+            return {
+                "count": 0,
+                "series": {},
+                "note": "no departures stored; run `vahti departures`",
+            }
+        hourly = (
+            frame.with_columns(pl.col("ts_start_utc").dt.truncate("1h").alias("hour"))
+            .group_by("key", "entity_id", "hour")
+            .agg(pl.col("value").mean().alias("mean"))
+            .sort("hour")
+        )
+        out: dict[str, Any] = {}
+        for (key, entity), part in hourly.group_by(["key", "entity_id"], maintain_order=True):
+            out[f"{key.removeprefix('amv_dep_')}:{entity}"] = {
+                "t": ms(part["hour"]),
+                "mean": part["mean"].round(3).to_list(),
+            }
+        return {
+            "count": frame.height,
+            "series": out,
+            "min_vectors": self.levels_cfg.min_vectors,
+            "note": "departure = vector minus ECMWF at the vector's position, pressure and time, "
+            "model run as available when the vectors were published; a box and layer with fewer "
+            "vectors than the minimum has no value",
+            "attribution": attribution_for({"eumetsat", "ecmwf"}),
         }
 
 

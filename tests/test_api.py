@@ -364,3 +364,38 @@ def test_demo_ui__no_external_resources_are_loaded(client):
         ]
         assert not [ln for ln in loaded if "http://" in ln or "https://" in ln], page
     assert client.get("/vendor/uplot/uPlot.iife.min.js").status_code == 200
+
+
+def test_demo_api__satellite_vectors_carry_the_model_wind_and_departure(project, client):
+    """With a model run for the slot the vectors come with model u and v and a departure summary."""
+    from test_departures import linear_u, linear_v, run_frame
+    from tuulivahti.sources.ecmwf_levels import LevelStore
+
+    init = T0 - timedelta(hours=12)  # 12 UTC of the previous day; steps cover T0
+    uploaded = {step: init + timedelta(hours=7.5) for step in (6, 9, 12, 15, 18, 21, 24)}
+    LevelStore(project.cache_dir / "ecmwf_levels").write_run(
+        init, run_frame(init, uploaded, linear_u, linear_v)
+    )
+    body = client.get("/api/v1/satellite/vectors", params={"slot": iso(T0), "min_qi": 60}).json()
+    assert body["model_run_utc"] == init.isoformat()
+    assert body["compared"] == 2 and body["departure"] == []  # too few vectors for a box value
+    model = body["vectors"]["model_u"]
+    assert len(model) == 2 and all(v is not None for v in model)
+
+
+def test_demo_api__satellite_departures_series(project, client, make_frame):
+    store = Store(project.data_dir, load_catalog(project.config_dir / "catalog.yaml"))
+    frame = make_frame("amv_count_low", start=T0, n=4, step_s=1800, value=1.0, entity_id="upwind")
+    frame = frame.with_columns(
+        pl.lit("amv_dep_bias_mid").alias("key"),
+        pl.lit("tuulivahti").alias("source"),
+        pl.lit("dep-bias-mid").alias("source_id"),
+        pl.lit("m/s").alias("unit"),
+        pl.Series("value", [1.0, 2.0, 3.0, 4.0]),
+    )
+    store.upsert(frame)
+    body = client.get(
+        "/api/v1/satellite/departures",
+        params={"start": iso(T0), "end": iso(T0 + timedelta(hours=3))},
+    ).json()
+    assert body["series"]["bias_mid:upwind"]["mean"] == [1.5, 3.5]

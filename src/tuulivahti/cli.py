@@ -9,7 +9,7 @@ Explained in: docs/architecture.md (CLI) and openspec/changes/m0-markets-core/ta
 
 from __future__ import annotations
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Annotated
 
@@ -350,3 +350,80 @@ def serve(
     paths = resolve_paths(path)
     configure_logging(read_env(paths.root))
     uvicorn.run(create_app(paths), host=host, port=port, log_level="info")
+
+
+def _day(text: str) -> datetime:
+    try:
+        return datetime.strptime(text, "%Y-%m-%d").replace(tzinfo=UTC)
+    except ValueError:
+        typer.echo(f"not a date (YYYY-MM-DD): {text}", err=True)
+        raise typer.Exit(code=EXIT_USAGE) from None
+
+
+@app.command()
+def levels(
+    path: PathOption = Path("."),
+    start: Annotated[
+        str | None, typer.Option("--from", help="First day, YYYY-MM-DD (UTC); default: 2 days ago.")
+    ] = None,
+    end: Annotated[
+        str | None, typer.Option("--to", help="Stop before this day (default: now).")
+    ] = None,
+) -> None:
+    """Fetch ECMWF pressure-level winds (regional crop) for the satellite departures."""
+    from tuulivahti.config import load_ecmwf_config, load_levels_config
+    from tuulivahti.sources.ecmwf import EcmwfClient, ecmwf_limiter
+    from tuulivahti.sources.ecmwf_levels import LevelCollector, LevelStore
+
+    paths = resolve_paths(path)
+    configure_logging(read_env(paths.root))
+    surface = load_ecmwf_config(paths.config_dir / "ecmwf.yaml")
+    cfg = load_levels_config(paths.config_dir / "levels.yaml")
+    now = datetime.now(UTC)
+    first = (
+        _day(start)
+        if start
+        else (now - timedelta(days=2)).replace(hour=0, minute=0, second=0, microsecond=0)
+    )
+    last = _day(end) if end else now
+    client = EcmwfClient(surface, ecmwf_limiter(paths.data_dir / "state", surface))
+    collector = LevelCollector(client, cfg, LevelStore(paths.cache_dir / "ecmwf_levels"))
+    complete, incomplete = collector.collect(first, last, now)
+    typer.echo(f"runs complete={complete} incomplete={incomplete}")
+
+
+@app.command()
+def departures(
+    path: PathOption = Path("."),
+    start: Annotated[
+        str | None, typer.Option("--from", help="First day, YYYY-MM-DD (UTC); default: 2 days ago.")
+    ] = None,
+    end: Annotated[
+        str | None, typer.Option("--to", help="Stop before this day (default: now).")
+    ] = None,
+) -> None:
+    """Compute AMV departures from ECMWF per slot, box and layer and store the series."""
+    from tuulivahti.config import load_amv_config, load_levels_config
+    from tuulivahti.data.vectors import VectorStore
+    from tuulivahti.engine.departures import run_departures
+    from tuulivahti.sources.ecmwf_levels import LevelStore
+
+    paths, _catalog, store, _plugins = _open_project(path)
+    now = datetime.now(UTC)
+    first = (
+        _day(start)
+        if start
+        else (now - timedelta(days=2)).replace(hour=0, minute=0, second=0, microsecond=0)
+    )
+    last = _day(end) if end else now
+    result = run_departures(
+        store,
+        VectorStore(paths.data_dir / "amv"),
+        LevelStore(paths.cache_dir / "ecmwf_levels"),
+        load_amv_config(paths.config_dir / "amv.yaml"),
+        load_levels_config(paths.config_dir / "levels.yaml"),
+        start=first,
+        end=last,
+        now=now,
+    )
+    typer.echo(f"slots={result.slots} without_model_run={result.no_run} rows={result.rows}")

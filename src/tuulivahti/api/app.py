@@ -215,6 +215,12 @@ def create_app(paths: ProjectPaths, *, now: Callable[[], datetime] | None = None
         lo, hi = access.window(aware(start), aware(end), default_days=7)
         return access.satellite_coverage(lo, hi)
 
+    @api.get("/satellite/departures")
+    def satellite_departures(start: Moment = None, end: Moment = None) -> dict[str, Any]:
+        """AMV minus ECMWF at the vector's position and pressure, by box and layer."""
+        lo, hi = access.window(aware(start), aware(end), default_days=7)
+        return access.satellite_departures(lo, hi)
+
     @api.get("/satellite/slots")
     def satellite_slots(start: Moment = None, end: Moment = None) -> dict[str, Any]:
         lo, hi = access.window(aware(start), aware(end), default_days=3)

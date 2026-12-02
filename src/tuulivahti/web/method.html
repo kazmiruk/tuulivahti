@@ -32,9 +32,9 @@ chain in plain language and lists what the prototype does not do.</p>
 <p><b>Is the satellite observation used in the published forecast?</b> No. The Kalman filter uses production only.
 Meteosat atmospheric motion vectors are collected and shown on the wind chain page together with their quality and counts.
 They will enter the filter as a second observation only if (a) enough vectors fall into the boxes around Finland to be a
-stable signal, and (b) the filter with them has lower hold-out error than without. Neither test has been run on enough data
+stable signal, and (b) the filter with them has lower hold-out error than without. The first test has not been run on enough data and the second has not been run at all
 yet, so the prototype does not claim a satellite benefit. The satellite departure from the model (observation minus ECMWF at
-the same level) is not computed yet.</p>
+the vector's own position and pressure, with the model run that was available at the time) is computed and shown.</p>
 
 <h2>What is not included</h2>
 <ul>

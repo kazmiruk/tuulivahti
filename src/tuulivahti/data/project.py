@@ -27,6 +27,7 @@ DEFAULT_FILES: dict[str, str] = {
     "ecmwf.yaml": "config/ecmwf.yaml",
     "amv.yaml": "config/amv.yaml",
     "nowcast.yaml": "config/nowcast.yaml",
+    "levels.yaml": "config/levels.yaml",
 }
 
 
