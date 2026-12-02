@@ -23,7 +23,7 @@ Formulas and the propagation step: `docs/engine.md` section 4; settlement: `docs
 
 ### D4. One-state Kalman filter on the wind correction
 - State r = effective wind − background wind (m/s). Propagation `r(t+Δt) = e^(−Δt/τ) r(t)`, `σ²(t+Δt) = e^(−2Δt/τ) σ² + (1 − e^(−2Δt/τ)) σ²_clim` (the formula of `docs/engine.md` section 4). Update with the observation when inside the invertible range, and with the one-sided observation of D3 outside it. Forecast for lead h: background(t+h) + `e^(−h/τ)` r̂, uncertainty from the same decay; quantiles are mapped through the monotone curve.
-- Parameters τ, σ_obs, σ_clim are tuned on the training window only and stored in `config/`; defaults are recorded here after the first replay.
+- Parameters τ, σ_y and σ_clim are tuned or measured on the training window only and stored with every forecast in `data/nowcast/fits.json`; the grids and floors are in `config/nowcast.yaml`. Recorded after the replay of 2025-02..2026-12 (23 monthly fits): τ = 360 min in 17 months, 720 in 5, 180 in 1 (the correction lives for hours, not minutes); σ_y = 0.01 (the lowest value of the grid) in all 23, so production is trusted almost fully and the grid should be extended downwards if the filter is refined; σ_clim, the spread of effective minus background wind, 0.63–1.50 m/s (median 0.86), largest in winter. The 15-minute noise of production is therefore not damped by the filter, which is one reason it trails persistence at the shortest leads (V19).
 - Alternatives: a learned residual model (no clean uncertainty, harder to explain, M4 scope); an ensemble filter or one state per region (the data do not observe regions separately); using Fingrid's rolling forecast as input (not available as history, V2).
 
 ### D5. Replay protocol
