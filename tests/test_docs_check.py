@@ -334,3 +334,13 @@ def test_project_documentation__sync_rule_on_a_real_git_branch(tmp_path, capsys)
     git("add", "-A")
     git("commit", "-q", "-m", "explain")
     assert docs_check.main(["--root", str(tmp_path), "--base", "main"]) == 0
+
+
+def test_project_documentation__settlement_defaults_are_guarded():
+    for path in ("config/settle.yaml", "src/tuulivahti/defaults/settle.yaml"):
+        findings = docs_check.check_explainer_sync([path], labels=[])
+        assert len(findings) == 1 and path in findings[0].where
+    assert (
+        docs_check.check_explainer_sync(["config/settle.yaml", "docs/benchmark.md"], labels=[])
+        == []
+    )

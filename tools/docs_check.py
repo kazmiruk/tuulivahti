@@ -63,6 +63,8 @@ FIGURE_GENERATOR = Path("docs") / "images" / "src" / "make_figures.py"
 GUARDED_PATHS = (
     "config/engine.yaml",
     "src/tuulivahti/engine/",
+    "config/settle.yaml",
+    "src/tuulivahti/defaults/settle.yaml",
     "src/tuulivahti/settle.py",
     "src/tuulivahti/benchmark.py",
 )
