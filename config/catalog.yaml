@@ -12,6 +12,8 @@
 #               source_issue_time (the plugin dates each row, e.g. a model file's upload time)
 # snapshot_horizon_s   snapshots only: seconds ahead covered by one snapshot (72 h = 259200)
 # backfill_chunk_days  optional: backfill window length in days (default: about one page of rows)
+# derived       true for series this project computes from others (nowcast output): no source
+#               to fetch from, `vahti update` and `vahti backfill` skip them
 version: 1
 series:
   - key: wind_actual_3m
@@ -291,3 +293,29 @@ series:
     backfill_start: 2026-09-01
     backfill_chunk_days: 1
     description: "Meteosat-12 AMV count, pressure 600 to 850 hPa (middle layer), per box and slot"
+
+  # --- Nowcast output used by settlement (m6-demo-prototype) ---------------------------------------
+  # Median forecast of the TV-KF nowcast and of its baseline (the background wind through the fleet
+  # power curve), one row per cycle (issued_at_utc), lead in `store_leads_min` and target interval.
+  # Written by `vahti nowcast`; replay rows carry quality_flag "replay".
+  - key: nowcast_tvkf
+    source: tuulivahti
+    source_id: tv-kf-p50
+    unit: MW
+    resolution_s: 900
+    backfill_start: 2025-02-01
+    forecast: true
+    issue_rule: source_issue_time
+    derived: true
+    description: "TV-KF nowcast, median (P50), national wind production, leads 30 min to 6 h"
+
+  - key: nowcast_bgcurve
+    source: tuulivahti
+    source_id: bg-curve
+    unit: MW
+    resolution_s: 900
+    backfill_start: 2025-02-01
+    forecast: true
+    issue_rule: source_issue_time
+    derived: true
+    description: "Baseline of the nowcast: ECMWF fleet wind through the fleet power curve, no correction"

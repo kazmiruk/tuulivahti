@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Mapping
+from datetime import date
 from pathlib import Path
 
 import yaml
@@ -179,6 +180,61 @@ def load_amv_config(path: Path) -> AmvConfig:
     if not Path(path).is_file():
         return AmvConfig()
     return AmvConfig.model_validate(yaml.safe_load(Path(path).read_text("utf-8")) or {})
+
+
+class NowcastConfig(BaseModel):
+    """Settings from `config/nowcast.yaml` (see the comments in that file)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    version: int = 1
+    observation_key: str = "wind_actual_3m"
+    min_rows_per_interval: int = Field(default=3, ge=1)
+    capacity_key: str = "wind_capacity_fcst_basis"
+    observation_lag_s: int = Field(default=360, ge=0)
+    cycle_minutes: int = Field(default=15, gt=0)
+    lead_max_min: int = Field(default=360, gt=0)
+    lead_step_min: int = Field(default=15, gt=0)
+    store_leads_min: list[int] = [30, 60, 120, 180, 240, 360]
+    replay_start: date = date(2025, 1, 1)
+    train_months: int = Field(default=6, ge=1)
+    min_train_days: int = Field(default=25, ge=1)
+    holdout_months: int = Field(default=2, ge=0)
+    bin_width: float = Field(default=0.5, gt=0)
+    min_per_bin: int = Field(default=20, ge=1)
+    min_samples: int = Field(default=2000, ge=1)
+    invertible_low: float = Field(default=0.10, ge=0, le=1)
+    invertible_high: float = Field(default=0.85, ge=0, le=1)
+    tau_grid_min: list[float] = [45, 90, 180, 360, 720]
+    sigma_y_grid: list[float] = [0.01, 0.02, 0.04]
+    sigma_obs_floor: float = Field(default=0.3, gt=0)
+    tune_leads_min: list[int] = [60, 180]
+    tune_stride_cycles: int = Field(default=4, ge=1)
+    quantile_z: float = Field(default=1.2816, gt=0)
+    max_obs_sigma_factor: float = Field(default=3.0, gt=0)
+
+    @model_validator(mode="after")
+    def _consistent(self) -> NowcastConfig:
+        leads = self.leads_min
+        for name, chosen in (
+            ("store_leads_min", self.store_leads_min),
+            ("tune_leads_min", self.tune_leads_min),
+        ):
+            if not set(chosen) <= set(leads):
+                raise ValueError(f"{name} must be among the forecast leads")
+        if self.invertible_low >= self.invertible_high:
+            raise ValueError("invertible_low must be below invertible_high")
+        return self
+
+    @property
+    def leads_min(self) -> list[int]:
+        return list(range(self.lead_step_min, self.lead_max_min + 1, self.lead_step_min))
+
+
+def load_nowcast_config(path: Path) -> NowcastConfig:
+    if not Path(path).is_file():
+        return NowcastConfig()
+    return NowcastConfig.model_validate(yaml.safe_load(Path(path).read_text("utf-8")) or {})
 
 
 class SettleKeys(BaseModel):

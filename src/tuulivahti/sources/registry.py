@@ -105,7 +105,7 @@ def build_plugins(
 ) -> Plugins:
     """Create the plugin of every source used by the catalogue, or record why it is missing."""
     result = Plugins()
-    for source in sorted({entry.source for entry in catalog}):
+    for source in sorted({entry.source for entry in catalog if not entry.derived}):
         factory = FACTORIES.get(source)
         if factory is None:
             result.unavailable[source] = f"no plugin implemented for source '{source}' yet"

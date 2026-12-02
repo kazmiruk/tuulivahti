@@ -16,7 +16,7 @@ Formulas and the propagation step: `docs/engine.md` section 4; settlement: `docs
 
 ### D3. Fleet power curve and effective wind
 - The curve maps fleet wind to production per unit of capacity; it is monotone and fitted on training periods ending before each cutoff, between the ECMWF fleet wind and `wind_actual_15m / wind_capacity_fcst_basis`. Effective wind = the wind at which the curve gives the actual production. Alternative: a physical turbine curve scaled to capacity (needs per-turbine data not available).
-- Outside roughly 10–85 % of capacity the mapping is flat or nearly so: the observation variance is inflated and the update is skipped (V15).
+- Outside 10–85 % of the curve's plateau (the highest share the fleet reaches, below 100 % of capacity) the mapping is flat or nearly so and the update is skipped; inside it the observation noise in wind units is `sqrt(floor² + (σ_y / slope)²)`, so flat parts of the curve count less (V15 checks the share of intervals skipped and the behaviour around negative prices).
 
 ### D4. One-state Kalman filter on the wind correction
 - State r = effective wind − background wind (m/s). Propagation `r(t+Δt) = e^(−Δt/τ) r(t)`, `σ²(t+Δt) = e^(−2Δt/τ) σ² + (1 − e^(−2Δt/τ)) σ²_clim` (the formula of `docs/engine.md` section 4). Update with the observation when inside the invertible range. Forecast for lead h: background(t+h) + `e^(−h/τ)` r̂, uncertainty from the same decay; quantiles are mapped through the monotone curve.

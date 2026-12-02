@@ -299,3 +299,30 @@ def settle(
         output.parent.mkdir(parents=True, exist_ok=True)
         result.summary.write_csv(output)
         typer.echo(f"wrote {output}")
+
+
+@app.command()
+def nowcast(
+    path: PathOption = Path("."),
+    replay: Annotated[
+        bool,
+        typer.Option("--replay", help="Recompute every cycle since the archive start (minutes)."),
+    ] = False,
+    no_store: Annotated[
+        bool, typer.Option("--no-store", help="Do not write the median series to the store.")
+    ] = False,
+) -> None:
+    """Hub-wind nowcast TV-KF: replay the archive, or compute the cycles since the last one."""
+    from tuulivahti.config import load_ecmwf_config, load_nowcast_config
+    from tuulivahti.engine.job import live_job, replay_job
+
+    paths, _catalog, store, _plugins = _open_project(path)
+    cfg = load_nowcast_config(paths.config_dir / "nowcast.yaml")
+    ecmwf = load_ecmwf_config(paths.config_dir / "ecmwf.yaml")
+    now = datetime.now(UTC)
+    directory = paths.data_dir / "nowcast"
+    job = replay_job if replay else live_job
+    summary = job(store, directory, cfg, ecmwf, now=now, write_store=not no_store)
+    typer.echo(
+        f"cycles={summary.cycles} rows={summary.rows} fits={summary.months_fitted} {summary.note}"
+    )

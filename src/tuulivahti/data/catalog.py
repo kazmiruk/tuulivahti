@@ -66,6 +66,11 @@ class CatalogEntry(BaseModel):
         validate_default=True,
         description="Snapshot series: how far ahead one snapshot reaches (e.g. 259200 = 72 h)",
     )
+    derived: bool = Field(
+        default=False,
+        description="Computed by this project from other series (no source to fetch from); "
+        "update and backfill skip it",
+    )
     backfill_chunk_days: int | None = Field(
         default=None,
         gt=0,

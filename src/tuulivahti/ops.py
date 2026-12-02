@@ -134,7 +134,7 @@ def _is_due(entry: CatalogEntry, last: datetime | None, now: datetime, cfg: Inge
 
 def _select(catalog: Catalog, keys: Iterable[str] | None) -> list[CatalogEntry]:
     if not keys:
-        return list(catalog)
+        return [entry for entry in catalog if not entry.derived]
     wanted = list(keys)
     return [catalog.get(k) for k in wanted]  # raises KeyError naming unknown keys
 

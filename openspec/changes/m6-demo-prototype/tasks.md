@@ -19,17 +19,17 @@
 - [x] 2.1 ENTSO-E day-ahead price FI stored (M0 tasks 4.1–4.3). Plugin and live fetch done (`da_price_fi`, V8); store backfill from 2024-01-01 done on the VM (56 426 rows, 0 gaps, 0 duplicates; omitted A03 positions filled); the timer collects new days
 
 ## 3. Fleet wind model
-- [ ] 3.1 `config/` points and capacity shares; fleet background wind from stored runs with the as-of rule
-- [ ] 3.2 Monotone fleet power curve fit with training windows ending before the cutoff; parameters stored with forecasts
-- [ ] 3.3 Effective wind by inversion; invertible-range mask
-- [ ] 3.4 Tests with synthetic wind and production: curve recovery, inversion, no future rows in the fit
+- [x] 3.1 `config/` points and capacity shares; fleet background wind from stored runs with the as-of rule (`engine/background.py`)
+- [x] 3.2 Monotone fleet power curve fit with training windows ending before the cutoff; parameters stored with forecasts (`engine/curve.py`, `data/nowcast/fits.json`)
+- [x] 3.3 Effective wind by inversion; invertible-range mask (10–85 % of the curve's plateau)
+- [x] 3.4 Tests with synthetic wind and production: curve recovery, inversion, no future rows in the fit
 
 ## 4. Kalman nowcast TV-KF
-- [ ] 4.1 Filter (propagation and update) with tests on synthetic decaying corrections
-- [ ] 4.2 Forecast to P10/P50/P90 for leads 15 min–6 h through the curve
+- [x] 4.1 Filter (propagation and update) with tests on synthetic decaying corrections (`engine/kalman.py`)
+- [x] 4.2 Forecast to P10/P50/P90 for leads 15 min–6 h through the curve (`engine/nowcast.py`)
 - [ ] 4.3 Replay job 2025-01-01 → now with monthly refits, rows flagged replay, stored with `issued_at_utc`; last two months held out
 - [ ] 4.4 Live cycle every 15 minutes on the VM
-- [ ] 4.5 Leakage test: altering inputs issued after a cutoff leaves that cutoff's forecast unchanged
+- [x] 4.5 Leakage test: altering inputs issued after a cutoff leaves that cutoff's forecast unchanged
 - [ ] 4.6 Baselines (plain background curve, persistence, FG-DA) and error by lead on a common sample
 - [ ] 4.7 Record tuned τ, σ_obs, σ_clim and the replay numbers in `design.md` and the explainer
 
