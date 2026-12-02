@@ -16,7 +16,7 @@
 - [ ] 1.6 Tests: recorded index responses, a tiny synthetic GRIB fixture, 503 handling, resume after interruption
 
 ## 2. Markets prerequisite
-- [ ] 2.1 ENTSO-E day-ahead price FI stored (M0 tasks 4.1–4.3); needs `ENTSOE_TOKEN`
+- [ ] 2.1 ENTSO-E day-ahead price FI stored (M0 tasks 4.1–4.3). Plugin and live fetch done (`da_price_fi`, V8); the store backfill from 2024-01-01 and the VM collection remain
 
 ## 3. Fleet wind model
 - [ ] 3.1 `config/` points and capacity shares; fleet background wind from stored runs with the as-of rule

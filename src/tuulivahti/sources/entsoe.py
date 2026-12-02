@@ -1,0 +1,308 @@
+"""ENTSO-E Transparency Platform: HTTP client and source plugin (day-ahead prices, A44).
+
+Purpose: store the Finnish day-ahead price (bidding zone 10YFI-1--------U) at its native
+resolution, with explicit gaps where the platform publishes no value for a position.
+Inputs: `ENTSOE_TOKEN` (sent as the `securityToken` query parameter, never logged), the catalogue
+(`source_id` = document type `A44`) and a `RateLimiter`.
+Outputs: `EntsoeClient.day_ahead_xml` (raw response), `parse_day_ahead` (canonical frame and the
+list of missing positions) and `EntsoePlugin.fetch/snapshot/licence`.
+Facts used (V8, checked 2026-12-02, spikes/v8_entsoe_dayahead.py): the series is `PT60M` before
+the day-ahead change of 1 October 2025 and `PT15M` after it; each `Point` carries a 1-based
+`position`; the time of a position is `period start + (position - 1) * resolution`, in UTC, so
+daylight-saving days need no special handling. Some periods omit positions (gaps); they are not
+filled. Errors arrive as an `Acknowledgement_MarketDocument` with a reason code.
+Explained in: openspec/changes/m0-markets-core/explainer.md ("How it works", step 2) and
+docs/sources.md (ENTSO-E Transparency Platform).
+"""
+
+from __future__ import annotations
+
+import logging
+import time
+import xml.etree.ElementTree as ET
+from collections.abc import Callable, Iterator, Mapping
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+import httpx
+import polars as pl
+
+from tuulivahti.data.asof import apply_issue_rule
+from tuulivahti.data.catalog import Catalog, CatalogEntry
+from tuulivahti.data.schema import SERIES_SCHEMA, normalize_frame
+from tuulivahti.sources.base import (
+    AuthenticationError,
+    LicenceInfo,
+    SnapshotOnly,
+    SourceError,
+    SourceUnavailable,
+)
+from tuulivahti.sources.ratelimit import RateLimiter
+
+log = logging.getLogger("tuulivahti.entsoe")
+# httpx logs every request URL at INFO, and the URL carries the security token: keep it out of logs.
+logging.getLogger("httpx").setLevel(logging.WARNING)
+
+API_BASE = "https://web-api.tp.entsoe.eu/api"
+FI_BIDDING_ZONE = "10YFI-1--------U"
+DAY_AHEAD_PRICE = "A44"
+NS_URI = "urn:iec62325.351:tc57wg16:451-3:publicationdocument:7:3"
+RESOLUTIONS_S = {"PT15M": 900, "PT30M": 1800, "PT60M": 3600}
+WINDOW = timedelta(days=30)  # one request covers at most a month (keeps responses small)
+# Assumptions, not published numbers in docs/sources.md: keep requests sparse and sequential.
+MIN_INTERVAL_S = 2.0
+DAILY_LIMIT = 5_000
+STOP_FRACTION = 0.95
+MAX_ATTEMPTS = 4
+BACKOFF_S = 5.0
+NO_DATA_CODE = "999"  # "No matching data found" acknowledgement
+
+
+def entsoe_limiter(state_dir: Path, **overrides: Any) -> RateLimiter:
+    """The limiter every ENTSO-E call on this machine shares (state under `state_dir`)."""
+    options: dict[str, Any] = {
+        "min_interval_s": MIN_INTERVAL_S,
+        "daily_limit": DAILY_LIMIT,
+        "stop_fraction": STOP_FRACTION,
+    }
+    options.update(overrides)
+    return RateLimiter(Path(state_dir) / "entsoe_ratelimit.json", **options)
+
+
+def _period_starts(start: datetime, end: datetime) -> Iterator[tuple[datetime, datetime]]:
+    current = start.astimezone(UTC).replace(minute=0, second=0, microsecond=0)
+    stop = end.astimezone(UTC)
+    while current < stop:
+        upper = min(current + WINDOW, stop)
+        yield current, upper
+        current = upper
+
+
+def _stamp(moment: datetime) -> str:
+    return moment.astimezone(UTC).strftime("%Y%m%d%H%M")
+
+
+class EntsoeClient:
+    """Thin client: rate limiting, retries on transient failures, one request per window."""
+
+    def __init__(
+        self,
+        token: str,
+        limiter: RateLimiter,
+        *,
+        http: httpx.Client | None = None,
+        base_url: str = API_BASE,
+        sleep: Callable[[float], None] = time.sleep,
+        max_attempts: int = MAX_ATTEMPTS,
+        backoff_s: float = BACKOFF_S,
+    ) -> None:
+        if not token.strip():
+            raise AuthenticationError("ENTSOE_TOKEN is empty: set it in .env (see .env.example)")
+        self._token = token.strip()
+        self.limiter = limiter
+        self._http = http or httpx.Client(timeout=90)
+        self._base_url = base_url
+        self._sleep = sleep
+        self.max_attempts = max_attempts
+        self.backoff_s = backoff_s
+
+    def day_ahead_xml(self, start: datetime, end: datetime) -> str:
+        """Raw XML of the day-ahead prices for `[start, end)` (UTC)."""
+        if start.tzinfo is None or end.tzinfo is None:
+            raise ValueError("start and end must be timezone-aware")
+        params = {
+            "securityToken": self._token,
+            "documentType": DAY_AHEAD_PRICE,
+            "in_Domain": FI_BIDDING_ZONE,
+            "out_Domain": FI_BIDDING_ZONE,
+            "periodStart": _stamp(start),
+            "periodEnd": _stamp(end),
+        }
+        delay = self.backoff_s
+        for attempt in range(1, self.max_attempts + 1):
+            self.limiter.acquire()
+            log.info("request A44 %s..%s attempt=%d", _stamp(start), _stamp(end), attempt)
+            try:
+                response = self._http.get(self._base_url, params=params)
+            except httpx.TransportError as exc:
+                reason = f"network error ({type(exc).__name__})"  # no URL: it holds the token
+            else:
+                if response.status_code == 200:
+                    return response.text
+                if response.status_code in (401, 403):
+                    raise AuthenticationError(
+                        f"ENTSO-E rejected the token (HTTP {response.status_code})"
+                    )
+                if response.status_code != 429 and response.status_code < 500:
+                    raise SourceError(f"ENTSO-E A44: HTTP {response.status_code}")
+                reason = f"HTTP {response.status_code}"  # 599 is a gateway timeout, transient
+            if attempt == self.max_attempts:
+                raise SourceUnavailable(f"ENTSO-E A44: {reason} after {attempt} attempts")
+            log.warning("retry A44 in %.0f s (%s, attempt %d)", delay, reason, attempt)
+            self._sleep(delay)
+            delay *= 2
+        raise AssertionError("unreachable")  # pragma: no cover
+
+    @classmethod
+    def from_env(cls, env: Mapping[str, str], state_dir: Path, **kwargs: Any) -> EntsoeClient:
+        return cls(env.get("ENTSOE_TOKEN", ""), entsoe_limiter(state_dir), **kwargs)
+
+
+@dataclass
+class ParsedPrices:
+    frame: pl.DataFrame
+    missing_positions: list[tuple[str, int]] = field(default_factory=list)  # (period start, pos)
+
+
+def _localname(tag: str) -> str:
+    return tag.rsplit("}", 1)[-1]
+
+
+def parse_day_ahead(xml_text: str, entry: CatalogEntry, *, ingested_at: datetime) -> ParsedPrices:
+    """Convert an A44 response to canonical rows; report positions without a value.
+
+    Raises `SourceError` for a response that is neither a price document nor "no data".
+    """
+    root = ET.fromstring(xml_text)
+    if _localname(root.tag) == "Acknowledgement_MarketDocument":
+        reason = next((el.text or "" for el in root.iter() if _localname(el.tag) == "code"), "")
+        if reason == NO_DATA_CODE:
+            return ParsedPrices(frame=normalize_frame(pl.DataFrame(schema=SERIES_SCHEMA)))
+        text = next((el.text or "" for el in root.iter() if _localname(el.tag) == "text"), "")
+        raise SourceError(f"ENTSO-E A44 acknowledgement {reason}: {text[:200]}")
+
+    starts: list[datetime] = []
+    ends: list[datetime] = []
+    values: list[float] = []
+    missing: list[tuple[str, int]] = []
+    for series in root.iter():
+        if _localname(series.tag) != "TimeSeries":
+            continue
+        currency = _child_text(series, "currency_Unit.name")
+        unit = _child_text(series, "price_Measure_Unit.name")
+        if currency != "EUR" or unit != "MWH":
+            raise SourceError(f"ENTSO-E A44 unit {currency}/{unit} is not EUR/MWH")
+        for period in (el for el in series if _localname(el.tag) == "Period"):
+            res_text = _child_text(period, "resolution")
+            if res_text not in RESOLUTIONS_S:
+                raise SourceError(f"ENTSO-E A44 resolution {res_text!r} is not supported")
+            step = timedelta(seconds=RESOLUTIONS_S[res_text])
+            begin = _parse_utc(_child_text(period, "timeInterval", "start"))
+            stop = _parse_utc(_child_text(period, "timeInterval", "end"))
+            expected = int((stop - begin) / step)
+            seen: dict[int, float] = {}
+            for point in (el for el in period if _localname(el.tag) == "Point"):
+                position = int(_child_text(point, "position"))
+                seen[position] = float(_child_text(point, "price.amount"))
+            for position in range(1, expected + 1):
+                if position not in seen:
+                    missing.append((begin.isoformat(), position))
+                    continue
+                s = begin + (position - 1) * step
+                starts.append(s)
+                ends.append(s + step)
+                values.append(seen[position])
+    n = len(starts)
+    frame = pl.DataFrame(
+        {
+            "key": [entry.key] * n,
+            "entity_id": [entry.entity_id] * n,
+            "ts_start_utc": starts,
+            "ts_end_utc": ends,
+            "value": values,
+            "unit": [entry.unit] * n,
+            "resolution_s": [
+                int((e - s).total_seconds()) for s, e in zip(starts, ends, strict=True)
+            ],
+            "issued_at_utc": [None] * n,
+            "source": ["entsoe"] * n,
+            "source_id": [entry.source_id] * n,
+            "quality_flag": [None] * n,
+            "ingested_at_utc": [ingested_at] * n,
+        },
+        schema={**SERIES_SCHEMA, "value": pl.Float64()},
+    )
+    return ParsedPrices(frame=normalize_frame(frame), missing_positions=missing)
+
+
+def _child_text(element: ET.Element, *path: str) -> str:
+    current: ET.Element | None = element
+    for name in path:
+        if current is None:
+            break
+        current = next((el for el in current if _localname(el.tag) == name), None)
+    if current is None or current.text is None:
+        raise SourceError(f"ENTSO-E A44 response lacks {'/'.join(path)}")
+    return current.text.strip()
+
+
+def _parse_utc(text: str) -> datetime:
+    return datetime.strptime(text, "%Y-%m-%dT%H:%MZ").replace(tzinfo=UTC)
+
+
+ENTSOE_LICENCE = LicenceInfo(
+    source="entsoe",
+    licence="ENTSO-E Transparency Platform terms of use",
+    url="https://transparency.entsoe.eu/",
+    attribution="Source: ENTSO-E Transparency Platform (transparency.entsoe.eu).",
+    notes=(
+        "Redistribution terms are not yet confirmed (V9): the derived results may be shown, "
+        "raw ENTSO-E series must not be published until V9 is closed."
+    ),
+)
+
+
+class EntsoePlugin:
+    """Source plugin for ENTSO-E day-ahead prices (catalogue source `entsoe`)."""
+
+    name = "entsoe"
+
+    def __init__(
+        self,
+        catalog: Catalog,
+        client: EntsoeClient,
+        *,
+        clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+    ) -> None:
+        self.catalog = catalog
+        self.client = client
+        self._clock = clock
+
+    def _entry(self, key: str) -> CatalogEntry:
+        entry = self.catalog.get(key)
+        if entry.source != self.name:
+            raise SourceError(f"series {key!r} belongs to source {entry.source!r}, not entsoe")
+        return entry
+
+    def fetch(self, key: str, start: datetime, end: datetime) -> pl.DataFrame:
+        """Rows with `start <= ts_start_utc < end`, at the native resolution of the response."""
+        entry = self._entry(key)
+        if entry.snapshot:
+            raise SnapshotOnly(f"{key} is an overwritten forecast: use snapshot()")
+        fetched_at = self._clock()
+        frames = []
+        for window_start, window_end in _period_starts(start, end):
+            xml_text = self.client.day_ahead_xml(window_start, window_end)
+            parsed = parse_day_ahead(xml_text, entry, ingested_at=fetched_at)
+            if parsed.missing_positions:
+                log.warning(
+                    "entsoe %s: %d position(s) without a value in %s",
+                    key,
+                    len(parsed.missing_positions),
+                    window_start.date(),
+                )
+            frames.append(parsed.frame)
+        frame = pl.concat(frames) if frames else normalize_frame(pl.DataFrame(schema=SERIES_SCHEMA))
+        frame = frame.filter(
+            (pl.col("ts_start_utc") >= start.astimezone(UTC))
+            & (pl.col("ts_start_utc") < end.astimezone(UTC))
+        )
+        return apply_issue_rule(frame, entry, fetched_at=fetched_at)
+
+    def snapshot(self, key: str) -> pl.DataFrame:
+        raise SourceError(f"{key} is not a snapshot series; day-ahead prices are fetched by time")
+
+    def licence(self) -> LicenceInfo:
+        return ENTSOE_LICENCE

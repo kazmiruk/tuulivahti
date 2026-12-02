@@ -205,3 +205,11 @@ series:
     resolution_s: 180
     backfill_start: 2025-07-31
     description: "Battery energy storage discharging power, real time"
+
+  - key: da_price_fi
+    source: entsoe
+    source_id: A44
+    unit: EUR/MWh
+    resolution_s: 900
+    backfill_start: 2024-01-01
+    description: "Day-ahead electricity price, bidding zone FI (ENTSO-E A44). 60 min until 30 Sep 2025 (UTC), 15 min after the SDAC change; each row keeps its own interval. Positions missing at the source are gaps, not zeros (V8). Redistribution terms: V9"

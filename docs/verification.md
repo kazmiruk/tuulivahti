@@ -239,8 +239,8 @@ Query month by month (responses are large); count launches per station; check th
 | V5e | | | | |
 | V6 | | | | |
 | V7 | | | | |
-| V8 | | | | |
-| V9 | | | | |
+| V8 | 2026-12-02 | ENTSO-E A44, bidding zone FI, is `PT60M` (23–24 points) for delivery days up to 30 Sep 2025 (UTC interval starting 30 Sep 22:00) and `PT15M` (96 points) from 1 Oct 2025 (interval starting 30 Sep 22:00 UTC, i.e. Helsinki midnight). Positions are 1-based; time = period start + (position − 1) × resolution in UTC. Responses for delivery 3 Oct (Helsinki) and 4 Oct 2025 omit 23 and 16 positions (reproduced on a second request, same positions): treated as source gaps. HTTP 599 gateway timeouts occur and are retried. Unit `EUR`/`MWH`. | `parse_day_ahead` keeps the native resolution per row, records missing positions as gaps (never zeros) and rejects other units or resolutions. Redistribution terms still V9. | `spikes/v8_entsoe_dayahead.py`, `src/tuulivahti/sources/entsoe.py` |
+| V9 | | Open: the ENTSO-E Transparency Platform terms are not read yet and the token holder has not confirmed redistribution. | Until closed: ENTSO-E raw series are not published (the licence entry in code says so); derived results only. The API and UI (M6) must check this flag before serving raw ENTSO-E rows. | |
 | V10 | | | | |
 | V11 | | | | |
 | V12 | | | | |

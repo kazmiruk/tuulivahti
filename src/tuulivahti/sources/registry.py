@@ -16,6 +16,7 @@ from pathlib import Path
 
 from tuulivahti.data.catalog import Catalog
 from tuulivahti.sources.base import LicenceInfo, SourcePlugin
+from tuulivahti.sources.entsoe import ENTSOE_LICENCE, EntsoeClient, EntsoePlugin
 from tuulivahti.sources.fingrid import FINGRID_LICENCE, FingridClient, FingridPlugin
 
 
@@ -31,13 +32,20 @@ def _fingrid(catalog: Catalog, env: Mapping[str, str], state_dir: Path) -> Sourc
     return FingridPlugin(catalog, FingridClient.from_env(env, state_dir))
 
 
+def _entsoe(catalog: Catalog, env: Mapping[str, str], state_dir: Path) -> SourcePlugin:
+    if not env.get("ENTSOE_TOKEN", "").strip():
+        raise LookupError("ENTSOE_TOKEN is not set (add it to .env)")
+    return EntsoePlugin(catalog, EntsoeClient.from_env(env, state_dir))
+
+
 FACTORIES: dict[str, Callable[[Catalog, Mapping[str, str], Path], SourcePlugin]] = {
     "fingrid": _fingrid,
+    "entsoe": _entsoe,
 }
 
 
 #: Licence terms per source, available without credentials (used by `vahti attribution`).
-LICENCES: dict[str, LicenceInfo] = {"fingrid": FINGRID_LICENCE}
+LICENCES: dict[str, LicenceInfo] = {"fingrid": FINGRID_LICENCE, "entsoe": ENTSOE_LICENCE}
 
 
 def build_plugins(catalog: Catalog, env: Mapping[str, str], state_dir: Path) -> Plugins:

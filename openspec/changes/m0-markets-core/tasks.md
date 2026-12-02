@@ -38,9 +38,9 @@
 - [x] 3.4 Recorded-HTTP tests incl. DST days and resolution switch — verified: tests/test_fingrid_recorded.py (real recorded responses: 92- and 100-quarter-hour days, two resolution switches)
 
 ## 4. ENTSO-E plugin
-- [ ] 4.1 Day-ahead price FI (A44), native resolution
+- [x] 4.1 Day-ahead price FI (A44), native resolution (plugin `entsoe`, series `da_price_fi`; live check 2026-12-02: 192 rows for 30 Sep–2 Oct 2025, 15-minute after the switch; V8)
 - [ ] 4.2 Wind forecast FI day-ahead and intraday (14.1.D) with snapshots
-- [ ] 4.3 Tests with recorded responses
+- [ ] 4.3 Tests with recorded responses (synthetic responses in `tests/test_entsoe.py` cover the scenarios; recorded responses wait for the V9 decision on storing source payloads)
 
 ## 5. Operations
 - [x] 5.1 `vahti update` runs all keys and snapshots; safe to run every 5 min — verified: tests/test_operations.py, tests/test_cli_operations.py (cadence at 5-min runs, failure isolation, budget stop, idempotence); live run: 23 series, 0 rejected
