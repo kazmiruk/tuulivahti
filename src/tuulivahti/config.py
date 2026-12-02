@@ -247,7 +247,7 @@ class NowcastConfig(BaseModel):
     lead_step_min: int = Field(default=15, gt=0)
     store_leads_min: list[int] = [30, 60, 120, 180, 240, 360]
     replay_start: date = date(2025, 1, 1)
-    train_months: int = Field(default=6, ge=1)
+    train_months: int = Field(default=1, ge=1)
     min_train_days: int = Field(default=25, ge=1)
     holdout_months: int = Field(default=2, ge=0)
     bin_width: float = Field(default=0.5, gt=0)

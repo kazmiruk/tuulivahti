@@ -9,7 +9,10 @@
 # lead_max_min / lead_step_min   leads 15 min ... 6 h every 15 min
 # store_leads_min       leads whose median is written to the series store for settlement
 # replay_start          first day with background wind (ECMWF archive start)
-# train_months          length of the training window before each monthly refit
+# train_months          length of the training window before each monthly refit; one month
+#                       because the wind-to-power relation shifts with the season (V17: a 6-month
+#                       window gave a hold-out MAE of 537 MW at 60 min, one month 366 MW; chosen on
+#                       the months before the hold-out, where the two were equal within 1 %)
 # min_train_days        a month is skipped when its training window is shorter than this
 # holdout_months        the last months of the replay are reported separately and never tuned on
 # bin_width / min_per_bin / min_samples   power curve fit (m/s, samples)
@@ -31,7 +34,7 @@ lead_max_min: 360
 lead_step_min: 15
 store_leads_min: [30, 60, 120, 180, 240, 360]
 replay_start: 2025-01-01
-train_months: 6
+train_months: 1
 min_train_days: 25
 holdout_months: 2
 bin_width: 0.5

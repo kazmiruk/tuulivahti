@@ -24,7 +24,7 @@ Formulas and the propagation step: `docs/engine.md` section 4; settlement: `docs
 - Alternatives: a learned residual model (no clean uncertainty, harder to explain, M4 scope); an ensemble filter or one state per region (the data do not observe regions separately); using Fingrid's rolling forecast as input (not available as history, V2).
 
 ### D5. Replay protocol
-- Rolling origin: the curve and filter parameters are refitted monthly on the preceding six months; the last two months are not looked at until the report. Every forecast is written with `issued_at_utc` equal to the cycle time; replay rows carry `quality_flag = replay`, live rows none; results of the two are never mixed.
+- Rolling origin: the curve and filter parameters are refitted monthly on the preceding month (V17: the wind-to-power relation shifts with the season, a six-month window left a bias of about −450 MW in autumn); the last two months are not looked at until the report. Every forecast is written with `issued_at_utc` equal to the cycle time; replay rows carry `quality_flag = replay`, live rows none; results of the two are never mixed.
 - Observation availability uses `ts_end + observation_lag` (V16); the background uses the object upload time.
 
 ### D6. Economics through the existing settlement

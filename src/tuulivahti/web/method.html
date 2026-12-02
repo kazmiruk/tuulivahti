@@ -13,7 +13,7 @@ chain in plain language and lists what the prototype does not do.</p>
   few hours after the model start). Between the 3-hourly model times the wind is interpolated linearly. Each forecast
   value is used only from the time it was published.</li>
   <li><b>Fleet wind and power curve.</b> The farm winds are weighted by capacity into one fleet wind. A monotone power curve,
-  fitted each month on the preceding six months only, turns wind into production share of capacity. This is the
+  fitted each month on the preceding month only, turns wind into production share of capacity. This is the
   <i>background</i>.</li>
   <li><b>Effective wind.</b> Measured production (Fingrid, 3-minute data averaged to 15 minutes, available with a small delay)
   is converted back to a wind with the same curve. This only works on the steep part of the curve; on the flat parts the
