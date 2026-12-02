@@ -7,22 +7,22 @@
 - [x] 0.4 V13: find eSett imbalance fee level and history
 
 ## 1. Skeleton
-- [ ] 1.1 Create `pyproject.toml` (Python 3.12, src layout, `vahti` entry point, extra `dev` with pytest, ruff and a recorded-HTTP library) and package skeleton; verify `pip install -e ".[dev]"`, `ruff check .` and `pytest` pass locally and in the existing CI workflow
+- [x] 1.1 Create `pyproject.toml` (Python 3.12, src layout, `vahti` entry point, extra `dev` with pytest, ruff and a recorded-HTTP library) and package skeleton; verify `pip install -e ".[dev]"`, `ruff check .` and `pytest` pass locally and in the existing CI workflow — verified: PR #1 CI green (ruff, pytest, install from the hashed lock)
   - Status: passes locally and from a fresh clone; the CI run is pending because the GitHub remote is a SHA-256 repository that this SHA-1 clone cannot push to (see report).
 - [x] 1.2 `vahti init` creates `config/`, `.env.example`, `data/`, `cache/`, `reports/`
 - [x] 1.3 Catalogue loader with pydantic validation (`config/catalog.yaml`)
 
 ## 1b. Documentation tooling
 - [x] 1b.1 `tools/docs_check.py`: required explainer headings, worked-example warning, pre-archive Results check, published-explainer check, module-docstring links; verify with fixture changes that each rule fails as specified
-- [ ] 1b.2 CI job: run docs check; fail PRs that change engine defaults, formulas or thresholds without touching an explainer or reference doc unless labelled `no-explainer-change`; verify with a test PR
+- [x] 1b.2 CI job: run docs check; fail PRs that change engine defaults, formulas or thresholds without touching an explainer or reference doc unless labelled `no-explainer-change`; verify with a test PR — verified: test PR changing `config/settle.yaml` without an explainer failed the Docs check (closed; guard list extended to settlement defaults)
   - Status: rule implemented in `tools/docs_check.py` and verified on fixtures, including a real git branch; the CI job is defined, but the test PR is pending until the GitHub remote accepts pushes (SHA-256 repository, see report).
 - [x] 1b.3 Create `docs/explainers/README.md` index; verify it lists all six planned changes
-- [x] 1b.4 Add matplotlib to the `dev` extra; CI runs `python docs/images/src/make_figures.py` as a smoke test and the docs check verifies image references, generator coverage and captions; verify with a fixture missing an image — verified locally (7 fixture tests; full generator run OK); CI smoke step pending first push
+- [x] 1b.4 Add matplotlib to the `dev` extra; CI runs `python docs/images/src/make_figures.py` as a smoke test and the docs check verifies image references, generator coverage and captions; verify with a fixture missing an image — verified locally (7 fixture tests; full generator run OK); CI smoke step green on PR #1
 
 ## 1c. Dependency policy in CI
 - [x] 1c.1 `tools/licence_check.py`: read installed packages' licence metadata (License-Expression, classifiers) and fail on anything not in the allowlist of `docs/dependencies.md`; unknown licences fail until added to the reviewed-exceptions table; verify with a fixture environment containing a GPL package — verified: fixture environments incl. GPL/AGPL/LGPL/unknown/pending cases (tests/test_licence_check.py)
-- [ ] 1c.2 CI runs the licence check and `pip-audit` on every pull request; verify both run on a test PR — CI jobs written; licence check and pip-audit verified locally; test PR pending first push
-- [ ] 1c.3 Lock file committed (e.g. `requirements.lock` or `uv.lock`); verify CI installs from it — `requirements.lock` (hashes) committed; fresh-venv install with `--require-hashes` verified locally, CI confirmation pending
+- [x] 1c.2 CI runs the licence check and `pip-audit` on every pull request; verify both run on a test PR — CI jobs written; licence check and pip-audit verified locally; verified: PR #1 ran licence check and pip-audit (failed on pillow until approval, green after)
+- [x] 1c.3 Lock file committed (e.g. `requirements.lock` or `uv.lock`); verify CI installs from it — `requirements.lock` (hashes) committed; fresh-venv install with `--require-hashes` verified locally, CI installs from it with --require-hashes (PR #1, green)
 
 ## 2. Store and as-of
 - [x] 2.1 Canonical schema and Parquet writer partitioned by key and month — verified: tests/test_store.py (schema, partitions, cross-source DuckDB query)
