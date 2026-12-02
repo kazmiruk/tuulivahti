@@ -2,7 +2,8 @@
 
 ## 0. Verification spikes
 - [ ] 0.1 V3 (rest): read the 0.25° `oper` index of 2024 runs to find the first date with 100u/100v; poll the portal for availability of late steps; record in `docs/verification.md` (partial result already logged 2026-12-02; spike `spikes/v3_ecmwf_archive.py`)
-- [ ] 0.2 V16: from live runs measure the publication lag of datasets 75 and 181 (median, maximum); set `observation_lag` in config
+- [ ] 0.5 V5a–V5c: seven days of FCI AMVs (EO:EUM:DAT:0998) with the EUMETSAT key; decode BUFR; density per slot in the Finland, upwind and control boxes by layer, quality and daylight; archive depth; publication time versus sensing time; record the go/no-go in `docs/verification.md`
+- [ ] 0.2 V16 (first measurement 2026-12-02 recorded; repeat for a full day on the VM): from live runs measure the publication lag of datasets 75 and 181 (median, maximum); set `observation_lag` in config
 - [ ] 0.3 V14: for 2025 sample IFS 100 m wind at candidate points, compare the weighted mean with Fingrid production per capacity (correlation, bias by speed); decide points and weights, or move the registry (M1) first
 - [ ] 0.4 V15: share of intervals outside the invertible range by season; production versus curve around negative day-ahead prices; decide variance inflation and skipping rule
 
@@ -10,7 +11,7 @@
 - [ ] 1.1 Dependency decision for GRIB decoding (eccodes) per `docs/dependencies.md`; verify install on the laptop and on the VM
 - [ ] 1.2 Index parser and byte-range fetch of single messages; decode 100u/100v/10u/10v/2t; crop to the configured box
 - [ ] 1.3 Plugin with `issued_at_utc` = object upload time; sequential requests, 503 backoff; licence with `redistribution` allowed
-- [ ] 1.4 Live collection of the four daily runs for steps 0–48 h, run by the update cycle on the VM
+- [ ] 1.4 Live collection of the four daily runs for steps 0–48 h, run by the update cycle on the VM; pressure-level fields confirmed or dropped
 - [ ] 1.5 Archive backfill from 2025-01-01 (00 and 12 UTC first) with checkpoints
 - [ ] 1.6 Tests: recorded index responses, a tiny synthetic GRIB fixture, 503 handling, resume after interruption
 
@@ -37,26 +38,33 @@
 - [ ] 5.2 Spread 0/5/10 table for the replay period; hand-calculated check on three intervals
 - [ ] 5.3 Update `docs/benchmark.md` ("Settlement") for nowcast variants
 
+## 2b. Satellite winds
+- [ ] 2b.1 Plugin `eumetsat_amv`: live and archive AMV ingestion with `issued_at_utc`, BUFR decode, quality filter, licence and attribution; tests with a recorded small BUFR fixture
+- [ ] 2b.2 Coverage statistics job and the gate (M2 design); figures in the report
+- [ ] 2b.3 Departure from ECMWF at the vector's position and pressure; per-cycle aggregates with counts and missing handling
+- [ ] 2b.4 Collection of AMVs on the VM (live), archive backfill to the depth found in V5b
+- [ ] 2b.5 Second observation in the filter (gain fitted on the training window) and the with/without comparison on the hold-out; decision recorded in `design.md`
+
 ## 6. API
 - [ ] 6.1 Application skeleton, `/api/v1/health`, OpenAPI, read-only store access, 405 on writes
-- [ ] 6.2 `LicenceInfo.redistribution` and the licence guard for raw series; attribution in responses
+- [ ] 6.2 Bind to 127.0.0.1 by default; attribution lines in responses; no authentication
 - [ ] 6.3 Forecast, comparison and error-by-lead endpoints with `as_of`
 - [ ] 6.4 Savings endpoint with `missing_inputs`; monitoring endpoints (series, freshness, gaps, request budget)
-- [ ] 6.5 Optional Basic authentication, per-client limit, no secrets in output
+- [ ] 6.5 No secrets in output; generic error with request identifier
 - [ ] 6.6 Tests named after the spec scenarios
 
 ## 7. UI
 - [ ] 7.1 Static pages served by the application; vendored charting library and its row in `docs/dependencies.md`
 - [ ] 7.2 Data availability page
-- [ ] 7.3 Wind chain page
+- [ ] 7.3 Wind chain page with the AMV map (vectors, layers, quality, rejected count) and the satellite departure series
 - [ ] 7.4 Forecast versus actual page with replay label
 - [ ] 7.5 Savings page with assumptions and negative results visible
 - [ ] 7.6 Method and limits page; link to limits on every results page
 
-## 8. Serving
-- [ ] 8.1 Azure DNS label on the VM; Caddy with automatic TLS; network security group opens 80 and 443
-- [ ] 8.2 systemd units for the API and for the nowcast cycle; deploy script updated
-- [ ] 8.3 Smoke test from outside the VM (health, one forecast, one savings call; with and without Basic authentication)
+## 8. Running locally
+- [ ] 8.1 `vahti serve` starts API and UI on 127.0.0.1; `vahti nowcast` runs the replay and the live cycle on the local store; README section on the workflow `pull-data.sh` → `vahti nowcast` → `vahti serve`
+- [ ] 8.2 VM: systemd update cycle also collects ECMWF runs and AMVs; deploy script updated; `.env` on the VM carries the EUMETSAT and ECMWF settings
+- [ ] 8.3 Smoke test on a fresh clone with the pulled data: health, one forecast, one savings call, the AMV map
 
 ## E. Explainer results and publication
 - [ ] E.1 Fill the Results section of explainer.md with measured numbers and deviations from plan; verify `tools/docs_check.py --pre-archive m6-demo-prototype` passes

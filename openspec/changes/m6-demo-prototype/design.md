@@ -32,20 +32,25 @@ Formulas and the propagation step: `docs/engine.md` section 4; settlement: `docs
 
 ### D7. API: FastAPI, read-only, derived results first
 - DuckDB connections are opened read-only per request; there are no write endpoints. Versioned path `/api/v1`. Responses carry the attribution lines of the sources used.
-- Raw series are served only when the source's `licence()` declares redistribution allowed (a new field `redistribution` on `LicenceInfo`, default false) and attribution is attached (Fingrid and ECMWF: CC BY 4.0); ENTSO-E stays off until V9. Derived results (forecasts, errors, savings, monitoring) are served by default.
-- Per-IP request limit in process; optional HTTP Basic authentication switched on by `BASIC_AUTH_USER` and `BASIC_AUTH_PASSWORD` in `.env`, health check exempt. Secrets are never part of any response or log.
+- Responses carry the attribution of every source used (Fingrid, ECMWF and EUMETSAT: CC BY 4.0; ENTSO-E per its terms, V9). Because the service is local there is no redistribution guard; if it is ever exposed, a licence guard (a `redistribution` field on `LicenceInfo`) becomes a precondition.
+- The service binds to 127.0.0.1 and has no authentication or rate limit (decision of the maintainer, 2026-12-02: local use only). Secrets are never part of any response or log.
 - Alternatives: Flask (no typed schema, no OpenAPI for free); Django (heavy); Grafana (AGPL, not allowed).
 
 ### D8. UI: static pages and a small charting library
 - Plain HTML and JavaScript served by the same application, no build step; a vendored MIT charting library (uPlot) with its licence added to `docs/dependencies.md`. Alternatives: Streamlit or Dash (no clean separation from the API, heavier); Plotly (large); server-rendered images (no zoom, no hover).
 
-### D9. Serving: Caddy with automatic TLS on the Azure DNS label
-- The application listens on 127.0.0.1; Caddy (Apache-2.0) terminates TLS (Let's Encrypt) on `<label>.westeurope.cloudapp.azure.com`; the network security group opens 80 and 443 in addition to SSH from the admin IP. Alternative: exposing uvicorn directly (no TLS, no basic-auth hardening).
+### D9. Serving: local only; the VM collects
+- API, UI and nowcast cycle run on the laptop against the local store, which is refreshed with `deploy/vm/pull-data.sh`. The VM collects Fingrid, ECMWF and AMV data and nothing else. Alternatives: serving from the VM behind TLS and authentication (dropped: not needed for the interview, widens the attack surface and the licence question).
+
+### D10. Satellite winds as comparison and optional second observation
+- AMVs (BUFR from EUMETSAT collection EO:EUM:DAT:0998) are decoded to position, pressure, speed, direction and quality index, filtered by quality, and compared with ECMWF u/v interpolated to the same position and pressure (from the pressure-level fields of the same run, to be confirmed on the mirror in V3). The departure (satellite minus model) is aggregated per cycle over Finland and the upwind box, by layer.
+- AMVs are cloud-top or layer winds, not hub-height winds (assumption: low-level AMVs below about 850 hPa are rare and mostly absent in the dark, V5a), so they cannot replace the production-based observation. They enter the filter only as a second observation of the same correction r, through a gain fitted on the training window, and only when V5a passes the go/no-go gate and the hold-out error is lower with them than without. Otherwise the satellite appears on the wind chain page only, and the explainer reports the negative or neutral result.
+- Alternatives: own optical flow on FCI images (M3, weeks of work); using AMV speed directly as wind at turbine height (wrong height).
 
 ## Risks
 
 - The filter may not beat the plain background or FG-DA after the first hours of lead; the report shows that outcome as it is.
 - The fixed points and weights are an assumption (V14); the effective wind is poorly defined near rated power (V15).
 - S3 throttling slows the archive replay; the plan is sequential downloads with backoff and a sample of runs (00 and 12 UTC) first.
-- A public endpoint can expose data whose terms forbid redistribution; mitigated by the licence guard (D7) and the default of derived results only.
+- AMV density over Finland (60–70°N) may be too low for a usable signal (the product guide exploits vectors up to about 60°N); V5a decides, and the satellite then stays a visualisation and a documented negative result.
 - Fingrid's rolling forecast is not part of this prototype, so no claim about beating it is made; the explainer and UI say so.

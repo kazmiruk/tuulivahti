@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Expose stored data, nowcasts, errors, savings and monitoring information through a public, read-only HTTP API.
+Expose stored data, nowcasts, errors, savings and monitoring information through a read-only HTTP API served locally.
 
 ## ADDED Requirements
 
@@ -27,19 +27,16 @@ The API SHALL return forecast versus actual production, error by lead, and the s
 - **WHEN** no day-ahead price is stored for the requested period
 - **THEN** the savings response contains an explicit `missing_inputs` entry naming the series
 
-### Requirement: Licence guard
-The API MUST serve raw series only from sources whose licence information allows redistribution, MUST attach the attribution of every source used in the response, and SHALL by default serve derived results and monitoring information for all sources.
+### Requirement: Local service and attribution
+The API SHALL bind to 127.0.0.1 by default, require no authentication, and MUST attach the attribution of every source used to the responses that contain source data.
 
-#### Scenario: Restricted source
-- **WHEN** a client requests a raw series from a source without a redistribution allowance
-- **THEN** the response is 403 with the reason, while derived results from that source remain available
+#### Scenario: Default binding
+- **WHEN** the service starts without a host option
+- **THEN** it accepts connections only on the loopback interface
 
-### Requirement: Access control and limits
-The API SHALL apply a per-client request limit, and when `BASIC_AUTH_USER` and `BASIC_AUTH_PASSWORD` are set it MUST require HTTP Basic authentication on every path except the health check.
-
-#### Scenario: Authentication switched on
-- **WHEN** both variables are set and a request carries no valid credentials
-- **THEN** the response is 401 with a `WWW-Authenticate` header; the health check still answers 200
+#### Scenario: Attribution
+- **WHEN** a response contains Fingrid, ECMWF or EUMETSAT data
+- **THEN** it lists the source, its licence and the attribution text
 
 ### Requirement: No secrets in output
 Responses, logs and error messages MUST NOT contain credentials or tokens read from the environment.

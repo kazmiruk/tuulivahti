@@ -8,7 +8,7 @@
 | M3 | `m3-analysis-cycle` | Own flow, superobs, 10-min residual analysis | Synthetic anticyclone test; p95 latency ≤ 5 min |
 | M4 | `m4-nowcast-models` | Stages A/B, nowcast ladder, early warning, ablation variants | Each model step beats the previous one |
 | M5 | `m5-fingrid-benchmark` | Benchmark vs Fingrid, euros, report, article | ≥3 months live, ≥30 ramps |
-| M6 (proposed) | `m6-demo-prototype` | Working prototype within weeks: ECMWF hub-height wind, Kalman correction from Fingrid production, replay backtest in euros, public read-only API and web UI (optional Basic auth) | Replay result stated with its limits; licence guard on raw series |
+| M6 (proposed) | `m6-demo-prototype` | Working prototype within weeks: ECMWF hub-height wind, Kalman correction from Fingrid production, replay backtest in euros, AMV satellite winds as comparison and optional second observation, read-only API and web UI served locally (no auth) | Replay result stated with its limits; AMV go/no-go recorded |
 
 ```mermaid
 flowchart LR

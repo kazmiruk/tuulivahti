@@ -7,7 +7,7 @@ Provide the ECMWF IFS wind background as stored, as-of-dated series, live and fr
 ## ADDED Requirements
 
 ### Requirement: Fields and grid
-The ECMWF plugin SHALL read the IFS 0.25° `oper` stream from the public AWS mirror and extract 100 m wind components (100u, 100v), 10 m wind components and 2 m temperature for the configured steps, cropped to the configured box, without fetching whole GRIB files.
+The ECMWF plugin SHALL read the IFS 0.25° `oper` stream from the public AWS mirror and extract 100 m wind components (100u, 100v), 10 m wind components, 2 m temperature and wind components at the configured pressure levels (default 925, 850 and 700 hPa, if present in the stream) for the configured steps, cropped to the configured box, without fetching whole GRIB files.
 
 #### Scenario: Single fields by byte range
 - **WHEN** a run is fetched
@@ -35,7 +35,7 @@ The plugin MUST send requests sequentially with at most one request per second a
 - **THEN** the plugin waits and retries; after the last attempt it reports the run as failed and continues with the next
 
 ### Requirement: Licence and attribution
-The plugin MUST declare the ECMWF open-data licence (CC BY 4.0 and ECMWF terms of use), allow redistribution with attribution, and generate its line in `ATTRIBUTION.md`.
+The plugin MUST declare the ECMWF open-data licence (CC BY 4.0 and ECMWF terms of use), state that redistribution with attribution is allowed, and generate its line in `ATTRIBUTION.md`.
 
 #### Scenario: Attribution generated
 - **WHEN** `vahti attribution` runs on a store with ECMWF rows

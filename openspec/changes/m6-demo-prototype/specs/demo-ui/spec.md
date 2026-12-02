@@ -14,7 +14,11 @@ The UI SHALL list every series with source, licence, covered period, freshness a
 - **THEN** the page marks it as stale with the time since the last row
 
 ### Requirement: Wind chain page
-The UI SHALL chart, for a selected period, the ECMWF background wind, the effective wind implied by production and the Kalman-corrected wind, with the correction and its uncertainty.
+The UI SHALL chart, for a selected period, the ECMWF background wind, the effective wind implied by production and the Kalman-corrected wind, with the correction and its uncertainty, and SHALL show on a map the AMV vectors of a selected time next to the model wind at the same level, with their count and the aggregated satellite departure.
+
+#### Scenario: Vectors on the map
+- **WHEN** a time with stored AMVs is selected
+- **THEN** the map shows each accepted vector with its pressure layer and quality and the page lists how many were rejected and why
 
 #### Scenario: Not invertible intervals
 - **WHEN** intervals are not invertible
@@ -35,7 +39,7 @@ The UI SHALL show imbalance volume, cost and saving per variant and spread, by m
 - **THEN** the page shows the negative saving without hiding it
 
 ### Requirement: Method and limits page
-The UI SHALL include a page that explains the chain in plain language, lists what is not included (satellite winds, comparison with Fingrid's rolling forecast, real intraday prices) and links to the API description and attributions.
+The UI SHALL include a page that explains the chain in plain language, lists what is not included (comparison with Fingrid's rolling forecast, real intraday prices, satellite imagery analysis) and states whether the satellite observation is used in the published forecast and why and links to the API description and attributions.
 
 #### Scenario: Limits visible
 - **WHEN** any results page is opened
