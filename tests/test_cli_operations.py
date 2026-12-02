@@ -78,7 +78,9 @@ def test_data_ingestion__update_with_a_fake_plugin_writes_and_reports(
             raise AssertionError
 
     monkeypatch.setattr(
-        cli, "build_plugins", lambda catalog, env, state_dir: Plugins(available={"fingrid": Fake()})
+        cli,
+        "build_plugins",
+        lambda catalog, env, state_dir, paths=None: Plugins(available={"fingrid": Fake()}),
     )
     result = runner.invoke(app, ["update", "--path", str(project), "--key", "wind_actual_15m"])
     assert result.exit_code == 0, result.output

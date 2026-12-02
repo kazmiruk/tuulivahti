@@ -1,0 +1,46 @@
+# ECMWF open data (IFS 0.25 degree, AWS mirror): what the `ecmwf` plugin collects.
+# Facts: docs/sources.md (ECMWF Open Data), docs/verification.md (V3).
+#
+# base_url / stream     public bucket and stream (no key; the bucket throttles bursts with HTTP 503)
+# run_hours             model runs collected live (UTC hours of initialisation)
+# backfill_run_hours    runs older than `recent_hours` are fetched only for these hours (cheaper
+#                       history: 00 and 12 UTC first)
+# recent_hours          age below which all `run_hours` and all `params` are collected
+# steps_h               forecast steps (hours) fetched per run; the open data has 3-hourly steps.
+#                       Up to 27 h: with only 00 and 12 UTC runs in the archive, a run is the newest
+#                       one for about 12 h (07:34 to 19:34 UTC) and a 6 h nowcast issued at the end
+#                       of that window needs valid times up to about 26 h
+# params                surface parameters collected for recent runs (store keys: `ecmwf_u100`,
+#                       `ecmwf_v100`, `ecmwf_u10`, `ecmwf_v10`, `ecmwf_t2m`)
+# backfill_params       parameters collected for old runs (100 m wind is what the nowcast needs)
+# step_interval_s       validity length stored per row (the step spacing)
+# min_interval_s        pause between requests; max_attempts / backoff_s for HTTP 503 and errors
+# points                sampling points (bilinear interpolation of the four grid neighbours).
+#                       ASSUMPTION (V14): `share` is the assumed share of Finnish wind capacity
+#                       represented by the point; V14 checks and may replace the weights.
+version: 1
+base_url: https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com
+stream: ifs/0p25/oper
+run_hours: [0, 6, 12, 18]
+backfill_run_hours: [0, 12]
+recent_hours: 48
+steps_h: [0, 3, 6, 9, 12, 15, 18, 21, 24, 27]
+params: ["100u", "100v", "10u", "10v", "2t"]
+backfill_params: ["100u", "100v"]
+step_interval_s: 10800
+min_interval_s: 1.0
+max_attempts: 5
+backoff_s: 5.0
+points:
+  - {id: satakunta, lat: 61.6, lon: 21.5, share: 0.08}
+  - {id: southwest, lat: 60.2, lon: 21.8, share: 0.06}
+  - {id: south_coast, lat: 60.4, lon: 26.9, share: 0.05}
+  - {id: ostrobothnia_south, lat: 62.4, lon: 21.4, share: 0.14}
+  - {id: ostrobothnia_inland, lat: 62.8, lon: 22.9, share: 0.14}
+  - {id: kalajoki, lat: 64.3, lon: 23.9, share: 0.10}
+  - {id: raahe, lat: 64.7, lon: 24.5, share: 0.10}
+  - {id: oulu_ii, lat: 65.3, lon: 25.4, share: 0.08}
+  - {id: kemi_tornio, lat: 65.7, lon: 24.6, share: 0.07}
+  - {id: kainuu, lat: 64.2, lon: 28.5, share: 0.04}
+  - {id: central_finland, lat: 62.7, lon: 26.5, share: 0.06}
+  - {id: lapland, lat: 67.6, lon: 25.0, share: 0.08}

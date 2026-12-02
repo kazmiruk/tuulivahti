@@ -41,7 +41,11 @@ def _catalog_entry():
 
 
 def document(
-    periods: list[tuple[str, str, str, list[tuple[int, float]]]], *, currency="EUR", unit="MWH"
+    periods: list[tuple[str, str, str, list[tuple[int, float]]]],
+    *,
+    currency="EUR",
+    unit="MWH",
+    curve: str = "A01",
 ) -> str:
     """Build an A44 document: periods of (start, end, resolution, [(position, price), ...])."""
     body = ""
@@ -52,6 +56,7 @@ def document(
         )
         body += (
             "<TimeSeries>"
+            f"<curveType>{curve}</curveType>"
             f"<currency_Unit.name>{currency}</currency_Unit.name>"
             f"<price_Measure_Unit.name>{unit}</price_Measure_Unit.name>"
             "<Period>"
@@ -107,13 +112,41 @@ def test_entsoe__positions_are_utc_across_daylight_saving():
     assert frame["ts_start_utc"].max() == datetime(2026, 3, 29, 20, 45, tzinfo=UTC)
 
 
-def test_entsoe__missing_positions_are_gaps_not_zeros():
+def test_entsoe__missing_positions_are_gaps_not_zeros_on_a_fixed_curve():
     points = [(i, 40.0) for i in range(1, 97) if i not in (6, 11, 12)]
     xml = document([("2025-10-01T22:00Z", "2025-10-02T22:00Z", "PT15M", points)])
     parsed = parse_day_ahead(xml, _catalog_entry(), ingested_at=NOW)
     assert parsed.frame.height == 93
     assert parsed.frame["value"].min() == 40.0  # no zero rows were invented
     assert [pos for _, pos in parsed.missing_positions] == [6, 11, 12]
+
+
+def test_entsoe__repeated_prices_are_omitted_on_a_variable_block_curve():
+    # A03 (variable sized block): a position equal to the previous one is not sent. Shape taken
+    # from the response of 2025-10-03 (positions 6, 11 and 12 repeat their predecessor).
+    points = [(1, 4.0), (2, 3.45), (5, 3.01), (7, 3.0), (10, 2.97), (13, 2.91)]
+    # 13 quarters: 22:00 to 01:15 UTC
+    xml = document([("2025-10-02T22:00Z", "2025-10-03T01:15Z", "PT15M", points)], curve="A03")
+    parsed = parse_day_ahead(xml, _catalog_entry(), ingested_at=NOW)
+    assert parsed.frame["value"].to_list() == [
+        4.0, 3.45, 3.45, 3.45, 3.01, 3.01, 3.0, 3.0, 3.0, 2.97, 2.97, 2.97, 2.91,
+    ]  # fmt: skip
+    assert parsed.missing_positions == []
+
+
+def test_entsoe__trailing_omitted_positions_repeat_the_last_price():
+    xml = document(
+        [("2025-10-02T22:00Z", "2025-10-02T23:00Z", "PT15M", [(1, 10.0), (2, 12.0)])], curve="A03"
+    )
+    frame = parse_day_ahead(xml, _catalog_entry(), ingested_at=NOW).frame
+    assert frame["value"].to_list() == [10.0, 12.0, 12.0, 12.0]
+
+
+def test_entsoe__missing_first_position_is_a_gap_even_on_a_variable_block_curve():
+    xml = document([("2025-10-02T22:00Z", "2025-10-02T23:00Z", "PT15M", [(2, 12.0)])], curve="A03")
+    parsed = parse_day_ahead(xml, _catalog_entry(), ingested_at=NOW)
+    assert [pos for _, pos in parsed.missing_positions] == [1]
+    assert parsed.frame["value"].to_list() == [12.0, 12.0, 12.0]
 
 
 def test_entsoe__no_data_acknowledgement_is_empty():

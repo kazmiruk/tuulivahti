@@ -12,7 +12,10 @@ license = "LicenseRef-PolyForm-Noncommercial-1.0.0"
 license-files = ["LICENSE"]
 dependencies = [
   "duckdb>=1.1",
+  "eccodes>=2.38",
+  "eccodeslib>=2.38; platform_system != 'Windows'",
   "httpx>=0.27",
+  "numpy>=2.0",
   "polars>=1.9",
   "pyarrow>=17",
   "pydantic>=2.8",

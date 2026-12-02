@@ -50,6 +50,7 @@ def apply_issue_rule(
 ) -> pl.DataFrame:
     """Fill `issued_at_utc` of `frame` as the catalogue entry prescribes.
 
+    `source_issue_time` keeps the issue time the plugin set (and rejects rows without one);
     `fetch_time` stamps every row with `fetched_at` (snapshots of overwritten forecasts);
     `day_ahead_noon_helsinki` stamps each row with 12:00 Helsinki on the day before the Helsinki
     local day of its `ts_start_utc`. Series that are not forecasts keep a null `issued_at_utc`.
@@ -78,6 +79,11 @@ def apply_issue_rule(
             .replace_strict(mapping, return_dtype=UTC_TS)
             .alias("issued_at_utc")
         )
+    if entry.issue_rule == "source_issue_time":
+        # The plugin dates every row itself (e.g. the upload time of a weather-model file).
+        if frame.height and frame["issued_at_utc"].null_count():
+            raise AsOfError(f"series {entry.key!r}: rows must carry the source's issue time")
+        return frame
     raise AsOfError(f"series {entry.key!r} is a forecast without an issue rule")
 
 

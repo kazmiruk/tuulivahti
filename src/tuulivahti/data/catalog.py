@@ -31,7 +31,7 @@ from pydantic import (
     field_validator,
 )
 
-IssueRule = Literal["fetch_time", "day_ahead_noon_helsinki"]
+IssueRule = Literal["fetch_time", "day_ahead_noon_helsinki", "source_issue_time"]
 _IDENT = r"^[a-z][a-z0-9_]*$"
 
 

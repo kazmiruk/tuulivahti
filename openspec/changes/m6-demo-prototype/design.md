@@ -8,6 +8,7 @@ Formulas and the propagation step: `docs/engine.md` section 4; settlement: `docs
 - Alternatives: ERA5 (reanalysis, flagged `not_as_of`, never a model input at prediction time); MEPS (10 m only in open data, V4); ICON or other models (not in the project's source list).
 - Chosen because it is open, keyless, has an archive from 2025-01-01 with 100 m wind verified (V3) and a single field is a 1.3 MB byte-range download.
 - Each run is dated by object upload time (V3). Unverified: availability of late steps on the portal, 2024 parameters (V3).
+- Storage: rows per point (`entity_id` = point id) and parameter (`ecmwf_u100`, `ecmwf_v100`, `ecmwf_u10`, `ecmwf_v10`, `ecmwf_t2m`), `value` = instantaneous field at `ts_start_utc`, interval = step spacing (3 h). The new catalogue issue rule `source_issue_time` keeps the date the plugin set (the index's `Last-Modified`) and rejects rows without one. A run is cached once as a parquet file in the cache directory, so each key and each re-run reuses it. Archive runs older than 48 h use only 00 and 12 UTC and only the 100 m wind, to keep the replay within a day of sequential requests per year of history.
 
 ### D2. Fixed capacity-weighted points instead of the registry
 - A configured list of about a dozen points in the main wind regions with assumed capacity shares in `config/`. Alternative: the Energy Authority registry and clusters (M1 section 5), more faithful but weeks of work (V10).

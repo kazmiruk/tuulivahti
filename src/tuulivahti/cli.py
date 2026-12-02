@@ -124,7 +124,12 @@ def _open_project(root: Path):
         typer.echo(str(exc), err=True)
         raise typer.Exit(code=EXIT_USAGE) from None
     state_dir = paths.data_dir / "state"
-    return paths, catalog, Store(paths.data_dir, catalog), build_plugins(catalog, env, state_dir)
+    return (
+        paths,
+        catalog,
+        Store(paths.data_dir, catalog),
+        build_plugins(catalog, env, state_dir, paths),
+    )
 
 
 def _finish(report: RunReport) -> None:

@@ -9,8 +9,11 @@ list of missing positions) and `EntsoePlugin.fetch/snapshot/licence`.
 Facts used (V8, checked 2026-12-02, spikes/v8_entsoe_dayahead.py): the series is `PT60M` before
 the day-ahead change of 1 October 2025 and `PT15M` after it; each `Point` carries a 1-based
 `position`; the time of a position is `period start + (position - 1) * resolution`, in UTC, so
-daylight-saving days need no special handling. Some periods omit positions (gaps); they are not
-filled. Errors arrive as an `Acknowledgement_MarketDocument` with a reason code.
+daylight-saving days need no special handling. The curve type is `A03` (variable sized block):
+a position whose price equals the previous one is omitted, so an omitted position takes the
+previous price (checked on 2025-10-03: the positions 6, 11, 12, 14-16 and 28 repeat their
+predecessor). For a curve type without that convention an omitted position is a real gap: it is
+reported and not filled. Errors arrive as an `Acknowledgement_MarketDocument` with a reason code.
 Explained in: openspec/changes/m0-markets-core/explainer.md ("How it works", step 2) and
 docs/sources.md (ENTSO-E Transparency Platform).
 """
@@ -58,6 +61,7 @@ STOP_FRACTION = 0.95
 MAX_ATTEMPTS = 4
 BACKOFF_S = 5.0
 NO_DATA_CODE = "999"  # "No matching data found" acknowledgement
+REPEAT_CURVE = "A03"  # variable sized block: a repeated price is omitted
 
 
 def entsoe_limiter(state_dir: Path, **overrides: Any) -> RateLimiter:
@@ -182,6 +186,7 @@ def parse_day_ahead(xml_text: str, entry: CatalogEntry, *, ingested_at: datetime
             continue
         currency = _child_text(series, "currency_Unit.name")
         unit = _child_text(series, "price_Measure_Unit.name")
+        curve_type = _optional_text(series, "curveType")
         if currency != "EUR" or unit != "MWH":
             raise SourceError(f"ENTSO-E A44 unit {currency}/{unit} is not EUR/MWH")
         for period in (el for el in series if _localname(el.tag) == "Period"):
@@ -196,14 +201,19 @@ def parse_day_ahead(xml_text: str, entry: CatalogEntry, *, ingested_at: datetime
             for point in (el for el in period if _localname(el.tag) == "Point"):
                 position = int(_child_text(point, "position"))
                 seen[position] = float(_child_text(point, "price.amount"))
+            previous: float | None = None
             for position in range(1, expected + 1):
-                if position not in seen:
+                if position in seen:
+                    previous = seen[position]
+                elif curve_type == REPEAT_CURVE and previous is not None:
+                    pass  # omitted because it equals the previous price
+                else:
                     missing.append((begin.isoformat(), position))
                     continue
                 s = begin + (position - 1) * step
                 starts.append(s)
                 ends.append(s + step)
-                values.append(seen[position])
+                values.append(seen.get(position, previous))  # type: ignore[arg-type]
     n = len(starts)
     frame = pl.DataFrame(
         {
@@ -238,6 +248,11 @@ def _child_text(element: ET.Element, *path: str) -> str:
     return current.text.strip()
 
 
+def _optional_text(element: ET.Element, name: str) -> str | None:
+    found = next((el for el in element if _localname(el.tag) == name), None)
+    return found.text.strip() if found is not None and found.text else None
+
+
 def _parse_utc(text: str) -> datetime:
     return datetime.strptime(text, "%Y-%m-%dT%H:%MZ").replace(tzinfo=UTC)
 
@@ -248,8 +263,8 @@ ENTSOE_LICENCE = LicenceInfo(
     url="https://transparency.entsoe.eu/",
     attribution="Source: ENTSO-E Transparency Platform (transparency.entsoe.eu).",
     notes=(
-        "Redistribution terms are not yet confirmed (V9): the derived results may be shown, "
-        "raw ENTSO-E series must not be published until V9 is closed."
+        "Used for internal analysis only (V9, maintainer decision 2026-12-02): raw ENTSO-E "
+        "series are not published or redistributed."
     ),
 )
 

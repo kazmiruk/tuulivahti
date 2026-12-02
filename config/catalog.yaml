@@ -8,7 +8,8 @@
 # resolution_s  expected native resolution in seconds (data is stored as delivered)
 # backfill_start first day `vahti backfill` fetches (UTC date)
 # forecast / snapshot / not_as_of   flags (see the asof-store spec)
-# issue_rule    forecasts only: fetch_time (snapshots) or day_ahead_noon_helsinki
+# issue_rule    forecasts only: fetch_time (snapshots), day_ahead_noon_helsinki or
+#               source_issue_time (the plugin dates each row, e.g. a model file's upload time)
 # snapshot_horizon_s   snapshots only: seconds ahead covered by one snapshot (72 h = 259200)
 version: 1
 series:
@@ -212,4 +213,57 @@ series:
     unit: EUR/MWh
     resolution_s: 900
     backfill_start: 2024-01-01
-    description: "Day-ahead electricity price, bidding zone FI (ENTSO-E A44). 60 min until 30 Sep 2025 (UTC), 15 min after the SDAC change; each row keeps its own interval. Positions missing at the source are gaps, not zeros (V8). Redistribution terms: V9"
+    description: "Day-ahead electricity price, bidding zone FI (ENTSO-E A44). 60 min until 30 Sep 2025 (UTC), 15 min after the SDAC change; each row keeps its own interval. Omitted positions of the variable-block curve repeat the previous price (V8); other missing positions stay gaps, never zeros. Internal use only (V9)"
+
+  # ECMWF IFS open data, sampled at the points of config/ecmwf.yaml (entity_id = point id).
+  # `value` is the instantaneous field valid at ts_start_utc; the interval is the step spacing.
+  # Each row is dated by the upload time of its model file (issue_rule source_issue_time, V3).
+  - key: ecmwf_u100
+    source: ecmwf
+    source_id: "100u"
+    unit: m/s
+    resolution_s: 10800
+    backfill_start: 2025-01-01
+    forecast: true
+    issue_rule: source_issue_time
+    description: "ECMWF IFS 0.25 deg, eastward wind at 100 m (open data, CC BY 4.0)"
+
+  - key: ecmwf_v100
+    source: ecmwf
+    source_id: "100v"
+    unit: m/s
+    resolution_s: 10800
+    backfill_start: 2025-01-01
+    forecast: true
+    issue_rule: source_issue_time
+    description: "ECMWF IFS 0.25 deg, northward wind at 100 m"
+
+  - key: ecmwf_u10
+    source: ecmwf
+    source_id: "10u"
+    unit: m/s
+    resolution_s: 10800
+    backfill_start: 2025-01-01
+    forecast: true
+    issue_rule: source_issue_time
+    description: "ECMWF IFS 0.25 deg, eastward wind at 10 m (recent runs only)"
+
+  - key: ecmwf_v10
+    source: ecmwf
+    source_id: "10v"
+    unit: m/s
+    resolution_s: 10800
+    backfill_start: 2025-01-01
+    forecast: true
+    issue_rule: source_issue_time
+    description: "ECMWF IFS 0.25 deg, northward wind at 10 m (recent runs only)"
+
+  - key: ecmwf_t2m
+    source: ecmwf
+    source_id: "2t"
+    unit: K
+    resolution_s: 10800
+    backfill_start: 2025-01-01
+    forecast: true
+    issue_rule: source_issue_time
+    description: "ECMWF IFS 0.25 deg, air temperature at 2 m (recent runs only)"

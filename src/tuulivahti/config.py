@@ -83,6 +83,44 @@ def load_ingest_config(path: Path) -> IngestConfig:
     return IngestConfig.model_validate(yaml.safe_load(Path(path).read_text("utf-8")) or {})
 
 
+class EcmwfPoint(BaseModel):
+    """A sampling point of the ECMWF fields (assumed capacity share: V14)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    id: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=360)
+    share: float = Field(default=0.0, ge=0)
+
+
+class EcmwfConfig(BaseModel):
+    """Settings from `config/ecmwf.yaml` (what and how the ecmwf plugin collects)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    version: int = 1
+    base_url: str = "https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com"
+    stream: str = "ifs/0p25/oper"
+    run_hours: list[int] = [0, 6, 12, 18]
+    backfill_run_hours: list[int] = [0, 12]
+    recent_hours: int = Field(default=48, ge=0)
+    steps_h: list[int] = [0, 3, 6, 9, 12, 15, 18, 21, 24, 27]
+    params: list[str] = ["100u", "100v", "10u", "10v", "2t"]
+    backfill_params: list[str] = ["100u", "100v"]
+    step_interval_s: int = Field(default=10800, gt=0)
+    min_interval_s: float = Field(default=1.0, ge=0)
+    max_attempts: int = Field(default=5, ge=1)
+    backoff_s: float = Field(default=5.0, ge=0)
+    points: list[EcmwfPoint] = []
+
+
+def load_ecmwf_config(path: Path) -> EcmwfConfig:
+    if not Path(path).is_file():
+        return EcmwfConfig()
+    return EcmwfConfig.model_validate(yaml.safe_load(Path(path).read_text("utf-8")) or {})
+
+
 class SettleKeys(BaseModel):
     """Catalogue keys that settlement reads."""
 

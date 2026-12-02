@@ -41,7 +41,7 @@ Market regime dates: aFRR energy market from 12 June 2024; mFRR energy activatio
 ## ENTSO-E Transparency Platform
 
 - Token on request; FI bidding zone EIC `10YFI-1--------U`. Plugin uses `httpx` and the standard XML parser (no `entsoe-py`, no pandas); the token is a query parameter, so the httpx request log is kept at WARNING.
-- Day-ahead prices (A44, V8, checked 2026-12-02): `PT60M` up to delivery 30 Sep 2025, `PT15M` from 1 Oct 2025 (UTC intervals). Positions are 1-based; missing positions are gaps (observed for 3–4 Oct 2025). Errors: `Acknowledgement_MarketDocument` (code 999 = no data). Series `da_price_fi`, unit EUR/MWh.
+- Day-ahead prices (A44, V8, checked 2026-12-02): `PT60M` up to delivery 30 Sep 2025, `PT15M` from 1 Oct 2025 (UTC intervals). Positions are 1-based; the curve type is A03 (variable sized block): an omitted position repeats the previous price, so the plugin fills it (V8). Errors: `Acknowledgement_MarketDocument` (code 999 = no data). Series `da_price_fi`, unit EUR/MWh.
 - Day-ahead price (A44, switch to 15-min resolution: V8); wind forecasts 14.1.D; actual generation per unit 16.1.A (only units ≥100 MW; FI wind availability: V7); unavailability 15.1.
 
 ## eSett Open Data
@@ -73,6 +73,7 @@ Market regime dates: aFRR energy market from 12 June 2024; mFRR energy activatio
 - Parameters include 100 m wind components (100u, 100v) and pressure levels 1000, 925, 850, 700, 600, 500, … hPa.
 - Portal keeps the most recent 12 runs (~2–3 days); mirrored on AWS, Azure and GCP; client `ecmwf-opendata`. IFS data released at the end of the dissemination schedule. Exact availability times and mirror archives: V3.
 - AWS mirror (checked 2026-12-02, V3): `https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/<YYYYMMDD>/<HH>z/ifs/0p25/oper/<YYYYMMDDHH>0000-<step>h-oper-fc.{grib2,index}`; public, no key; an archive back to at least 2024-03; one GRIB2 and one JSON-lines index per step, so single fields are fetched by byte range; object `LastModified` (upload time) is used as the availability time. The bucket answers bursts with HTTP 503 SlowDown: one request per second, sequential, with backoff.
+- Decoding facts (plugin run 2026-12-02): the 0.25° grid is global regular lat/lon (1440 × 721), first point 90°N 180°E, so longitude 0 is column 720 and sampling wraps around; each surface message is ~0.75 MB; the index (JSON lines, ~190 entries per step) gives `_offset` and `_length`, and `Last-Modified` of the index equals the upload time (00 UTC run of 2026-12-02: 07:34). 100 m wind at twelve points in Finland averaged 8.8 m/s against 5.2 m/s at 10 m (ratio 1.75). Message order is not contiguous, so every message needs its own range request.
 
 ## EUMETSAT
 

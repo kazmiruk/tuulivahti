@@ -73,3 +73,5 @@ Data licences are separate from code licences and do not change the code's licen
 | Package | Licence | Why allowed | Approved by / date |
 |---|---|---|---|
 | pillow (via matplotlib, dev only) | MIT-CMU (HPND-style, permissive) | Not on the allowlist but permissive and MIT-like; needed by matplotlib for the figure generator (M0 task 1b.4) | Approved by the maintainer (2026-12-02) |
+| eccodeslib (via eccodes) | Apache-2.0 (bundled `LICENSE`; the wheel metadata declares no licence) | The binary build of the ecCodes C library that the policy already allows (see the stack table); needed to decode GRIB (ECMWF) and BUFR (EUMETSAT AMV) | Verified from the bundled LICENSE file (2026-12-02); covered by the existing eccodes entry |
+| eckitlib (via eccodeslib) | Apache-2.0 (bundled `LICENSE`; the wheel metadata declares no licence) | ECMWF's eckit library that eccodeslib links against | Verified from the bundled LICENSE file (2026-12-02) |

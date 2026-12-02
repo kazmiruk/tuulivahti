@@ -24,6 +24,7 @@ DEFAULT_FILES: dict[str, str] = {
     "catalog.yaml": "config/catalog.yaml",
     "ingest.yaml": "config/ingest.yaml",
     "settle.yaml": "config/settle.yaml",
+    "ecmwf.yaml": "config/ecmwf.yaml",
 }
 
 
