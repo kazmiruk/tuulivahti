@@ -2,7 +2,7 @@
 
 ## 0. Verification spikes
 - [ ] 0.1 V3 (rest): read the 0.25° `oper` index of 2024 runs to find the first date with 100u/100v; poll the portal for availability of late steps; record in `docs/verification.md` (partial result already logged 2026-12-02; spike `spikes/v3_ecmwf_archive.py`)
-- [ ] 0.5 V5a–V5c: seven days of FCI AMVs (EO:EUM:DAT:0998) with the EUMETSAT key; decode BUFR; density per slot in the Finland, upwind and control boxes by layer, quality and daylight; archive depth; publication time versus sensing time; record the go/no-go in `docs/verification.md`
+- [ ] 0.5 V5a–V5c (V5a and V5b first results 2026-12-02: preliminary go, archive from 2025-01-27, publication ~29 min; V5c live latency over days and a four-week density figure remain): seven days of FCI AMVs (EO:EUM:DAT:0998) with the EUMETSAT key; decode BUFR; density per slot in the Finland, upwind and control boxes by layer, quality and daylight; archive depth; publication time versus sensing time; record the go/no-go in `docs/verification.md`
 - [ ] 0.2 V16 (first measurement 2026-12-02 recorded; repeat for a full day on the VM): from live runs measure the publication lag of datasets 75 and 181 (median, maximum); set `observation_lag` in config
 - [ ] 0.3 V14: for 2025 sample IFS 100 m wind at candidate points, compare the weighted mean with Fingrid production per capacity (correlation, bias by speed); decide points and weights, or move the registry (M1) first
 - [ ] 0.4 V15: share of intervals outside the invertible range by season; production versus curve around negative day-ahead prices; decide variance inflation and skipping rule
