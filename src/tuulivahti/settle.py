@@ -46,6 +46,7 @@ EXCLUSION_REASONS = (
     "missing_actual",
     "missing_day_ahead_forecast",
     "missing_capacity",
+    "missing_correction",
 )
 
 
@@ -216,13 +217,17 @@ def run_settlement(
     portfolio: Portfolio = Portfolio(),
     spread: float | None = None,
     lead_minutes: int | None = None,
+    require_corrections: bool = False,
 ) -> SettlementResult:
     """Settle `variants` over `[start, end)` for `portfolio` on identical intervals.
 
     Intervals without a day-ahead or imbalance price, without actual production, without the
     day-ahead forecast of any requested variant (or, for a park, without capacity) are excluded
     for all variants and counted by the first reason that applies. A missing correction means no
-    trade (`Q_id` = 0). The first listed variant is the baseline of `share_of_saving_pct`.
+    trade (`Q_id` = 0) unless `require_corrections` is set: then an interval in which any listed
+    variant has no correction forecast is excluded for all variants (`missing_correction`), so a
+    period with gaps in a replayed nowcast is not diluted by intervals where nothing was traded.
+    The first listed variant is the baseline of `share_of_saving_pct`.
     """
     _require_aware("start", start)
     _require_aware("end", end)
@@ -293,6 +298,21 @@ def run_settlement(
     ]
     if park is not None:
         reasons.append(("missing_capacity", pl.col("capacity_mw").is_null()))
+    if require_corrections:
+        id_columns = sorted(
+            {
+                f"rt_mw__{config.variants[name].correction}"
+                for name in variants
+                if config.variants[name].correction is not None
+            }
+        )
+        if id_columns:
+            reasons.append(
+                (
+                    "missing_correction",
+                    pl.any_horizontal(*(pl.col(c).is_null() for c in id_columns)),
+                )
+            )
     reason_expr = pl.coalesce(*(pl.when(cond).then(pl.lit(name)) for name, cond in reasons))
     base = base.with_columns(reason_expr.alias("excluded_reason"))
     excluded = {name: int((base["excluded_reason"] == name).sum()) for name in EXCLUSION_REASONS}

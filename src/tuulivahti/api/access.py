@@ -609,6 +609,7 @@ class Access:
                             portfolio=parse_portfolio(portfolio),
                             spread=spread,
                             lead_minutes=lead_minutes,
+                            require_corrections=True,
                         ),
                     )
                 )

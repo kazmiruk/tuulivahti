@@ -92,3 +92,30 @@ def test_settlement__only_configured_store_leads_are_written():
     config = NowcastConfig(store_leads_min=[60])
     rows = series_rows(forecasts(True), config, NOW)["nowcast_tvkf"]
     assert rows.height == 4 and set(rows["value"]) == {850.0}
+
+
+def test_settlement__require_corrections_excludes_intervals_without_a_correction(store, make_frame):
+    # eight intervals of actuals and prices, nowcast rows for the first four only
+    store.upsert(make_frame("wind_actual_15m", start=T0, n=8, value=800.0))
+    store.upsert(make_frame("wind_fcst_fg_da", start=T0, n=8, value=1000.0, issued_at=LONG_AGO))
+    store.upsert(make_frame("da_price_fi", start=T0, n=2, step_s=3600, value=50.0, unit="EUR/MWh"))
+    store.upsert(make_frame("imbalance_price", start=T0, n=8, value=80.0, unit="EUR/MWh"))
+    store.upsert(make_frame("wind_capacity_fcst_basis", start=T0, n=2, step_s=3600, value=5000.0))
+    for frame in series_rows(forecasts(True), NowcastConfig(), NOW).values():
+        store.upsert(frame)
+    cfg = load_settle_config(ROOT / "config" / "settle.yaml")
+    window = {"start": T0, "end": T0 + timedelta(hours=2), "variants": ["fg-da", "fg-da+tv-kf"]}
+
+    default = run_settlement(store, cfg, **window)
+    assert default.excluded == {}
+    assert default.summary["intervals"].to_list() == [8, 8, 8]  # two variants and perfect
+    cost = {row["variant"]: row["cost_eur"] for row in default.summary.iter_rows(named=True)}
+    # without a correction the last four intervals trade nothing: they cost the same as FG-DA
+    assert cost["fg-da+tv-kf"] == pytest.approx(4 * 576.875 + 4 * 1557.5, abs=0.01)
+
+    strict = run_settlement(store, cfg, **window, require_corrections=True)
+    assert strict.excluded == {"missing_correction": 4}
+    assert strict.summary["intervals"].to_list() == [4, 4, 4]
+    cost = {row["variant"]: row["cost_eur"] for row in strict.summary.iter_rows(named=True)}
+    assert cost["fg-da+tv-kf"] == pytest.approx(4 * 576.875, abs=0.01)
+    assert cost["fg-da"] == pytest.approx(4 * 1557.5, abs=0.01)
