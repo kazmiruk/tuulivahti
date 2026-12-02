@@ -57,7 +57,8 @@ flowchart LR
 ## Storage
 
 ```
-data/raw/series/        # long-format time series (Parquet, key/month partitions)
+data/raw/series/        # long-format time series (Parquet, key=<key>/month=<YYYY-MM>/part.parquet)
+data/raw/resolution_changes.parquet   # key, entity, time, old and new resolution
 data/raw/nwp/           # extracted NWP fields with issued_at
 data/raw/amv/           # AMV vectors
 data/raw/events/        # UMM, unavailability (message versions)

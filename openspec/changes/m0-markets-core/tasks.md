@@ -25,11 +25,11 @@
 - [ ] 1c.3 Lock file committed (e.g. `requirements.lock` or `uv.lock`); verify CI installs from it — `requirements.lock` (hashes) committed; fresh-venv install with `--require-hashes` verified locally, CI confirmation pending
 
 ## 2. Store and as-of
-- [ ] 2.1 Canonical schema and Parquet writer partitioned by key and month
-- [ ] 2.2 Upsert by `(key, entity_id, ts_start_utc, issued_at_utc)`
-- [ ] 2.3 `resolution_changes` detection and table
-- [ ] 2.4 Issued-at rules for once-published and snapshot keys
-- [ ] 2.5 Leakage-guard query helper with tests
+- [x] 2.1 Canonical schema and Parquet writer partitioned by key and month — verified: tests/test_store.py (schema, partitions, cross-source DuckDB query)
+- [x] 2.2 Upsert by `(key, entity_id, ts_start_utc, issued_at_utc)` — verified: tests/test_store.py (idempotent ingestion, newest ingest wins, snapshots untouched)
+- [x] 2.3 `resolution_changes` detection and table — verified: tests/test_store.py (hourly→15 min switch, rerun, out-of-order backfill)
+- [x] 2.4 Issued-at rules for once-published and snapshot keys — verified: tests/test_asof.py (D-1 noon across DST, fetch-time snapshots, missing issue time rejected)
+- [x] 2.5 Leakage-guard query helper with tests — verified: tests/test_asof.py (day-ahead cutoff, snapshots, reanalysis excluded, lag)
 
 ## 3. Fingrid plugin
 - [ ] 3.1 Client with rate limiter, retries, daily budget, checkpoints

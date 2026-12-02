@@ -19,7 +19,7 @@ Sources and dataset IDs are listed in `docs/sources.md`. Fingrid limits: ≤1 re
 - Raw data keeps the delivered resolution; derived tables resample. Resolution switches are logged.
 
 ### D4. Issued-at semantics
-- Observations: `issued_at_utc` null; availability is approximated by `ingested_at_utc` for live data.
+- Observations: `issued_at_utc` null; availability is `ts_end_utc` plus an optional publication lag (default 0). `ingested_at_utc` is not used because backfilled rows are ingested long after the fact; for live data it remains an audit trail (the lag can be calibrated from it).
 - Once-published forecasts (Fingrid 246): `issued_at_utc` = 12:00 Europe/Helsinki on D-1, converted to UTC (assumes no revisions — V2).
 - Overwritten forecasts (Fingrid 245, ENTSO-E intraday wind, consumption 166): the full current horizon is stored as a snapshot with `issued_at_utc` = fetch time. Snapshot cadence 15 min (matching 245 updates).
 - Alternative rejected: trusting historical values of 245 (likely leaks the latest forecast — V2).
