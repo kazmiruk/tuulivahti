@@ -224,6 +224,15 @@ Query month by month (responses are large); count launches per station; check th
 
 ---
 
+## V17. Which settings does the replay need so that it holds out?
+**Question.** Which training window and which parameter grids give a stable hold-out error when the wind-to-power relation changes with the season?
+**Why.** A curve fitted on spring and summer is biased in autumn; the demo must not hide that.
+**How.** Replay with each setting (`spikes/v17_replay_tuning.py`), choose on the months before the hold-out, read the hold-out last.
+**Decision.** `train_months` and the grids in `config/nowcast.yaml`.
+**Effort.** 1 hour.
+
+---
+
 ## Results log
 
 | ID | Date | Result | Decision | Link to spike |
@@ -245,6 +254,7 @@ Query month by month (responses are large); count launches per station; check th
 | V11 | | | | |
 | V12 | | | | |
 | V13 | 2026-12-02 | FI Imbalance Fee = 1.15 (assumed €/MWh) since 2021-11-01, no changes through 2026; Regulation Imbalance Fee 1.15 since 2025-06-05; Hourly Imbalance Fee ended 2025-10-01; Volume Fee varies 0–1.73 and is not tied to forecast error. | Settlement fee term = 1.15 €/MWh, read from the eSett history as a config default; Volume Fee excluded (assumption, applies to volumes regardless of forecast error and is the same for all variants). Unit to confirm against the eSett price list. | `spikes/v13_esett_fee.py` |
-| V14 | | | | |
-| V15 | | | | |
+| V14 | 2026-12-02 | Replay 2025-02..2026-12 (32 660 intervals, lead 15 min): correlation between the weighted 100 m background wind at the twelve configured points (shares as in `config/ecmwf.yaml`) and fleet production per capacity: Pearson 0.927, Spearman 0.941; by month Pearson 0.886–0.943 (Dec 2026, 115 intervals: 0.980). Mean production share by 1 m/s bin: 2.5 % at 2 m/s, 17 % at 5, 37 % at 7, 52 % at 9, 62 % at 10, 65–67 % at 11–12 m/s (plateau). | Points and shares stay as configured; the correlation does not call for a change. Alternative weights were not tried (assumption: the shares are a rough proportion of regional capacity, not fitted); the 100 m wind is a stand-in for hub height and no density or shear correction is applied. | `vahti nowcast --replay`, ad-hoc query of forecasts and `wind_actual_3m` |
+| V15 | 2026-12-02 | Share of 15-minute intervals in which production lies between 10 % and 85 % of the month's curve plateau (the range where the curve can be inverted), replay 2025-02..2026-12: spring 79 %, summer 73 %, winter 74 %, autumn 62 %; by month 58 % (Nov 2026) to 88 % (May 2026). Intervals with a negative day-ahead price: 247 of 30 050 (0.8 %); in winds of 7–12 m/s production in those intervals is 15 % of capacity (median 14 %, n = 207) below the background curve, against +1 % to +2 % at prices of 0 € and above. | Observations outside the range are skipped (existing rule), so about a quarter to 40 % of the cycles update the filter only through the intervals that are inside it. No variance inflation or skip rule for negative prices: the affected share is below 1 %; the bias is a stated limit (curtailment is read as low wind). | `vahti nowcast --replay`, ad-hoc query of forecasts, prices and `fits.json` |
+| V17 | 2026-12-02 | Replay settings compared on the months before the hold-out with the hold-out (last two months) reported separately (`spikes/v17_replay_tuning.py`): curve and filter fitted on the preceding 6, 3, 2 or 1 months. MAE of TV-KF at 60 min lead, before hold-out / hold-out, MW: 6 months 317 / 537, 3 months 324 / 474, 2 months 327 / 441, 1 month 315 / 366 (persistence 315 / 297, FG-DA 405 / 408). With the six-month window the background curve had a bias of −475 and −692 MW in October and November 2026 (production above the curve fitted on spring and summer). Widening the grids of tau (to 2 880 min) and sigma_y (to 0.0025) changed the MAE by less than 1 %. | Training window set to one month (`train_months: 1`); the choice rests on the months before the hold-out, where all windows are equal within 4 %, the hold-out confirms it. Grids unchanged. | `spikes/v17_replay_tuning.py` |
 | V16 | 2026-12-02 | 20 samples, 90 s apart, one 30-minute window (daytime, UTC 08:00–08:30): dataset 181 (3 min) newest interval ends median 271 s, max 360 s before the fetch; dataset 75 (15 min) median 895 s, max 1304 s. | `observation_lag` defaults: 6 min for 181 and 22 min for 75 (rounded up from the maxima). Short single window; re-measure over a full day on the VM before M6 task 0.2 is ticked. | `spikes/v16_actual_lag.py` |
