@@ -71,6 +71,7 @@ Market regime dates: aFRR energy market from 12 June 2024; mFRR energy activatio
 - IFS and AIFS subsets; four runs per day (00, 06, 12, 18 UTC); IFS at 0.25° and 0.1° (from 20 October 2026).
 - Parameters include 100 m wind components (100u, 100v) and pressure levels 1000, 925, 850, 700, 600, 500, … hPa.
 - Portal keeps the most recent 12 runs (~2–3 days); mirrored on AWS, Azure and GCP; client `ecmwf-opendata`. IFS data released at the end of the dissemination schedule. Exact availability times and mirror archives: V3.
+- AWS mirror (checked 2026-12-02, V3): `https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/<YYYYMMDD>/<HH>z/ifs/0p25/oper/<YYYYMMDDHH>0000-<step>h-oper-fc.{grib2,index}`; public, no key; an archive back to at least 2024-03; one GRIB2 and one JSON-lines index per step, so single fields are fetched by byte range; object `LastModified` (upload time) is used as the availability time. The bucket answers bursts with HTTP 503 SlowDown: one request per second, sequential, with backoff.
 
 ## EUMETSAT
 

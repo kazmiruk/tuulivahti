@@ -23,3 +23,4 @@ Rules (from the project schema `spec-driven-explained`):
 | 03 | m3-analysis-cycle | M3 — analysis cycle and own optical flow | planned | `openspec/changes/m3-analysis-cycle/explainer.md` |
 | 04 | m4-nowcast-models | M4 — profile, power and nowcast models | planned | `openspec/changes/m4-nowcast-models/explainer.md` |
 | 05 | m5-fingrid-benchmark | M5 — benchmark against Fingrid and report | planned | `openspec/changes/m5-fingrid-benchmark/explainer.md` |
+| 06 | m6-demo-prototype | M6 — demo prototype: hub-height wind, Kalman correction, euros, API and UI | proposed | `openspec/changes/m6-demo-prototype/explainer.md` |
