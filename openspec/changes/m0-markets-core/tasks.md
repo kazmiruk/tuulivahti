@@ -13,9 +13,10 @@
 - [x] 1.3 Catalogue loader with pydantic validation (`config/catalog.yaml`)
 
 ## 1b. Documentation tooling
-- [ ] 1b.1 `tools/docs_check.py`: required explainer headings, worked-example warning, pre-archive Results check, published-explainer check, module-docstring links; verify with fixture changes that each rule fails as specified
+- [x] 1b.1 `tools/docs_check.py`: required explainer headings, worked-example warning, pre-archive Results check, published-explainer check, module-docstring links; verify with fixture changes that each rule fails as specified
 - [ ] 1b.2 CI job: run docs check; fail PRs that change engine defaults, formulas or thresholds without touching an explainer or reference doc unless labelled `no-explainer-change`; verify with a test PR
-- [ ] 1b.3 Create `docs/explainers/README.md` index; verify it lists all six planned changes
+  - Status: rule implemented in `tools/docs_check.py` and verified on fixtures, including a real git branch; the CI job is defined, but the test PR is pending until the GitHub remote accepts pushes (SHA-256 repository, see report).
+- [x] 1b.3 Create `docs/explainers/README.md` index; verify it lists all six planned changes
 - [ ] 1b.4 Add matplotlib to the `dev` extra; CI runs `python docs/images/src/make_figures.py` as a smoke test and the docs check verifies image references, generator coverage and captions; verify with a fixture missing an image
 
 ## 1c. Dependency policy in CI

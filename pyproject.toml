@@ -38,6 +38,7 @@ packages = ["src/tuulivahti"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["tools"]
 # No live API calls in tests (AGENTS.md): pytest-recording blocks the network unless a cassette is used.
 addopts = "-q --block-network"
 

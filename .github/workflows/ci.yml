@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled, edited]
 
 permissions:
   contents: read
@@ -38,6 +39,27 @@ jobs:
           if [ -d openspec/specs ] && [ -n "$(ls -A openspec/specs)" ]; then
             openspec validate --specs --strict
           fi
+
+  docs:
+    name: Docs check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Explainers, indexes and module docstrings
+        run: python tools/docs_check.py
+      - name: Explainer sync (pull requests only)
+        if: github.event_name == 'pull_request'
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: >
+          python tools/docs_check.py --base "origin/${{ github.base_ref }}"
+          --labels "$PR_LABELS" --pr-body "$PR_BODY"
 
   python:
     name: Python (ruff, pytest)
