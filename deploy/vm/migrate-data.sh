@@ -16,6 +16,9 @@ AGENT="fi.tuulivahti.update"
 
 echo "1/4 stop the laptop collector and the VM timer"
 launchctl bootout "gui/$(id -u)/$AGENT" 2>/dev/null || true
+# remove the plist too: a LaunchAgent in ~/Library/LaunchAgents would come back at the next login
+mkdir -p "$ROOT/data/state/retired"
+mv -f "$HOME/Library/LaunchAgents/$AGENT.plist" "$ROOT/data/state/retired/" 2>/dev/null || true
 ssh "$TARGET" 'sudo systemctl stop vahti-update.timer vahti-update.service || true'
 
 echo "2/4 copy data/ (raw series, state, checkpoints, rate-limit counter)"
