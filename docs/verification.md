@@ -64,6 +64,7 @@ flowchart LR
 1. Poll every 10 minutes for 3 days and log when each run first appears:
    ```python
    from ecmwf.opendata import Client
+
    for src in ["ecmwf", "aws"]:
        c = Client(source=src)
        print(src, c.latest(type="fc", step=0, param="100u"))
@@ -85,13 +86,21 @@ flowchart LR
 Use plain WFS requests (no `fmiopendata`: it is GPL-3.0+, see `docs/dependencies.md`):
 ```python
 import httpx, re
+
 WFS = "https://opendata.fmi.fi/wfs"
-q = {"service": "WFS", "version": "2.0.0", "request": "getFeature",
-     "storedquery_id": "fmi::forecast::harmonie::surface::grid",
-     "starttime": "2026-12-02T00:00:00Z", "endtime": "2026-12-04T00:00:00Z"}
+q = {
+    "service": "WFS",
+    "version": "2.0.0",
+    "request": "getFeature",
+    "storedquery_id": "fmi::forecast::harmonie::surface::grid",
+    "starttime": "2026-12-02T00:00:00Z",
+    "endtime": "2026-12-04T00:00:00Z",
+}
 xml = httpx.get(WFS, params=q, timeout=60).text
 open("spikes/output/v4_meps.xml", "w").write(xml)
-print(sorted(set(re.findall(r"<gml:timePosition>([^<]+)</gml:timePosition>", xml))))  # run/result times
+print(
+    sorted(set(re.findall(r"<gml:timePosition>([^<]+)</gml:timePosition>", xml)))
+)  # run/result times
 print(len(re.findall(r"fileReference>", xml)), "GRIB file references")
 ```
 Repeat daily for 3 days; record which runs disappear and when. Download one referenced GRIB and inspect parameters and levels with eccodes (`grib_ls`). List all stored queries with `request=describeStoredQueries` if names have changed.
@@ -105,9 +114,10 @@ Repeat daily for 3 days; record which runs disappear and when. Download one refe
 2. Download 7 days of Meteosat-12 FCI AMVs (collection EO:EUM:DAT:0998):
    ```python
    import eumdac, datetime as dt
+
    token = eumdac.AccessToken((KEY, SECRET))
    coll = eumdac.DataStore(token).get_collection("EO:EUM:DAT:0998")
-   for p in coll.search(dtstart=dt.datetime(2026,11,25), dtend=dt.datetime(2026,12,2)):
+   for p in coll.search(dtstart=dt.datetime(2026, 11, 25), dtend=dt.datetime(2026, 12, 2)):
        with p.open() as fsrc, open(f"amv/{p}.bin", "wb") as fdst:
            fdst.write(fsrc.read())
    ```
@@ -139,9 +149,15 @@ Repeat daily for 3 days; record which runs disappear and when. Download one refe
 **How.**
 ```python
 import httpx, re
-q = {"service": "WFS", "version": "2.0.0", "request": "getFeature",
-     "storedquery_id": "fmi::observations::weather::sounding::multipointcoverage",
-     "starttime": "2026-11-01T00:00:00Z", "endtime": "2026-11-08T00:00:00Z"}
+
+q = {
+    "service": "WFS",
+    "version": "2.0.0",
+    "request": "getFeature",
+    "storedquery_id": "fmi::observations::weather::sounding::multipointcoverage",
+    "starttime": "2026-11-01T00:00:00Z",
+    "endtime": "2026-11-08T00:00:00Z",
+}
 xml = httpx.get("https://opendata.fmi.fi/wfs", params=q, timeout=120).text
 open("spikes/output/v6_soundings.xml", "w").write(xml)
 print(sorted(set(re.findall(r"<gml:name[^>]*>([^<]+)</gml:name>", xml))))  # stations

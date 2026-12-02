@@ -24,6 +24,12 @@ Private repository today does not relax these rules: the code is planned to be s
 | httpx | BSD-3-Clause | allowed |
 | pydantic | MIT | allowed |
 | typer | MIT | allowed |
+| PyYAML | MIT | allowed (reads `config/*.yaml`) |
+| python-dotenv | BSD-3-Clause | allowed (reads `.env`) |
+| tzdata | Apache-2.0 | allowed (time-zone database for `zoneinfo`, e.g. Europe/Helsinki on systems without one) |
+| hatchling | MIT | allowed (build backend only, not a runtime dependency) |
+| certifi (via httpx) | MPL-2.0 | allowed with care: unmodified, transitive |
+| vcrpy (via pytest-recording) | MIT | allowed (dev only) |
 | numpy | BSD-3-Clause and other permissive | allowed |
 | scipy | BSD | allowed |
 | xarray | Apache-2.0 | allowed |
