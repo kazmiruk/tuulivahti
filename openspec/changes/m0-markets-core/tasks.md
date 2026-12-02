@@ -10,7 +10,7 @@
 - [ ] 1.1 Create `pyproject.toml` (Python 3.12, src layout, `vahti` entry point, extra `dev` with pytest, ruff and a recorded-HTTP library) and package skeleton; verify `pip install -e ".[dev]"`, `ruff check .` and `pytest` pass locally and in the existing CI workflow
   - Status: passes locally and from a fresh clone; the CI run is pending because the GitHub remote is a SHA-256 repository that this SHA-1 clone cannot push to (see report).
 - [x] 1.2 `vahti init` creates `config/`, `.env.example`, `data/`, `cache/`, `reports/`
-- [ ] 1.3 Catalogue loader with pydantic validation (`config/catalog.yaml`)
+- [x] 1.3 Catalogue loader with pydantic validation (`config/catalog.yaml`)
 
 ## 1b. Documentation tooling
 - [ ] 1b.1 `tools/docs_check.py`: required explainer headings, worked-example warning, pre-archive Results check, published-explainer check, module-docstring links; verify with fixture changes that each rule fails as specified

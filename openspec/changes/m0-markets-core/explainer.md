@@ -38,7 +38,7 @@ flowchart LR
   SE --> R[Report v0]
 ```
 
-1. **Catalogue.** Each series is one entry: key, source, dataset ID, unit, expected resolution and flags (`forecast`, `snapshot`, `not_as_of`). Adding a Fingrid dataset is a config change.
+1. **Catalogue.** Each series is one entry: key, source, dataset ID, unit, expected resolution and flags (`forecast`, `snapshot`, `not_as_of`). Forecast entries also say how their issue time is determined (`issue_rule`, see step 4). The file is validated when a command starts; a faulty entry fails with its name and field (for example `series 'wind_actual_3m' (entry #1): field 'unit': Field required`). Adding a Fingrid dataset is a config change.
 2. **Plugins.** A plugin knows how to fetch a period, take a snapshot and state its licence. The Fingrid client respects the published limits — 10 000 requests per 24 hours and one request every 2 seconds per key — with a token bucket, retries, and a persisted daily counter. A long backfill stops at 95% of the budget and resumes the next day from its checkpoint.
 3. **Store.** Every value becomes one row: `key, entity_id, ts_start_utc, ts_end_utc, value, unit, resolution_s, issued_at_utc, source, source_id, quality_flag, ingested_at_utc`. Example: `wind_actual_15m, FI, 2026-12-01 10:00, 10:15, 3412.7, MW, 900, null, fingrid, 75, null, 2026-12-01 10:21`. Resolution is kept as delivered; when a series switches from hourly to 15 minutes (the imbalance price did on 19.3.2025) one row goes into `resolution_changes`.
 4. **Issue times.**

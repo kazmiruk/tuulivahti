@@ -71,7 +71,7 @@ reports/                # quality, benchmark, showcase
 ## CLI
 
 ```
-vahti init | backfill | update | registry | quality | attribution
+vahti init | catalog | backfill | update | registry | quality | attribution
 vahti nowcast run | serve
 vahti replay --from … --to … [--variant tv-full|tv-amv|tv-ns]
 vahti settle --from … --to … --variants …

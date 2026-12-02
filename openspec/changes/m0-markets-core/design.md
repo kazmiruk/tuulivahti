@@ -23,6 +23,7 @@ Sources and dataset IDs are listed in `docs/sources.md`. Fingrid limits: ≤1 re
 - Once-published forecasts (Fingrid 246): `issued_at_utc` = 12:00 Europe/Helsinki on D-1, converted to UTC (assumes no revisions — V2).
 - Overwritten forecasts (Fingrid 245, ENTSO-E intraday wind, consumption 166): the full current horizon is stored as a snapshot with `issued_at_utc` = fetch time. Snapshot cadence 15 min (matching 245 updates).
 - Alternative rejected: trusting historical values of 245 (likely leaks the latest forecast — V2).
+- The rule is declared per series in the catalogue as `issue_rule` (`fetch_time` or `day_ahead_noon_helsinki`), so the store and plugins share one definition and a forecast entry without a rule fails validation at startup.
 
 ### D5. Rate limiting and backfill
 - Token bucket at 0.5 requests/s; daily counter persisted; backfill split into chunks with checkpoints; stops at 95% of the daily budget.

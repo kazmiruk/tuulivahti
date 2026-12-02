@@ -15,6 +15,7 @@ from typing import Annotated
 import typer
 
 from tuulivahti import __version__
+from tuulivahti.data.catalog import CatalogError, load_catalog
 from tuulivahti.data.project import init_project
 
 app = typer.Typer(
@@ -44,6 +45,28 @@ def main(
     ] = False,
 ) -> None:
     """Tuulivahti command-line interface."""
+
+
+@app.command()
+def catalog(
+    path: Annotated[
+        Path,
+        typer.Option("--path", help="Catalogue file to validate and list."),
+    ] = Path("config/catalog.yaml"),
+) -> None:
+    """Validate the series catalogue and list its entries; exit 1 naming any faulty entry."""
+    try:
+        loaded = load_catalog(path)
+    except CatalogError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=1) from None
+    for entry in loaded:
+        flags = ",".join(f for f in ("forecast", "snapshot", "not_as_of") if getattr(entry, f))
+        typer.echo(
+            f"{entry.key:<24} {entry.source}:{entry.source_id:<8} {entry.unit:<6} "
+            f"{entry.resolution_s:>5}s  {flags}"
+        )
+    typer.echo(f"{len(loaded)} series OK")
 
 
 @app.command()

@@ -1,0 +1,49 @@
+# Series catalogue: one entry per time series (docs/sources.md lists the datasets).
+# Add a Fingrid dataset by adding an entry here; no code change is needed.
+#
+# key           unique name in the store (lowercase, digits, underscore)
+# source        plugin name (fingrid, entsoe, ...)
+# source_id     dataset ID at the source
+# unit          unit of `value`
+# resolution_s  expected native resolution in seconds (data is stored as delivered)
+# backfill_start first day `vahti backfill` fetches (UTC date)
+# forecast / snapshot / not_as_of   flags (see the asof-store spec)
+# issue_rule    forecasts only: fetch_time (snapshots) or day_ahead_noon_helsinki
+version: 1
+series:
+  - key: wind_actual_3m
+    source: fingrid
+    source_id: 181
+    unit: MW
+    resolution_s: 180
+    backfill_start: 2024-01-01
+    description: "Wind power production, real time (about 2 % of capacity estimated)"
+
+  - key: wind_actual_15m
+    source: fingrid
+    source_id: 75
+    unit: MW
+    resolution_s: 900
+    backfill_start: 2024-01-01
+    description: "Wind power production, 15 min (hourly before 13.06.2023)"
+
+  - key: wind_fcst_fg_da
+    source: fingrid
+    source_id: 246
+    unit: MW
+    resolution_s: 900
+    backfill_start: 2024-01-01
+    forecast: true
+    issue_rule: day_ahead_noon_helsinki
+    description: "Fingrid day-ahead wind forecast, published 12:00 Helsinki on D-1 (revisions: V2)"
+
+  - key: wind_fcst_fg_rt
+    source: fingrid
+    source_id: 245
+    unit: MW
+    resolution_s: 900
+    backfill_start: 2024-01-01
+    forecast: true
+    snapshot: true
+    issue_rule: fetch_time
+    description: "Fingrid rolling wind forecast, 72 h, updated every 15 min; history may be overwritten (V2)"
