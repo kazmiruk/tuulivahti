@@ -64,7 +64,6 @@ jobs:
   python:
     name: Python (ruff, pytest, figures)
     runs-on: ubuntu-latest
-    if: ${{ hashFiles('pyproject.toml') != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -83,7 +82,6 @@ jobs:
   dependencies:
     name: Dependencies (licences, pip-audit)
     runs-on: ubuntu-latest
-    if: ${{ hashFiles('requirements.lock') != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
