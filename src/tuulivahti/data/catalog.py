@@ -66,6 +66,12 @@ class CatalogEntry(BaseModel):
         validate_default=True,
         description="Snapshot series: how far ahead one snapshot reaches (e.g. 259200 = 72 h)",
     )
+    backfill_chunk_days: int | None = Field(
+        default=None,
+        gt=0,
+        description="Backfill window length in days when the default (about one page of rows) "
+        "is not suitable, e.g. products that are large files",
+    )
     description: str = ""
 
     @field_validator("snapshot")

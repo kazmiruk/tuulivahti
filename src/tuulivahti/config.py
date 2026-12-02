@@ -18,7 +18,7 @@ from pathlib import Path
 
 import yaml
 from dotenv import dotenv_values
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 DEFAULT_DATA_DIR = "data"
 DEFAULT_CACHE_DIR = "cache"
@@ -119,6 +119,66 @@ def load_ecmwf_config(path: Path) -> EcmwfConfig:
     if not Path(path).is_file():
         return EcmwfConfig()
     return EcmwfConfig.model_validate(yaml.safe_load(Path(path).read_text("utf-8")) or {})
+
+
+class AmvBox(BaseModel):
+    """A latitude/longitude rectangle in decimal degrees (longitude east positive)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    lat: tuple[float, float]
+    lon: tuple[float, float]
+
+    @model_validator(mode="after")
+    def _ordered(self) -> AmvBox:
+        if self.lat[0] >= self.lat[1] or self.lon[0] >= self.lon[1]:
+            raise ValueError("box limits must be ascending (south < north, west < east)")
+        return self
+
+    def contains(self, other: AmvBox) -> bool:
+        return (
+            self.lat[0] <= other.lat[0]
+            and other.lat[1] <= self.lat[1]
+            and self.lon[0] <= other.lon[0]
+            and other.lon[1] <= self.lon[1]
+        )
+
+
+class AmvConfig(BaseModel):
+    """Settings from `config/amv.yaml` (what the eumetsat plugin keeps and counts)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    version: int = 1
+    collection: str = "EO:EUM:DAT:0998"
+    window: AmvBox = AmvBox(lat=(49.0, 73.0), lon=(-12.0, 42.0))
+    boxes: dict[str, AmvBox] = {
+        "finland": AmvBox(lat=(59.0, 71.0), lon=(19.0, 32.0)),
+        "upwind": AmvBox(lat=(55.0, 72.0), lon=(-10.0, 19.0)),
+        "control": AmvBox(lat=(50.0, 55.0), lon=(10.0, 25.0)),
+    }
+    qi_min: float = Field(default=60.0, ge=0, le=100)
+    layers_hpa: tuple[float, float] = (850.0, 600.0)
+    slot_minutes: int = Field(default=30, gt=0)
+    min_pause_s: float = Field(default=1.0, ge=0)
+    parallel_downloads: int = Field(default=3, ge=1, le=6)
+    max_attempts: int = Field(default=4, ge=1)
+    backoff_s: float = Field(default=10.0, ge=0)
+
+    @model_validator(mode="after")
+    def _boxes_inside_window(self) -> AmvConfig:
+        for name, box in self.boxes.items():
+            if not self.window.contains(box):
+                raise ValueError(f"box '{name}' lies outside the window")
+        if self.layers_hpa[0] <= self.layers_hpa[1]:
+            raise ValueError("layers_hpa must list the lower limit (higher pressure) first")
+        return self
+
+
+def load_amv_config(path: Path) -> AmvConfig:
+    if not Path(path).is_file():
+        return AmvConfig()
+    return AmvConfig.model_validate(yaml.safe_load(Path(path).read_text("utf-8")) or {})
 
 
 class SettleKeys(BaseModel):

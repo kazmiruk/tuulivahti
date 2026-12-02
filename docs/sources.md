@@ -80,6 +80,7 @@ Market regime dates: aFRR energy market from 12 June 2024; mFRR energy activatio
 - Data Store https://data.eumetsat.int · client `eumdac`.
 - Meteosat-12 FCI AMV product (collection EO:EUM:DAT:0998): BUFR, from tracking clouds/water vapour in consecutive FCI images; channels VIS 0.8, IR 3.8 (night), IR 10.5, WV 6.3, WV 7.3; licence "free and unrestricted, CC BY 4.0"; half-hourly.
 - FCI produces full-disk images every 10 minutes.
+- Plugin facts (checked 2026-12-02, V5): one product per 30 minutes, sensing period 20 minutes (07:50–08:10 for the 08:00 slot), published about 29 minutes after the slot (`product.ingested`); the BUFR file is ~23 MB, ~90 compressed messages of 5 000 vectors each (whole disc, one message per channel and sequence), template 3 10 077; elements used: latitude, longitude, pressure (Pa), windSpeed, windDirection, u, v, percentConfidence (QI1 first, QI2 second), channelNumber (constant per message). Missing integers are 2 147 483 647 and become missing values. The window kept is 49–73°N, 12°W–42°E; a product gives ~9 000 vectors there, ~150 KB in parquet. Vectors with speed above 100 m/s, missing pressure or QI1 below 60 are possible and are filtered when used, not at storage.
 - Data Tailor can subset to a region of interest.
 - MSG AMV product guide shows coverage exploited up to about 60° latitude — density over Finland: V5.
 

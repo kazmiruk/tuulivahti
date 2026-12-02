@@ -14,11 +14,13 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from tuulivahti.config import ProjectPaths, load_ecmwf_config
+from tuulivahti.config import ProjectPaths, load_amv_config, load_ecmwf_config
 from tuulivahti.data.catalog import Catalog
+from tuulivahti.data.vectors import VectorStore
 from tuulivahti.sources.base import LicenceInfo, SourcePlugin
 from tuulivahti.sources.ecmwf import ECMWF_LICENCE, EcmwfClient, EcmwfPlugin, ecmwf_limiter
 from tuulivahti.sources.entsoe import ENTSOE_LICENCE, EntsoeClient, EntsoePlugin
+from tuulivahti.sources.eumetsat import EUMETSAT_LICENCE, EumdacClient, EumetsatPlugin
 from tuulivahti.sources.fingrid import FINGRID_LICENCE, FingridClient, FingridPlugin
 
 
@@ -57,12 +59,32 @@ def _ecmwf(
     )
 
 
+def _eumetsat(
+    catalog: Catalog, env: Mapping[str, str], state_dir: Path, paths: ProjectPaths | None
+) -> SourcePlugin:
+    if not env.get("EUMETSAT_KEY", "").strip() or not env.get("EUMETSAT_SECRET", "").strip():
+        raise LookupError("EUMETSAT_KEY and EUMETSAT_SECRET are not set (add them to .env)")
+    if paths is None:
+        raise LookupError(
+            "project paths are unknown (eumetsat needs config/ and the data directory)"
+        )
+    cfg = load_amv_config(paths.config_dir / "amv.yaml")
+    return EumetsatPlugin(
+        catalog,
+        EumdacClient.from_env(env, cfg),
+        cfg,
+        VectorStore(paths.data_dir / "amv"),
+        paths.cache_dir / "amv_raw",
+    )
+
+
 FACTORIES: dict[
     str, Callable[[Catalog, Mapping[str, str], Path, ProjectPaths | None], SourcePlugin]
 ] = {
     "fingrid": _fingrid,
     "entsoe": _entsoe,
     "ecmwf": _ecmwf,
+    "eumetsat": _eumetsat,
 }
 
 
@@ -71,6 +93,7 @@ LICENCES: dict[str, LicenceInfo] = {
     "fingrid": FINGRID_LICENCE,
     "entsoe": ENTSOE_LICENCE,
     "ecmwf": ECMWF_LICENCE,
+    "eumetsat": EUMETSAT_LICENCE,
 }
 
 

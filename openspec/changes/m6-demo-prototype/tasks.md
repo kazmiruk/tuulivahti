@@ -39,7 +39,7 @@
 - [ ] 5.3 Update `docs/benchmark.md` ("Settlement") for nowcast variants
 
 ## 2b. Satellite winds
-- [ ] 2b.1 Plugin `eumetsat_amv`: live and archive AMV ingestion with `issued_at_utc`, BUFR decode, quality filter, licence and attribution; tests with a recorded small BUFR fixture
+- [x] 2b.1 Plugin `eumetsat`: live and archive AMV ingestion with availability time (`ingested_utc`), BUFR decode, quality filter, licence and attribution; tests with synthetic BUFR built with ecCodes (`tests/test_eumetsat.py`); live check 2026-12-02: three products in 45 s, 26 505 vectors in the window
 - [ ] 2b.2 Coverage statistics job and the gate (M2 design); figures in the report
 - [ ] 2b.3 Departure from ECMWF at the vector's position and pressure; per-cycle aggregates with counts and missing handling
 - [ ] 2b.4 Collection of AMVs on the VM (live), archive backfill to the depth found in V5b

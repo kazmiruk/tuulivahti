@@ -7,7 +7,7 @@ Bring Meteosat-12 atmospheric motion vectors into the prototype: stored with the
 ## ADDED Requirements
 
 ### Requirement: AMV ingestion
-The satellite plugin SHALL ingest EUMETSAT FCI AMV products (collection EO:EUM:DAT:0998), live and from the archive, decode them to time, latitude, longitude, pressure, speed, direction, quality index and channel, and store them with `issued_at_utc` equal to the time the product became available (publication time if the archive provides it, otherwise a documented fixed lag after sensing).
+The satellite plugin SHALL ingest EUMETSAT FCI AMV products (collection EO:EUM:DAT:0998), live and from the archive, decode them to time, latitude, longitude, pressure, speed, direction, quality index and channel, and store them at native resolution with the time the product became available (`ingested_utc`, the publication time the archive provides; V5b: about 29 minutes after the slot), together with per-slot counts by box and layer in the series store.
 
 #### Scenario: As-of for archived vectors
 - **WHEN** archived AMVs are replayed for a cutoff

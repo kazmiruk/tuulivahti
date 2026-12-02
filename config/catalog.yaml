@@ -11,6 +11,7 @@
 # issue_rule    forecasts only: fetch_time (snapshots), day_ahead_noon_helsinki or
 #               source_issue_time (the plugin dates each row, e.g. a model file's upload time)
 # snapshot_horizon_s   snapshots only: seconds ahead covered by one snapshot (72 h = 259200)
+# backfill_chunk_days  optional: backfill window length in days (default: about one page of rows)
 version: 1
 series:
   - key: wind_actual_3m
@@ -267,3 +268,26 @@ series:
     forecast: true
     issue_rule: source_issue_time
     description: "ECMWF IFS 0.25 deg, air temperature at 2 m (recent runs only)"
+
+  # --- EUMETSAT Meteosat-12 atmospheric motion vectors (m6-demo-prototype) -----------------------
+  # Counts of vectors per half-hour slot with QI1 at or above the limit in config/amv.yaml, one row
+  # per box (entity_id: finland, upwind, control). The vectors themselves are stored at native
+  # resolution under data/amv/. Archive depth: V5b (from 2025-01-27); the backfill starts later
+  # because every product is a 24 MB download.
+  - key: amv_count_low
+    source: eumetsat
+    source_id: low
+    unit: count
+    resolution_s: 1800
+    backfill_start: 2026-09-01
+    backfill_chunk_days: 1
+    description: "Meteosat-12 AMV count, pressure above 850 hPa (low layer), per box and slot"
+
+  - key: amv_count_mid
+    source: eumetsat
+    source_id: mid
+    unit: count
+    resolution_s: 1800
+    backfill_start: 2026-09-01
+    backfill_chunk_days: 1
+    description: "Meteosat-12 AMV count, pressure 600 to 850 hPa (middle layer), per box and slot"

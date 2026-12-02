@@ -24,7 +24,7 @@ def test_init__creates_layout(tmp_path):
         assert (tmp_path / name).is_dir()
     assert (tmp_path / ".env.example").is_file()
     assert (tmp_path / "config" / "catalog.yaml").is_file()
-    assert len(result.created) == 9
+    assert len(result.created) == 10
     assert result.existing == []
 
 
@@ -34,7 +34,7 @@ def test_init__is_idempotent_and_never_overwrites(tmp_path):
     second = init_project(tmp_path)
     assert (tmp_path / ".env.example").read_text() == "MY_OWN=1\n"
     assert second.created == []
-    assert len(second.existing) == 9
+    assert len(second.existing) == 10
     assert (tmp_path / ".env.example") in first.existing
 
 

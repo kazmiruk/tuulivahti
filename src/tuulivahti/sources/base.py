@@ -78,7 +78,7 @@ def chunk_windows(
 
     Used by backfills so that one chunk is about one request and progress can be checkpointed.
     """
-    days = max(1, (max_rows * entry.resolution_s) // 86_400)
+    days = entry.backfill_chunk_days or max(1, (max_rows * entry.resolution_s) // 86_400)
     step = timedelta(days=days)
     cursor = start
     while cursor < end:

@@ -36,7 +36,7 @@ Private repository today does not relax these rules: the code is planned to be s
 | eccodes, cfgrib, pdbufr | Apache-2.0 | allowed (eccodes needs the ecCodes C library, also Apache-2.0) |
 | ecmwf-opendata | Apache-2.0 | allowed |
 | cdsapi | Apache-2.0 | allowed |
-| eumdac | MIT | allowed |
+| eumdac | MIT | allowed; direct dependency since M6 (AMV plugin). Pulls requests (Apache-2.0), urllib3 and charset-normalizer (MIT) and paho-mqtt (dual EPL-2.0 OR BSD-3-Clause: we use it under BSD-3-Clause; it is only needed for eumdac's push notifications, which we do not use) |
 | entsoe-py | MIT | allowed |
 | opencv-python-headless | Apache-2.0 (wheels bundle FFmpeg, LGPL) | allowed: we use the wheel unmodified and do not redistribute it |
 | lightgbm | MIT | allowed |
