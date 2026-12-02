@@ -150,6 +150,11 @@ def create_app(paths: ProjectPaths, *, now: Callable[[], datetime] | None = None
             lo, hi, as_of=aware(as_of) or access.now(), min_lead=min_lead, max_lead=max_lead
         )
 
+    @api.get("/nowcast/range")
+    def nowcast_range() -> dict[str, Any]:
+        """Period covered by the stored nowcast."""
+        return access.nowcast_range()
+
     @api.get("/nowcast/latest")
     def nowcast_latest() -> dict[str, Any]:
         """The newest cycle with all leads, the day-ahead forecast and recent production."""
@@ -189,6 +194,7 @@ def create_app(paths: ProjectPaths, *, now: Callable[[], datetime] | None = None
         spread: Annotated[list[float] | None, Query()] = None,
         lead_minutes: Annotated[int, Query(ge=0, le=1440)] = 60,
         portfolio: str = "national",
+        regime_threshold: Annotated[float, Query(ge=0)] = 10.0,
     ) -> dict[str, Any]:
         """Settlement summary per variant and spread; missing inputs are named, never zeroed."""
         hi = aware(end) or access.now()

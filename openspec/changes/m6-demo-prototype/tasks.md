@@ -54,12 +54,12 @@
 - [x] 6.6 Tests named after the spec scenarios
 
 ## 7. UI
-- [ ] 7.1 Static pages served by the application; vendored charting library and its row in `docs/dependencies.md`
-- [ ] 7.2 Data availability page
+- [x] 7.1 Static pages served by the application; vendored charting library and its row in `docs/dependencies.md`
+- [x] 7.2 Data availability page
 - [ ] 7.3 Wind chain page with the AMV map (vectors, layers, quality, rejected count) and the satellite departure series
-- [ ] 7.4 Forecast versus actual page with replay label
-- [ ] 7.5 Savings page with assumptions and negative results visible
-- [ ] 7.6 Method and limits page; link to limits on every results page
+- [x] 7.4 Forecast versus actual page with replay label
+- [x] 7.5 Savings page with assumptions and negative results visible
+- [x] 7.6 Method and limits page; link to limits on every results page
 
 ## 8. Running locally
 - [ ] 8.1 `vahti serve` starts API and UI on 127.0.0.1; `vahti nowcast` runs the replay and the live cycle on the local store; README section on the workflow `pull-data.sh` → `vahti nowcast` → `vahti serve`

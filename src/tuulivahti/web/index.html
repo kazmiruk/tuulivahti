@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tuulivahti - data</title><link rel="stylesheet" href="vendor/uplot/uPlot.min.css"><link rel="stylesheet" href="app.css"></head>
+<body><main>
+<h1>What data are available</h1>
+<p class="lead">Every series in the store with its source, licence, covered period, freshness and gaps. A series is
+<b>stale</b> when nothing new has arrived for more than ten of its native intervals. Gaps are never filled in raw data.</p>
+<div id="summary" class="card">Loading...</div>
+<div id="datasets"></div>
+<h2>Series</h2>
+<div id="table">Loading...</div>
+<h2>Requests used (this machine, last 24 h)</h2>
+<div id="budget" class="card">Loading...</div>
+</main>
+<script src="vendor/uplot/uPlot.iife.min.js"></script><script src="common.js"></script>
+<script>
+initPage("index.html");
+(async () => {
+  try {
+    const body = await getJson("/sources");
+    const series = body.series;
+    const count = (s) => series.filter((x) => x.status === s).length;
+    document.getElementById("summary").replaceChildren(
+      `Generated ${fmtIso(body.generated_utc)} UTC. ${series.length} series: `,
+      el("span", { class: "badge" }, count("ok") + " ok"), " ",
+      el("span", { class: "badge stale" }, count("stale") + " stale"), " ",
+      el("span", { class: "badge empty" }, count("empty") + " empty"));
+    const ds = document.getElementById("datasets");
+    for (const d of body.datasets) {
+      const parts = [el("b", {}, d.name), ": ", d.description, ". "];
+      if (d.slots !== undefined) parts.push(`${d.slots} slots, ${fmtIso(d.first_utc)} to ${fmtIso(d.last_utc)} UTC.`);
+      else parts.push(`${d.rows.toLocaleString("en-US")} rows issued ${fmtIso(d.first_utc)} to ${fmtIso(d.last_utc)} UTC` +
+        (d.replay_first_utc ? `; replay ${fmtIso(d.replay_first_utc)} to ${fmtIso(d.replay_last_utc)}` : "") +
+        `; last live cycle ${fmtIso(d.last_live_utc)}.`);
+      ds.append(el("div", { class: "card" }, parts));
+    }
+    const head = el("tr", {}, ...["Series", "Source / licence", "Unit", "Native step", "Covered (UTC)", "Rows", "Present / expected", "Gaps", "Last row", "Status"]
+      .map((h, i) => el("th", { class: [5, 6, 7].includes(i) ? "num" : "" }, h)));
+    const rows = series.map((s) => {
+      const share = s.intervals_expected ? (100 * s.intervals_present / s.intervals_expected).toFixed(1) + " %" : "-";
+      return el("tr", {},
+        el("td", {}, el("b", {}, s.key), el("div", { class: "note" }, s.description || "")),
+        el("td", {}, s.source, el("div", { class: "note" }, s.licence || "")),
+        el("td", {}, s.unit), el("td", {}, s.resolution_s >= 3600 ? s.resolution_s / 3600 + " h" : s.resolution_s / 60 + " min"),
+        el("td", { class: "nowrap" }, fmtIso(s.first_utc), el("br"), "to ", fmtIso(s.last_utc)),
+        el("td", { class: "num" }, s.rows.toLocaleString("en-US")),
+        el("td", { class: "num" }, share), el("td", { class: "num" }, s.gap_count),
+        el("td", {}, s.age_minutes === null ? "-" : (s.age_minutes < 0 ? "forecast until " + fmtIso(s.last_utc) : fmtAge(s.age_minutes) + " ago")),
+        el("td", {}, el("span", { class: "badge " + (s.status === "ok" ? "" : s.status) }, s.status)));
+    });
+    document.getElementById("table").replaceChildren(el("div", { class: "tablewrap" }, el("table", {}, el("thead", {}, head), el("tbody", {}, rows))));
+  } catch (error) { showError(document.getElementById("table"), error); }
+  try {
+    const b = await getJson("/budget");
+    document.getElementById("budget").replaceChildren(
+      ...(b.limiters.length ? b.limiters.map((l) => el("div", {}, `${l.source}: ${l.used_last_24h} requests, last ${fmtIso(l.last_request_utc)} UTC`)) : ["No requests recorded."]),
+      el("div", { class: "note" }, b.note));
+  } catch (error) { showError(document.getElementById("budget"), error); }
+})();
+</script></body></html>

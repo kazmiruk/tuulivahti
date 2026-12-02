@@ -216,6 +216,9 @@ def test_demo_api__savings_summary_and_assumptions(client):
     assert {"fg-da", "fg-da+tv-kf", "fg-da+bg-curve"} <= variants
     assert body["assumptions"]["fee_eur_per_mwh"] > 0 and "replay" in body["replay_note"]
     assert body["daily"]["fg-da"]["cumulative_cost_eur"]
+    # imbalance 80 vs day-ahead 50: every interval is in the "above day-ahead" regime
+    assert {r["regime"] for r in body["by_regime"]} == {"imbalance price above day-ahead"}
+    assert body["monthly"][0]["month"] == "2026-12"
 
 
 def test_demo_api__prices_missing_is_named_not_zero(tmp_path, project):
@@ -320,3 +323,44 @@ def test_demo_api__request_budget_reads_limiter_state(client, project):
     (state / "fingrid_ratelimit.json").write_text(json.dumps(stamps))
     body = client.get("/api/v1/budget").json()
     assert body["limiters"][0]["source"] == "fingrid" and body["limiters"][0]["used_last_24h"] == 2
+
+
+def test_demo_api__nowcast_range_for_default_periods(client):
+    body = client.get("/api/v1/nowcast/range").json()
+    assert body["available"] and body["all_replay"] is True
+    assert body["first_target_utc"].startswith("2026-12-01T00:00")
+
+
+PAGES = ["index.html", "chain.html", "forecast.html", "savings.html", "method.html"]
+
+
+@pytest.mark.parametrize("page", PAGES)
+def test_demo_ui__pages_are_served_and_link_to_the_limits_page(client, page):
+    response = client.get(f"/{page}")
+    assert response.status_code == 200 and "common.js" in response.text
+    assert "initPage(" in response.text
+    nav = client.get("/common.js").text
+    assert '"method.html"' in nav and "limits" in nav  # header link on every page
+
+
+def test_demo_ui__method_page_states_what_is_missing_and_the_satellite_status(client):
+    text = client.get("/method.html").text
+    for phrase in (
+        "rolling forecast",
+        "intraday prices",
+        "Satellite imagery",
+        "No. The Kalman filter",
+    ):
+        assert phrase in text
+
+
+def test_demo_ui__no_external_resources_are_loaded(client):
+    for page in [*PAGES, "common.js", "app.css"]:
+        body = client.get(f"/{page}").text
+        loaded = [
+            line
+            for line in body.splitlines()
+            if ("src=" in line or "href=" in line or "url(" in line) and "http" in line
+        ]
+        assert not [ln for ln in loaded if "http://" in ln or "https://" in ln], page
+    assert client.get("/vendor/uplot/uPlot.iife.min.js").status_code == 200

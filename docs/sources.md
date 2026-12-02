@@ -94,4 +94,4 @@ Market regime dates: aFRR energy market from 12 June 2024; mFRR energy activatio
 
 ## Natural Earth (figures only)
 
-- Country borders for maps in `docs/images/`: Natural Earth 1:50m admin-0 countries (public domain), subset stored in `docs/images/src/nordics.geojson`.
+- Country borders for maps in `docs/images/`: Natural Earth 1:50m admin-0 countries (public domain), subset stored in `docs/images/src/nordics.geojson`; the same file is copied to `src/tuulivahti/web/vendor/nordics.geojson` for the satellite map in the demo UI.

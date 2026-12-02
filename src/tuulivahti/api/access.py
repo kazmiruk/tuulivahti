@@ -369,6 +369,27 @@ class Access:
             "attribution": attribution_for({"fingrid", "ecmwf"}),
         }
 
+    def nowcast_range(self) -> dict[str, Any]:
+        """First and last forecast target and issue time (cheap; used to set default periods)."""
+        if not self.has_forecasts():
+            return {"available": False}
+        con = self.connect()
+        row = con.execute(
+            "SELECT min(target_start_utc), max(target_start_utc), min(issued_at_utc), "
+            "max(issued_at_utc), bool_or(replay), bool_and(replay) FROM fc"
+        ).fetchone()
+        con.close()
+        assert row is not None
+        return {
+            "available": True,
+            "first_target_utc": _iso(row[0]),
+            "last_target_utc": _iso(row[1]),
+            "first_issued_utc": _iso(row[2]),
+            "last_issued_utc": _iso(row[3]),
+            "contains_replay": bool(row[4]),
+            "all_replay": bool(row[5]),
+        }
+
     def latest_nowcast(self) -> dict[str, Any]:
         if not self.has_forecasts():
             return {"available": False, "note": "run `vahti nowcast --replay` first"}
@@ -560,8 +581,9 @@ class Access:
         spreads: list[float],
         lead_minutes: int,
         portfolio: str,
+        regime_threshold: float = 10.0,
     ) -> dict[str, Any]:
-        key = f"savings:{start}:{end}:{spreads}:{lead_minutes}:{portfolio}"
+        key = f"savings:{start}:{end}:{spreads}:{lead_minutes}:{portfolio}:{regime_threshold}"
 
         def build() -> dict[str, Any]:
             results: list[tuple[float, SettlementResult]] = []
@@ -585,6 +607,7 @@ class Access:
             missing = list(first.empty_inputs)
             daily: dict[str, Any] = {}
             monthly: list[dict[str, Any]] = []
+            by_regime: list[dict[str, Any]] = []
             if not first.intervals.is_empty():
                 per_day = (
                     first.intervals.with_columns(
@@ -612,6 +635,25 @@ class Access:
                     .sort("month", "variant")
                 )
                 monthly = per_month.to_dicts()
+                gap = pl.col("p_imb") - pl.col("p_da")
+                regime = (
+                    pl.when(gap > regime_threshold)
+                    .then(pl.lit("imbalance price above day-ahead"))
+                    .when(gap < -regime_threshold)
+                    .then(pl.lit("imbalance price below day-ahead"))
+                    .otherwise(pl.lit("close to day-ahead"))
+                )
+                regimes = (
+                    first.intervals.with_columns(regime.alias("regime"))
+                    .group_by("variant", "regime")
+                    .agg(
+                        pl.len().alias("intervals"),
+                        pl.col("cost_eur").sum(),
+                        pl.col("delta_mwh").abs().sum().alias("imbalance_mwh"),
+                    )
+                    .sort("regime", "variant")
+                )
+                by_regime = regimes.to_dicts()
             return {
                 "start_utc": start.isoformat(),
                 "end_utc": end.isoformat(),
@@ -619,6 +661,7 @@ class Access:
                     "fee_eur_per_mwh": self.settle_cfg.fee_eur_per_mwh,
                     "spreads_eur_per_mwh": spreads,
                     "lead_time_minutes": lead_minutes,
+                    "regime_threshold_eur_per_mwh": regime_threshold,
                     "portfolio": first.portfolio,
                     "note": "hypothetical: a national portfolio that trades corrections at the "
                     "day-ahead price plus or minus the spread; intraday prices are not open data",
@@ -632,6 +675,7 @@ class Access:
                 ],
                 "daily": daily,
                 "monthly": monthly,
+                "by_regime": by_regime,
                 "replay_note": "nowcast variants are replay results (the filter was run over the "
                 "archive with parameters fitted only on earlier data), not live results",
                 "attribution": attribution_for({"fingrid", "entsoe", "ecmwf"}),
