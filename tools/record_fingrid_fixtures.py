@@ -48,6 +48,10 @@ RECORDINGS: dict[str, tuple[str, datetime, datetime, str]] = {
         "319", t("2025-03-18T12:00:00"), t("2025-03-20T00:00:00"),
         "imbalance price changes from hourly to 15-minute values (19.03.2025)",
     ),
+    "wind_181_point_samples_2024-04-16": (
+        "181", t("2024-04-16T11:30:00"), t("2024-04-16T12:00:00"),
+        "dataset 181 changes from instantaneous samples (start == end) to 3-minute intervals",
+    ),
 }  # fmt: skip
 
 

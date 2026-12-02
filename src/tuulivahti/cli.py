@@ -9,14 +9,30 @@ Explained in: docs/architecture.md (CLI) and openspec/changes/m0-markets-core/ta
 
 from __future__ import annotations
 
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Annotated
 
 import typer
 
 from tuulivahti import __version__
+from tuulivahti.config import load_ingest_config, load_settle_config, read_env, resolve_paths
 from tuulivahti.data.catalog import CatalogError, load_catalog
 from tuulivahti.data.project import init_project
+from tuulivahti.data.store import Store
+from tuulivahti.logging_setup import configure_logging
+from tuulivahti.ops import (
+    EXIT_USAGE,
+    RunReport,
+    UpdateState,
+    run_backfill,
+    run_update,
+)
+from tuulivahti.report.attribution import render_attribution, sources_in_store
+from tuulivahti.report.quality import build_report, render_markdown
+from tuulivahti.settle import SettleError, parse_portfolio, render_summary, run_settlement
+from tuulivahti.sources.checkpoint import Checkpoints
+from tuulivahti.sources.registry import LICENCES, build_plugins
 
 app = typer.Typer(
     name="vahti",
@@ -87,3 +103,194 @@ def init(
         typer.echo(f"exists    {item}")
     if any(p.name == ".env.example" for p in result.created):
         typer.echo("Next: cp .env.example .env and fill in your keys (never commit .env).")
+
+
+PathOption = Annotated[
+    Path, typer.Option("--path", help="Project root (holds config/, data/, .env).")
+]
+KeysOption = Annotated[
+    list[str] | None, typer.Option("--key", help="Only this series key; repeat for several.")
+]
+
+
+def _open_project(root: Path):
+    """Load config, catalogue, store and plugins; exit with code 2 on a bad configuration."""
+    paths = resolve_paths(root)
+    env = read_env(paths.root)
+    configure_logging(env)
+    try:
+        catalog = load_catalog(paths.config_dir / "catalog.yaml")
+    except CatalogError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=EXIT_USAGE) from None
+    state_dir = paths.data_dir / "state"
+    return paths, catalog, Store(paths.data_dir, catalog), build_plugins(catalog, env, state_dir)
+
+
+def _finish(report: RunReport) -> None:
+    for source, reason in sorted(report.unavailable.items()):
+        typer.echo(f"source {source} unavailable: {reason}", err=True)
+    for line in report.lines():
+        typer.echo(line)
+    raise typer.Exit(code=report.exit_code)
+
+
+@app.command()
+def update(
+    path: PathOption = Path("."),
+    key: KeysOption = None,
+    force: Annotated[bool, typer.Option("--force", help="Ignore per-series cadence.")] = False,
+) -> None:
+    """Fetch new data for every due series and take snapshots; safe to run every 5 minutes."""
+    paths, catalog, store, plugins = _open_project(path)
+    try:
+        report = run_update(
+            catalog,
+            store,
+            plugins,
+            UpdateState(paths.data_dir / "state" / "update.json"),
+            load_ingest_config(paths.config_dir / "ingest.yaml"),
+            now=datetime.now(UTC),
+            keys=key,
+            force=force,
+        )
+    except KeyError as exc:
+        typer.echo(str(exc.args[0]), err=True)
+        raise typer.Exit(code=EXIT_USAGE) from None
+    _finish(report)
+
+
+@app.command()
+def backfill(
+    from_: Annotated[str, typer.Option("--from", help="First day to fetch, YYYY-MM-DD (UTC).")],
+    to: Annotated[
+        str | None, typer.Option("--to", help="Stop before this day, YYYY-MM-DD (default: now).")
+    ] = None,
+    path: PathOption = Path("."),
+    key: KeysOption = None,
+    restart: Annotated[
+        bool, typer.Option("--restart", help="Ignore saved checkpoints and start again.")
+    ] = False,
+) -> None:
+    """Fetch history in daily chunks; resumes from checkpoints and stops at 95 % of the budget."""
+    try:
+        start = date.fromisoformat(from_)
+        end = date.fromisoformat(to) if to else None
+    except ValueError:
+        typer.echo("dates must look like 2024-01-01", err=True)
+        raise typer.Exit(code=EXIT_USAGE) from None
+    paths, catalog, store, plugins = _open_project(path)
+    try:
+        report = run_backfill(
+            catalog,
+            store,
+            plugins,
+            Checkpoints(paths.data_dir / "state" / "checkpoints"),
+            start=start,
+            end=end,
+            now=datetime.now(UTC),
+            keys=key,
+            restart=restart,
+        )
+    except KeyError as exc:
+        typer.echo(str(exc.args[0]), err=True)
+        raise typer.Exit(code=EXIT_USAGE) from None
+    _finish(report)
+
+
+@app.command()
+def quality(
+    path: PathOption = Path("."),
+    output: Annotated[
+        Path | None, typer.Option("--output", help="Report file (default: reports/quality.md).")
+    ] = None,
+) -> None:
+    """Write the data-quality report: coverage, gaps, duplicates, snapshot cadence, value ranges."""
+    paths, _catalog, store, _plugins = _open_project(path)
+    cfg = load_ingest_config(paths.config_dir / "ingest.yaml")
+    report = build_report(store, cfg)
+    target = output or paths.reports_dir / "quality.md"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(render_markdown(report), encoding="utf-8")
+    flagged = sum(
+        1 for s in report.series if s.gap_count or s.snapshot_gap_count or s.possibly_retired
+    )
+    typer.echo(
+        f"wrote {target}: {len(report.series)} series, {flagged} with gaps or flags, "
+        f"{len(report.empty_keys)} catalogue series without data"
+    )
+
+
+@app.command()
+def attribution(
+    path: PathOption = Path("."),
+    output: Annotated[
+        Path | None, typer.Option("--output", help="Output file (default: ATTRIBUTION.md).")
+    ] = None,
+) -> None:
+    """Write ATTRIBUTION.md listing every source and licence present in the local store."""
+    paths, _catalog, store, _plugins = _open_project(path)
+    uses = sources_in_store(store)
+    target = output or paths.root / "ATTRIBUTION.md"
+    target.write_text(render_attribution(uses, LICENCES), encoding="utf-8")
+    typer.echo(f"wrote {target}: {len(uses)} source(s)")
+
+
+@app.command()
+def settle(
+    from_: Annotated[str, typer.Option("--from", help="First day, YYYY-MM-DD (UTC).")],
+    to: Annotated[str, typer.Option("--to", help="Stop before this day, YYYY-MM-DD (UTC).")],
+    path: PathOption = Path("."),
+    variants: Annotated[
+        str | None,
+        typer.Option(
+            "--variants",
+            help="Comma-separated variants from config/settle.yaml (default: all). "
+            "The first one is the baseline of 'saving %'.",
+        ),
+    ] = None,
+    portfolio: Annotated[
+        str, typer.Option("--portfolio", help="'national' (default) or 'park:<MW>'.")
+    ] = "national",
+    spread: Annotated[
+        float | None, typer.Option("--spread", help="Intraday spread, EUR/MWh (default: config).")
+    ] = None,
+    lead_minutes: Annotated[
+        int | None,
+        typer.Option("--lead-minutes", help="Minimum lead of a correction (default: config)."),
+    ] = None,
+    output: Annotated[
+        Path | None, typer.Option("--output", help="Also write the summary as CSV.")
+    ] = None,
+) -> None:
+    """Settle forecast variants on real prices: imbalance volume, cost and share of the saving."""
+    try:
+        start = datetime.combine(date.fromisoformat(from_), datetime.min.time(), UTC)
+        end = datetime.combine(date.fromisoformat(to), datetime.min.time(), UTC)
+    except ValueError:
+        typer.echo("dates must look like 2025-01-01", err=True)
+        raise typer.Exit(code=EXIT_USAGE) from None
+    paths, _catalog, store, _plugins = _open_project(path)
+    cfg = load_settle_config(paths.config_dir / "settle.yaml")
+    names = (
+        [v.strip() for v in variants.split(",") if v.strip()] if variants else list(cfg.variants)
+    )
+    try:
+        result = run_settlement(
+            store,
+            cfg,
+            start=start,
+            end=end,
+            variants=names,
+            portfolio=parse_portfolio(portfolio),
+            spread=spread,
+            lead_minutes=lead_minutes,
+        )
+    except SettleError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=EXIT_USAGE) from None
+    typer.echo(render_summary(result))
+    if output is not None:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        result.summary.write_csv(output)
+        typer.echo(f"wrote {output}")

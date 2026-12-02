@@ -263,3 +263,43 @@ def test_store__survives_a_new_instance(store, make_frame, tmp_path):
     again = Store(store.data_dir, store.catalog)
     assert again.row_count("wind_actual_15m") == 5
     assert datetime(2026, 12, 1, tzinfo=UTC) == again.read("wind_actual_15m")["ts_start_utc"][0]
+
+
+def test_idempotent_ingestion__concurrent_writers_lose_no_rows(store, make_frame):
+    """`vahti update` may run during a backfill: parallel upserts into one partition all land."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    frames = [make_frame(start=T0 + timedelta(hours=i), n=4, value=float(i)) for i in range(16)]
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        results = list(pool.map(store.upsert, frames))
+    assert sum(r.inserted for r in results) == 64
+    assert store.row_count("wind_actual_15m") == 64
+
+
+def test_native_resolution__interleaved_rows_do_not_flood_the_change_log(store, make_frame):
+    """Two measurements interleaved under one key (dataset 181 early 2024) are not 'changes'."""
+    quarter = make_frame(n=40, step_s=180, start=utc(2026, 11, 1, 0))
+    glitches = make_frame(n=40, step_s=60, start=utc(2026, 11, 1, 0, 1), value=5.0)
+    glitches = glitches.filter(pl.int_range(pl.len()) % 3 == 0)  # a 1-minute row every 3 minutes
+    store.upsert(pl.concat([quarter, glitches]))
+    assert store.resolution_changes().is_empty()
+
+
+def test_native_resolution__a_real_switch_is_found_despite_noise(store, make_frame):
+    hourly = make_frame(n=10, step_s=3600, start=utc(2026, 11, 1, 0))
+    noise = make_frame(n=1, step_s=900, start=utc(2026, 11, 1, 5, 30), value=1.0)  # one stray row
+    quarter = make_frame(n=20, step_s=900, start=utc(2026, 11, 1, 10))
+    store.upsert(pl.concat([hourly, noise, quarter]))
+    changes = store.resolution_changes()
+    assert changes.height == 1
+    assert changes["change_ts_utc"][0] == utc(2026, 11, 1, 10)
+
+
+def test_store__drop_key_removes_only_that_key(store, make_frame):
+    store.upsert(make_frame("wind_actual_15m", n=3, step_s=3600, start=utc(2026, 11, 1, 0)))
+    store.upsert(make_frame("wind_actual_15m", n=4, step_s=900, start=utc(2026, 11, 1, 3)))
+    store.upsert(make_frame("da_price_fi", n=2, step_s=3600, unit="EUR/MWh"))
+    assert store.drop_key("wind_actual_15m") == 7
+    assert store.row_count("wind_actual_15m") == 0 and store.row_count("da_price_fi") == 2
+    assert store.resolution_changes().is_empty()
+    assert store.drop_key("wind_actual_15m") == 0  # idempotent

@@ -146,3 +146,26 @@ def test_no_redistribution__fixtures_hold_only_rows_and_request_parameters():
             set(row) == {"datasetId", "startTime", "endTime", "value"} for row in recorded["data"]
         )
         assert len(recorded["data"]) <= 200  # tiny samples only
+
+
+@respx.mock
+def test_native_resolution__instantaneous_samples_are_kept_and_flagged(tmp_path):
+    """Dataset 181 delivered point samples (endTime == startTime) before mid-April 2024."""
+    plugin, store, start, end = replay(
+        tmp_path, "wind_181_point_samples_2024-04-16", "wind_actual_3m"
+    )
+    recorded = load("wind_181_point_samples_2024-04-16")["data"]
+    points = [r for r in recorded if r["startTime"] == r["endTime"]]
+    assert points and len(points) < len(recorded)  # the fixture mixes both kinds of row
+    result = store.upsert(plugin.fetch("wind_actual_3m", start, end))
+    assert result.rejected_total == 0 and result.inserted == len(recorded)
+    stored = store.read("wind_actual_3m")
+    flagged = stored.filter(pl.col("quality_flag") == "point_sample")
+    assert flagged.height == len(points)
+    # a point sample is the left-labelled interval of the catalogue resolution (3 minutes)
+    assert (flagged["ts_end_utc"] - flagged["ts_start_utc"]).unique().to_list() == [
+        timedelta(minutes=3)
+    ]
+    assert flagged["resolution_s"].unique().to_list() == [180]
+    # proper intervals are untouched and carry no flag
+    assert stored.filter(pl.col("quality_flag").is_null()).height == len(recorded) - len(points)

@@ -3,8 +3,10 @@
 Purpose: resolve where data, cache, reports and config live, reading `VAHTI_DATA_DIR` and
 `VAHTI_CACHE_DIR` from the real environment first and from the project's `.env` second.
 Inputs: project root directory; environment variables; optional `<root>/.env`.
-Outputs: `ProjectPaths` (absolute paths) and `read_env()` (a plain dict; nothing is written to
-`os.environ`, and credentials are never logged).
+Outputs: `ProjectPaths` (absolute paths), `read_env()` (a plain dict; nothing is written to
+`os.environ`, and credentials are never logged) and `IngestConfig` from `config/ingest.yaml`
+(update cadence, backfill and quality-report thresholds) and `SettleConfig` from
+`config/settle.yaml` (fee, spread, lead time, series keys and variant definitions).
 Explained in: docs/architecture.md (Storage) and docs/sources.md (credentials come from `.env`).
 """
 
@@ -14,8 +16,9 @@ import os
 from collections.abc import Mapping
 from pathlib import Path
 
+import yaml
 from dotenv import dotenv_values
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 DEFAULT_DATA_DIR = "data"
 DEFAULT_CACHE_DIR = "cache"
@@ -56,3 +59,69 @@ def resolve_paths(root: Path, env: Mapping[str, str] | None = None) -> ProjectPa
         cache_dir=_resolve(root, env.get("VAHTI_CACHE_DIR"), DEFAULT_CACHE_DIR),
         reports_dir=root / DEFAULT_REPORTS_DIR,
     )
+
+
+class IngestConfig(BaseModel):
+    """Settings from `config/ingest.yaml`."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    version: int = 1
+    update_overlap_hours: int = Field(default=24, ge=0)
+    future_hours: int = Field(default=36, ge=0)
+    min_interval_s: int = Field(default=300, ge=0)
+    cadence_tolerance_s: int = Field(default=90, ge=0)
+    gap_intervals: int = Field(default=2, ge=0)
+    snapshot_gap_s: int = Field(default=1800, gt=0)
+    retired_factor: int = Field(default=10, gt=0)
+    max_listed_gaps: int = Field(default=20, gt=0)
+
+
+def load_ingest_config(path: Path) -> IngestConfig:
+    if not Path(path).is_file():
+        return IngestConfig()
+    return IngestConfig.model_validate(yaml.safe_load(Path(path).read_text("utf-8")) or {})
+
+
+class SettleKeys(BaseModel):
+    """Catalogue keys that settlement reads."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    actual: str = "wind_actual_15m"
+    capacity: str = "wind_capacity_fcst_basis"
+    da_price: str = "da_price_fi"
+    imbalance_price: str = "imbalance_price"
+
+
+class VariantDef(BaseModel):
+    """A settlement variant: a day-ahead position forecast and an optional correction forecast."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    day_ahead: str
+    correction: str | None = None
+
+
+class SettleConfig(BaseModel):
+    """Settings from `config/settle.yaml`."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    version: int = 1
+    fee_eur_per_mwh: float = Field(default=1.15, ge=0)
+    spread_eur_per_mwh: float = Field(default=5.0, ge=0)
+    lead_time_minutes: int = Field(default=60, ge=0)
+    keys: SettleKeys = SettleKeys()
+    variants: dict[str, VariantDef] = Field(
+        default_factory=lambda: {
+            "fg-da": VariantDef(day_ahead="wind_fcst_fg_da"),
+            "fg-da+fg-rt": VariantDef(day_ahead="wind_fcst_fg_da", correction="wind_fcst_fg_rt"),
+        }
+    )
+
+
+def load_settle_config(path: Path) -> SettleConfig:
+    if not Path(path).is_file():
+        return SettleConfig()
+    return SettleConfig.model_validate(yaml.safe_load(Path(path).read_text("utf-8")) or {})

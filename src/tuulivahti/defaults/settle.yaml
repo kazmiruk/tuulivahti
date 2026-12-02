@@ -1,0 +1,28 @@
+# Settings for `vahti settle` (defaults live here, not in code). Formulas: docs/benchmark.md
+# ("Settlement") and openspec/changes/m0-markets-core/explainer.md ("How it works", step 6).
+#
+# fee_eur_per_mwh       eSett imbalance fee, EUR per MWh of |imbalance| (1.15 in Finland since
+#                       1.11.2021; verification item V13)
+# spread_eur_per_mwh    intraday corrections are valued at day-ahead price +/- this spread
+#                       (continuous intraday prices are not open data); the report shows 0, 5, 10
+# lead_time_minutes     a correction counts only if issued at least this long before the start of
+#                       the delivery interval
+# keys                  catalogue keys the calculator reads
+# variants              named strategies: `day_ahead` is the forecast that sets the day-ahead
+#                       position, `correction` (optional) the forecast whose latest issue before
+#                       the lead-time cutoff adjusts that position in the intraday market
+version: 1
+fee_eur_per_mwh: 1.15
+spread_eur_per_mwh: 5.0
+lead_time_minutes: 60
+keys:
+  actual: wind_actual_15m
+  capacity: wind_capacity_fcst_basis
+  da_price: da_price_fi
+  imbalance_price: imbalance_price
+variants:
+  fg-da:
+    day_ahead: wind_fcst_fg_da
+  fg-da+fg-rt:
+    day_ahead: wind_fcst_fg_da
+    correction: wind_fcst_fg_rt

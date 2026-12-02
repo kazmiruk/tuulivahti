@@ -22,6 +22,8 @@ from tuulivahti.config import ProjectPaths, resolve_paths
 DEFAULT_FILES: dict[str, str] = {
     "env.example": ".env.example",
     "catalog.yaml": "config/catalog.yaml",
+    "ingest.yaml": "config/ingest.yaml",
+    "settle.yaml": "config/settle.yaml",
 }
 
 

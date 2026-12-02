@@ -23,11 +23,11 @@ from tuulivahti.sources.base import (
     SourceError,
     SourcePlugin,
     SourceUnavailable,
+    chunk_windows,
 )
 from tuulivahti.sources.fingrid import (
     FingridClient,
     FingridPlugin,
-    chunk_windows,
     fingrid_limiter,
 )
 

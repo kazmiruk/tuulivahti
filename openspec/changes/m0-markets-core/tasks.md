@@ -43,18 +43,18 @@
 - [ ] 4.3 Tests with recorded responses
 
 ## 5. Operations
-- [ ] 5.1 `vahti update` runs all keys and snapshots; safe to run every 5 min
-- [ ] 5.2 `vahti backfill --from 2024-01-01` resumes across days
-- [ ] 5.3 systemd timer / cron example in README; start live snapshots
+- [x] 5.1 `vahti update` runs all keys and snapshots; safe to run every 5 min — verified: tests/test_operations.py, tests/test_cli_operations.py (cadence at 5-min runs, failure isolation, budget stop, idempotence); live run: 23 series, 0 rejected
+- [x] 5.2 `vahti backfill --from 2024-01-01` resumes across days — verified: tests/test_operations.py (budget stop, checkpoint, exact resume, no gaps/duplicates); live backfill 2024-01-01…today
+- [x] 5.3 systemd timer / cron example in README; start live snapshots — verified: docs/operations.md (cron, systemd, launchd; README links it); LaunchAgent `fi.tuulivahti.update` runs `vahti update` every 5 min, first run 23 series ok, 0 failed
 
 ## 6. Quality and attribution
-- [ ] 6.1 `vahti quality` → `reports/quality.md` (coverage, gaps, duplicates, snapshot cadence)
-- [ ] 6.2 `vahti attribution` → `ATTRIBUTION.md`
+- [x] 6.1 `vahti quality` → `reports/quality.md` (coverage, gaps, duplicates, snapshot cadence) — verified: tests/test_reports.py; live run over 23 series, 2.6 M rows, gaps listed per series
+- [x] 6.2 `vahti attribution` → `ATTRIBUTION.md` — verified: tests/test_reports.py; live run lists Fingrid with the CC BY 4.0 sentence and 23 series
 
 ## 7. Settlement
-- [ ] 7.1 Implement formula, portfolio options, spread parameter
-- [ ] 7.2 Hand-calculated check on three sample days (to the cent)
-- [ ] 7.3 `vahti settle` CLI with variants
+- [x] 7.1 Implement formula, portfolio options, spread parameter — verified: tests/test_settle.py (formula, lead time, spread 0/5/10, virtual park, exclusions, as-of gate in DST weeks)
+- [x] 7.2 Hand-calculated check on three sample days (to the cent) — verified: tests/test_settle.py::test_settlement__imbalance_cost_calculation__hand_calculated_days (synthetic days, arithmetic in the test; recheck on real prices once `da_price_fi` exists, task 4.1)
+- [x] 7.3 `vahti settle` CLI with variants — verified: tests/test_settle.py (table, CSV, exit code 2 on bad input); live run names the missing input `da_price_fi`
 
 ## 8. Report v0
 - [ ] 8.1 FG-DA error and imbalance cost 2024–2026, monthly, by regime (before/after 4 March 2025)

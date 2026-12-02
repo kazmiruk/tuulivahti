@@ -17,8 +17,8 @@ series:
     source_id: 181
     unit: MW
     resolution_s: 180
-    backfill_start: 2024-01-01
-    description: "Wind power production, real time (about 2 % of capacity estimated)"
+    backfill_start: 2024-04-21
+    description: "Wind power production, real time (about 2 % of capacity estimated). Before 2024-04-21 the dataset mixes instantaneous samples with 1-minute rows (different values); use wind_actual_15m for earlier history"
 
   - key: wind_actual_15m
     source: fingrid

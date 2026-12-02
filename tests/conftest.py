@@ -28,6 +28,10 @@ series:
      snapshot_horizon_s: 259200}
   - {key: da_price_fi, source: entsoe, source_id: A44, unit: EUR/MWh, resolution_s: 3600,
      backfill_start: 2024-01-01}
+  - {key: imbalance_price, source: fingrid, source_id: 319, unit: EUR/MWh, resolution_s: 900,
+     backfill_start: 2024-01-01}
+  - {key: wind_capacity_fcst_basis, source: fingrid, source_id: 268, unit: MW,
+     resolution_s: 3600, backfill_start: 2024-01-01}
   - {key: era5_wind100, source: cds, source_id: era5, unit: m/s, resolution_s: 3600,
      backfill_start: 2024-01-01, not_as_of: true}
 """
@@ -39,6 +43,8 @@ SOURCES = {
     "wind_fcst_fg_da": "fingrid",
     "wind_fcst_fg_rt": "fingrid",
     "da_price_fi": "entsoe",
+    "imbalance_price": "fingrid",
+    "wind_capacity_fcst_basis": "fingrid",
     "era5_wind100": "cds",
 }
 

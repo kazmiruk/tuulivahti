@@ -27,6 +27,21 @@ Main comparison: TV-FULL vs FG-RT. TV-NS and TV-AMV isolate what satellites, and
 5. Early warning: ROC AUC, Brier, precision at fixed recall for imbalance direction and price spikes, vs a Fingrid-only classifier.
 6. Euros: settlement variants, overall and ramp periods, spreads 0/5/10 €/MWh.
 
+## Settlement
+
+`vahti settle` (`src/tuulivahti/settle.py`, defaults in `config/settle.yaml`) values forecasts in euros. Per 15-minute interval, with power in MW and energy in MWh (MW × 0.25 h):
+
+- `Q_da` = day-ahead position, from the variant's day-ahead forecast as it stood at 12:00 Helsinki on D-1;
+- `Q_id` = (latest correction forecast issued at least the lead time, default 60 min, before the start of the interval − `Q_da`) × 0.25; no eligible correction means no trade, `Q_id` = 0;
+- `Δ = Q_actual − Q_da − Q_id`;
+- `C = Δ × (P_da − P_imb) + fee × |Δ| + spread × |Q_id|`.
+
+`fee` is eSett's imbalance fee (1.15 €/MWh, V13). The last term is the price of trading corrections at `P_da ∓ spread` (sell below, buy above the day-ahead price) instead of at `P_da`: comparing revenue `Q_da·P_da + Q_id·(P_da ∓ spread) + Δ·P_imb` with the revenue of a perfect forecast, `Q_actual·P_da`, gives exactly this `C`. Without corrections the term vanishes and `C` is the formula of the settlement spec.
+
+Hourly prices and capacity are repeated in each of their quarter hours (derived table; raw data stay native). Intervals without day-ahead price, imbalance price, actual production or day-ahead forecast (for a park also capacity) are excluded for all variants and counted by reason. The perfect forecast (`Q_da = Q_actual`) costs 0. "Share of the saving captured" is `(C_baseline − C_variant) / C_baseline`, the baseline being the first listed variant (`fg-da` by default). A virtual park of N MW scales actual, `Q_da` and `Q_id` by N / `wind_capacity_fcst_basis`; cost per MW and year uses the park size, or the mean capacity for the national fleet, and 8 766 h per year.
+
+Costs are hypothetical: real portfolios trade on their own forecasts and positions. Intraday prices are not open data, hence the assumed spread.
+
 ## Protocol
 
 Rolling origin; untouched final hold-out; strata (season, daylight/dark, clear/cloudy, frontal/non-frontal, regime); block bootstrap by day (1 000 resamples); headline claims only with ≥3 months live and ≥30 ramps.

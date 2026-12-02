@@ -13,11 +13,16 @@ docs/architecture.md (Source plugins).
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Protocol, runtime_checkable
 
 import polars as pl
+
+from tuulivahti.data.catalog import CatalogEntry
+
+MAX_PAGE_ROWS = 20_000  # rows per request that sources accept (Fingrid: 20 000)
 
 
 class SourceError(RuntimeError):
@@ -64,3 +69,19 @@ class SourcePlugin(Protocol):
         ...
 
     def licence(self) -> LicenceInfo: ...
+
+
+def chunk_windows(
+    entry: CatalogEntry, start: datetime, end: datetime, *, max_rows: int = MAX_PAGE_ROWS
+) -> Iterator[tuple[datetime, datetime]]:
+    """Split `[start, end)` into whole-day windows of at most about `max_rows` rows each.
+
+    Used by backfills so that one chunk is about one request and progress can be checkpointed.
+    """
+    days = max(1, (max_rows * entry.resolution_s) // 86_400)
+    step = timedelta(days=days)
+    cursor = start
+    while cursor < end:
+        upper = min(cursor + step, end)
+        yield cursor, upper
+        cursor = upper

@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import logging
 import time
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -169,12 +169,25 @@ def _parse_time(value: str) -> datetime:
     return datetime.fromisoformat(value.replace("Z", "+00:00")).astimezone(UTC)
 
 
+POINT_SAMPLE = "point_sample"
+
+
 def rows_to_frame(
     entry: CatalogEntry, rows: list[dict[str, Any]], *, ingested_at: datetime
 ) -> pl.DataFrame:
-    """Convert Fingrid rows to a canonical frame (without issue times)."""
+    """Convert Fingrid rows to a canonical frame (without issue times).
+
+    Resolution is each row's own interval. Some datasets deliver instantaneous samples with
+    `endTime == startTime` (dataset 181 before mid-April 2024); such a row is kept as the
+    left-labelled interval `[start, start + catalogue resolution)` and flagged `point_sample`.
+    """
     starts = [_parse_time(r["startTime"]) for r in rows]
     ends = [_parse_time(r["endTime"]) for r in rows]
+    flags: list[str | None] = [None] * len(rows)
+    for i, (s, e) in enumerate(zip(starts, ends, strict=True)):
+        if e == s:
+            ends[i] = s + timedelta(seconds=entry.resolution_s)
+            flags[i] = POINT_SAMPLE
     n = len(rows)
     columns = {
         "key": [entry.key] * n,
@@ -187,26 +200,19 @@ def rows_to_frame(
         "issued_at_utc": [None] * n,
         "source": ["fingrid"] * n,
         "source_id": [entry.source_id] * n,
-        "quality_flag": [None] * n,
+        "quality_flag": flags,
         "ingested_at_utc": [ingested_at] * n,
     }
     return normalize_frame(pl.DataFrame(columns, schema=SERIES_SCHEMA))
 
 
-def chunk_windows(
-    entry: CatalogEntry, start: datetime, end: datetime, *, max_rows: int = MAX_PAGE_SIZE
-) -> Iterator[tuple[datetime, datetime]]:
-    """Split `[start, end)` into whole-day windows of at most about `max_rows` rows each.
-
-    Used by backfills so that one chunk is about one request and progress can be checkpointed.
-    """
-    days = max(1, (max_rows * entry.resolution_s) // 86_400)
-    step = timedelta(days=days)
-    cursor = start
-    while cursor < end:
-        upper = min(cursor + step, end)
-        yield cursor, upper
-        cursor = upper
+FINGRID_LICENCE = LicenceInfo(
+    source="fingrid",
+    licence="Creative Commons Attribution 4.0 (CC BY 4.0)",
+    url="https://creativecommons.org/licenses/by/4.0/",
+    attribution="Contains data from Fingrid Open Data (https://data.fingrid.fi), CC BY 4.0.",
+    notes="API limits: 10 000 requests per 24 h and one per 2 s per key.",
+)
 
 
 class FingridPlugin:
@@ -264,12 +270,4 @@ class FingridPlugin:
         return apply_issue_rule(frame, entry, fetched_at=fetched_at)
 
     def licence(self) -> LicenceInfo:
-        return LicenceInfo(
-            source="fingrid",
-            licence="Creative Commons Attribution 4.0 (CC BY 4.0)",
-            url="https://creativecommons.org/licenses/by/4.0/",
-            attribution=(
-                "Contains data from Fingrid Open Data (https://data.fingrid.fi), CC BY 4.0."
-            ),
-            notes="API limits: 10 000 requests per 24 h and one per 2 s per key.",
-        )
+        return FINGRID_LICENCE

@@ -12,11 +12,12 @@ Facts below were checked against the linked pages; items marked (V…) still nee
 - Dataset metadata (checked 2026-12-02): `GET /api/datasets/{id}` returns name, `dataPeriodEn`, `updateCadenceEn`, `unitEn`, `dataAvailableFromUtc` and the licence (all M0 datasets: Creative Commons Attribution, CC BY 4.0). Fingrid reports MWh/h for datasets 245, 246 and 124; this is numerically MW and the catalogue stores `MW`.
 - The server may answer HTTP 429 with a `Retry-After` header (seen when recording test fixtures at about one request per 2 s); the client waits that long and retries (at most 5 attempts).
 - Dataset 245 description: the day-ahead price effect is added to the forecast at about 15:30 on D-1, so the rolling forecast can change at that time without new weather information (relevant to V2 and to the benchmark).
+- Some rows are instantaneous samples with `endTime == startTime` (dataset 181 before 2024-04-21). The plugin keeps such a row as the left-labelled interval `[start, start + catalogue resolution)` with `quality_flag = point_sample`.
 - A 72 h query of dataset 245 starting at the current quarter-hour returns 288 rows (15 min); future windows are accepted.
 
 | Key | ID | Res. | Notes |
 |---|---|---|---|
-| `wind_actual_3m` | 181 | 3 min | Real-time; ~2% of capacity estimated |
+| `wind_actual_3m` | 181 | 3 min | Real-time; ~2% of capacity estimated. Clean 3-minute intervals only from 2024-04-21: before that the dataset mixes instantaneous samples (`endTime == startTime`, until 2024-04-20) and 1-minute rows (2024-04-03 to 2024-04-16) with values about 200 MW apart; the catalogue starts at 2024-04-21, earlier history is `wind_actual_15m` |
 | `wind_actual_15m` | 75 | 15 min | Hourly before 13.06.2023 |
 | `wind_fcst_fg_da` | 246 | 15 min | Day-ahead, published 12:00 EET, not updated (V2) |
 | `wind_fcst_fg_rt` | 245 | 15 min | 72 h, updated every 15 min, based on park measurements, several weather providers, turbine data, day-ahead price effect; snapshot (V2) |

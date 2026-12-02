@@ -8,6 +8,11 @@ Outputs: Parquet files `<data_dir>/raw/series/key=<key>/month=<YYYY-MM>/part.par
 `<data_dir>/raw/resolution_changes.parquet`, and a DuckDB connection (`Store.connect`) exposing the
 views `series` and `resolution_changes`.
 
+Concurrent writers (`vahti update` during a backfill) are serialised by an exclusive file lock
+(`raw/.store.lock`); readers never see a half-written file because files are replaced atomically.
+
+A change of resolution is a run of at least `MIN_RUN_ROWS` consecutive intervals at a new length.
+
 Rules enforced on write: a row is identified by `(key, entity_id, ts_start_utc, issued_at_utc)` and
 the row with the newest `ingested_at_utc` wins; forecast keys must carry `issued_at_utc` and other
 keys must not; an interval must be positive and equal `resolution_s`. Rejected rows are counted,
@@ -19,9 +24,12 @@ design.md (D1-D4).
 
 from __future__ import annotations
 
+import fcntl
 import logging
 import os
 from collections import Counter
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -50,6 +58,8 @@ RESOLUTION_CHANGES_SCHEMA: dict[str, pl.DataType] = {
     "new_resolution_s": pl.Int32(),
     "detected_at_utc": UTC_TS,
 }
+#: Runs of fewer rows than this are noise, not a change of resolution.
+MIN_RUN_ROWS = 3
 _CHANGE_ID = ["key", "entity_id", "change_ts_utc", "old_resolution_s", "new_resolution_s"]
 
 
@@ -80,6 +90,18 @@ class Store:
         self.catalog = catalog
         self.series_dir = self.data_dir / "raw" / "series"
         self.changes_path = self.data_dir / "raw" / "resolution_changes.parquet"
+        self.lock_path = self.data_dir / "raw" / ".store.lock"
+
+    @contextmanager
+    def _write_lock(self) -> Iterator[None]:
+        """Exclusive cross-process lock: `update` and `backfill` may run at the same time."""
+        self.lock_path.parent.mkdir(parents=True, exist_ok=True)
+        with open(self.lock_path, "w") as handle:
+            fcntl.flock(handle, fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(handle, fcntl.LOCK_UN)
 
     # ------------------------------------------------------------------ validation
 
@@ -140,13 +162,14 @@ class Store:
 
         rows = rows.with_columns(pl.col("ts_start_utc").dt.strftime("%Y-%m").alias("_month"))
         touched: set[str] = set()
-        for (key, month), part in rows.partition_by(["key", "_month"], as_dict=True).items():
-            inserted, replaced = self._merge_partition(key, month, part.drop("_month"))
-            result.inserted += inserted
-            result.replaced += replaced
-            touched.add(key)
-        for key in sorted(touched):
-            result.resolution_changes += self._update_resolution_changes(key)
+        with self._write_lock():
+            for (key, month), part in rows.partition_by(["key", "_month"], as_dict=True).items():
+                inserted, replaced = self._merge_partition(key, month, part.drop("_month"))
+                result.inserted += inserted
+                result.replaced += replaced
+                touched.add(key)
+            for key in sorted(touched):
+                result.resolution_changes += self._update_resolution_changes(key)
         log.info(
             "upsert rows_in=%d inserted=%d replaced=%d rejected=%d",
             result.rows_in,
@@ -184,20 +207,38 @@ class Store:
             .collect()
         )
         now = datetime.now(UTC)
-        found = (
+        # Collapse the series into runs of equal resolution and ignore runs shorter than
+        # MIN_RUN_ROWS: interleaved or glitchy rows must not produce a flood of "changes".
+        runs = (
             per_start.with_columns(
-                pl.col("resolution_s").shift(1).over("entity_id").alias("old_resolution_s")
+                (pl.col("resolution_s") != pl.col("resolution_s").shift(1))
+                .fill_null(True)
+                .over("entity_id")
+                .alias("_new_run")
+            )
+            .with_columns(pl.col("_new_run").cum_sum().over("entity_id").alias("_run"))
+            .group_by(["entity_id", "_run"], maintain_order=True)
+            .agg(
+                pl.col("ts_start_utc").first().alias("change_ts_utc"),
+                pl.col("resolution_s").first().alias("new_resolution_s"),
+                pl.len().alias("_rows"),
+            )
+            .filter(pl.col("_rows") >= MIN_RUN_ROWS)
+        )
+        found = (
+            runs.with_columns(
+                pl.col("new_resolution_s").shift(1).over("entity_id").alias("old_resolution_s")
             )
             .filter(
                 pl.col("old_resolution_s").is_not_null()
-                & (pl.col("old_resolution_s") != pl.col("resolution_s"))
+                & (pl.col("old_resolution_s") != pl.col("new_resolution_s"))
             )
             .select(
                 pl.lit(key).alias("key"),
                 "entity_id",
-                pl.col("ts_start_utc").alias("change_ts_utc"),
+                "change_ts_utc",
                 pl.col("old_resolution_s").cast(pl.Int32),
-                pl.col("resolution_s").alias("new_resolution_s").cast(pl.Int32),
+                pl.col("new_resolution_s").cast(pl.Int32),
                 pl.lit(now, dtype=UTC_TS).alias("detected_at_utc"),
             )
         )
@@ -224,6 +265,26 @@ class Store:
                 row["new_resolution_s"],
             )
         return fresh.height
+
+    def drop_key(self, key: str) -> int:
+        """Delete every stored row of `key` and its resolution changes; return rows removed.
+
+        A maintenance tool for reprocessing (for example after narrowing a series' backfill
+        start). Other keys are untouched.
+        """
+        with self._write_lock():
+            removed = self.row_count(key)
+            directory = self.series_dir / f"key={key}"
+            for path in sorted(directory.glob("month=*/part.parquet")):
+                path.unlink()
+                path.parent.rmdir()
+            if directory.is_dir():
+                directory.rmdir()
+            table = self.resolution_changes()
+            kept = table.filter(pl.col("key") != key)
+            if kept.height != table.height:
+                _atomic_write(kept, self.changes_path)
+            return removed
 
     def resolution_changes(self) -> pl.DataFrame:
         if not self.changes_path.exists():
@@ -260,6 +321,14 @@ class Store:
         if not paths:
             return empty_frame()
         return pl.concat([pl.read_parquet(p) for p in paths]).select(list(SERIES_SCHEMA))
+
+    def latest_ts_start(self, key: str) -> datetime | None:
+        """Newest `ts_start_utc` stored for `key`, or None when nothing is stored."""
+        paths = sorted((self.series_dir / f"key={key}").glob("month=*/part.parquet"))
+        if not paths:
+            return None
+        latest = pl.scan_parquet(paths[-1]).select(pl.col("ts_start_utc").max()).collect().item()
+        return latest
 
     def row_count(self, key: str | None = None) -> int:
         pattern = f"key={key}" if key else "key=*"
