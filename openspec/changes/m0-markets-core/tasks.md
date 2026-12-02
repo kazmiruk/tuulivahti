@@ -46,6 +46,7 @@
 - [x] 5.1 `vahti update` runs all keys and snapshots; safe to run every 5 min — verified: tests/test_operations.py, tests/test_cli_operations.py (cadence at 5-min runs, failure isolation, budget stop, idempotence); live run: 23 series, 0 rejected
 - [x] 5.2 `vahti backfill --from 2024-01-01` resumes across days — verified: tests/test_operations.py (budget stop, checkpoint, exact resume, no gaps/duplicates); live backfill 2024-01-01…today
 - [x] 5.3 systemd timer / cron example in README; start live snapshots — verified: docs/operations.md (cron, systemd, launchd; README links it); LaunchAgent `fi.tuulivahti.update` runs `vahti update` every 5 min, first run 23 series ok, 0 failed
+- [ ] 5.4 Collector on an always-on VM (Azure): provision, deploy, migrate `data/` — verify: `vahti-update.timer` active on the VM and `vahti quality` there shows the snapshot cadence without a gap at hand-over (files: `deploy/`, docs/operations.md)
 
 ## 6. Quality and attribution
 - [x] 6.1 `vahti quality` → `reports/quality.md` (coverage, gaps, duplicates, snapshot cadence) — verified: tests/test_reports.py; live run over 23 series, 2.6 M rows, gaps listed per series

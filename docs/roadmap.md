@@ -8,6 +8,7 @@
 | M3 | `m3-analysis-cycle` | Own flow, superobs, 10-min residual analysis | Synthetic anticyclone test; p95 latency ≤ 5 min |
 | M4 | `m4-nowcast-models` | Stages A/B, nowcast ladder, early warning, ablation variants | Each model step beats the previous one |
 | M5 | `m5-fingrid-benchmark` | Benchmark vs Fingrid, euros, report, article | ≥3 months live, ≥30 ramps |
+| M6 (planned) | `m6-monitoring-api` | Public read-only monitoring UI and API (derived results and monitoring; raw series only where the source licence allows redistribution), optional Basic auth | Licence review per source; no secrets in responses |
 
 ```mermaid
 flowchart LR
