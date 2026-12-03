@@ -24,8 +24,9 @@
 - [ ] 3.5 `wind_fcst_fg_rt` as a fourth input once three months of snapshots exist (about 2027-03-02), live evaluation only, labelled live (verify: the ablation row for it, or a note in the explainer that the history is too short)
 
 ## 4. API, UI and integration
-- [ ] 4.1 API: per lead the error of each source, the weights, the recommendation and the replay or live label (verify: `tests/test_api.py` cases for the new endpoint, read-only, as-of parameter)
-- [ ] 4.2 UI page "horizons": error by lead of each source and of the combination, weights by lead, ablation, recommendation, links to the limits page; the method page explains the combination (verify: UI tests as for the other pages; a browser check of the page against the stored replay)
+- [x] 4.1 API: per lead the error of each source, the weights, the recommendation and the replay or live label (verify: `tests/test_api.py` cases for the new endpoint, read-only, as-of parameter)
+  Done: `vahti blend --evaluate` writes `data/nowcast/blend/{evaluation,ablation,recommendation}.parquet`; `GET /api/v1/horizon?as_of=` reads them with `fits.parquet` and `forecasts.parquet`. Tests: `test_demo_api__horizon_unavailable_until_the_evaluation_is_written`, `..._splits_replay_and_live_and_hides_later_rows`, `..._as_of_limits_weights_and_live_rows_to_the_past`, `..._rejects_naive_as_of`.
+- [ ] 4.2 UI page "horizons" (code and UI tests done in `web/horizon.html`; browser check still open: the Cursor browser could not reach the local server): error by lead of each source and of the combination, weights by lead, ablation, recommendation, links to the limits page; the method page explains the combination (verify: UI tests as for the other pages; a browser check of the page against the stored replay)
 - [ ] 4.3 Live evaluation over the days the VM and the laptop have collected since the combination went live, labelled live, separate from the replay (verify: the table in the explainer; no live row mixed into the replay table)
 - [ ] 4.4 Docs: explainer Results with measured numbers and deviations, `docs/engine.md` section for the combination, `docs/benchmark.md` variant, `openspec validate m7-horizon-models --strict`, `ruff`, `pytest`, `tools/docs_check.py` (verify: all pass)
 
