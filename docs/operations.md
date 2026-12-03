@@ -114,6 +114,7 @@ An always-on machine matters because snapshots of the rolling forecast cannot be
 | `deploy/vm/migrate-data.sh <ip>` | Hand-over: stops the laptop agent, copies `data/`, then enables and starts the VM timer. Never run two collectors against different copies of the store. |
 | `deploy/vm/pull-data.sh <ip>` | Copies the VM's `data/` to the laptop for analysis (read-only on the VM; no `--delete`). Refuses to run while the laptop collector is loaded. |
 | `deploy/vm/vahti-update.{service,timer}` | `vahti update` every 5 minutes as an unprivileged user; writable paths limited to `data/`, `cache/`, `reports/`. |
+| `deploy/vm/vahti-live.{service,timer}` | `vahti nowcast` then `vahti blend` every 5 minutes (live horizon combination, task 1.4); memory capped at 2 GB; not enabled by `deploy.sh`. Start it only after the replays: `sudo -u vahti sh -c 'cd /opt/tuulivahti && .venv/bin/vahti nowcast --replay && .venv/bin/vahti blend --replay'`, then `sudo systemctl enable --now vahti-live.timer`. |
 
 Order: `az login` → `deploy/azure/provision.sh --apply` → `deploy/vm/deploy.sh <ip>` → `deploy/vm/migrate-data.sh <ip>`. Afterwards the VM is the only collector; analysis happens locally on a copy made with `deploy/vm/pull-data.sh <ip>`. Logs: `journalctl -u vahti-update`.
 

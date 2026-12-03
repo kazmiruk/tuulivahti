@@ -1,0 +1,20 @@
+[Unit]
+Description=Tuulivahti live nowcast and horizon combination (vahti nowcast, then vahti blend)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=vahti
+WorkingDirectory=/opt/tuulivahti
+# the second line runs only if the first succeeded: the combination needs the new nowcast cycles
+ExecStart=/opt/tuulivahti/.venv/bin/vahti nowcast
+ExecStart=/opt/tuulivahti/.venv/bin/vahti blend
+TimeoutStartSec=600
+# the collector (vahti-update) shares the VM; a runaway live job must not take it down
+MemoryMax=2G
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/tuulivahti/data /opt/tuulivahti/cache /opt/tuulivahti/reports
