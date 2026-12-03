@@ -1,0 +1,95 @@
+# Explainer: M7 — Horizon models: one combination per lead
+
+## Summary
+
+No single forecast of Finnish wind production is best at every look-ahead. Holding the last measured production (persistence) is best for the next hour, the day-ahead forecast of Fingrid (FG-DA) is best beyond about four hours, and our Kalman nowcast (TV-KF) is best in between. M7 combines them: for each look-ahead (lead) it learns, from earlier months only, how much to trust each source, and publishes one forecast that is better than the best single open forecast at that lead. It also measures what each source adds at each lead, so the answer to "what do satellites, weather runs or Fingrid's own forecasts bring, and when" is a table, not an opinion. The product goal is unchanged: a forecast of the deviation from the official forecast that is better than what open data give alone, measured in megawatts and in euros; the combination is the first step, the improvement of the individual sources is the second.
+
+## The problem
+
+At a 60-minute lead the mean absolute error of the first nowcast on the replay was 289 MW, of persistence 296 MW and of FG-DA 427 MW (M6, Results). At 15 minutes persistence (175 MW) beat TV-KF (221 MW); at 6 hours FG-DA (427 MW) beat TV-KF (466 MW). Picking the best source per lead would give a patchwork. And the sources are not redundant: at 60 minutes the last production says where the fleet is, the filter says where the weather is taking it, and FG-DA says what the market already expects. A forecast that ignores two of the three throws away information.
+
+## Key concepts
+
+- **Lead** — how far ahead of the cycle the target interval is (15 min … 6 h now, up to 36 h later).
+- **Horizon** — a group of leads: short (up to 1 h), medium (1–6 h), long (6–36 h).
+- **Open forecast** — a forecast anyone can take from open data without our model: persistence and FG-DA. The *best open forecast* of a lead is the one with the lower error there.
+- **Combination (TV-BLEND)** — persistence plus a weighted sum of how much each other forecast differs from persistence.
+- **Rolling origin** — evaluating each month with weights learned on earlier months only, so that nothing from the future reaches a forecast.
+- **Ablation (leave one out)** — refitting the combination without one source to see how much that source added.
+
+## How it works
+
+1. **Collect the inputs at the cycle time T**: the newest measured production (persistence), the TV-KF median for each lead, the background curve (ECMWF wind through the fleet power curve) and FG-DA for the target interval. Only rows issued at or before T count (D3). FG-DA is issued 12–37 h before its target, so it is always available for leads up to 6 h.
+2. **Form the differences** of each forecast from persistence. Persistence is the anchor because at short leads it is already close to the truth, and the other sources only say how far to move away from it.
+3. **Fit weights per lead** by ridge least squares on the previous six months (targets known before the month starts), mapping those differences to the later error of persistence (D2).
+4. **Predict** persistence plus the weighted differences, limited to 0 and the capacity basis.
+5. **Evaluate** each month with weights from earlier months, the hold-out apart, with the error on identical intervals, the gain over the best open forecast, the share of months won, a bootstrap over days, and the ablation (D4).
+
+Worked example (illustrative numbers, weights of the 60-minute row of V20: 0.51 for TV-KF, −0.12 for the background curve, 0.21 for FG-DA). Persistence 2 000 MW, TV-KF 2 300, background curve 2 600, FG-DA 2 800. Differences: +300, +600, +800. Combination = 2 000 + 0.51·300 − 0.12·600 + 0.21·800 = 2 000 + 153 − 72 + 168 = 2 249 MW. The filter and the day-ahead forecast agree that production is rising; the background curve is the most extreme, and a negative weight says that, when it is above the filter, the filter has usually already accounted for it.
+
+```mermaid
+flowchart LR
+  A[Measured production] --> P[Persistence]
+  W[ECMWF 100 m wind] --> K[TV-KF]
+  W --> B[Background curve]
+  F[FG-DA] --> C
+  P --> C[Combination per lead]
+  K --> C
+  B --> C
+  C --> E[Evaluation vs best open forecast]
+  C --> S[Settlement in euros]
+```
+
+## Decisions and why
+
+- **D1 — by lead, not by model.** Weights change smoothly but strongly with lead (FG-DA weight 0.09 at 15 min, 0.59 at 6 h, V20); one set of weights per lead costs 24 numbers a month. A shared model would blur that.
+- **D2 — a linear combination around persistence.** It is explainable (a weight is a trust) and needs one tuning parameter. Rejected: gradient boosting (M4; non-linear gain unknown, harder to guard against leakage), a Kalman filter with the other forecasts as measurements (needs error covariances per lead; kept for the improvement phase), choosing the best source per lead (it is the baseline we want to beat). Cost: the fit minimises squared error while we report absolute error.
+- **D3 — as-of.** The same rule as everywhere: issue time at or before the cycle, targets known before the training month. A missing input never becomes zero.
+- **D4 — rolling origin, hold-out apart, day bootstrap.** Random cross-validation leaks through autocorrelation; a single split hides the season. The criterion is deliberately demanding: lower error on the test months and the hold-out, and a bootstrap interval below zero.
+- **D6 — Fingrid's rolling forecast joins when history exists.** It has been collected since 2026-12-02 (V2) and cannot be replayed; until about March 2027 the combination is evaluated without it.
+- **D7 — improvement after the combination.** The combination is the floor; changes to the sources are judged by whether they raise the combination's gain at some lead, not by their own error.
+
+## How we know it works
+
+- Unit tests on synthetic series: identical inputs give persistence, output limits hold, weights are per lead, a lead with too few rows is reported as unavailable, changing data after the cutoff changes neither weights nor forecasts.
+- Evaluation tests on synthetic fixtures: identical intervals in every column, the best open forecast changes with the lead, an interval that includes zero is "not distinguishable", a lead that fails the criterion recommends the open forecast.
+- The replay reproduces the numbers of V20 within 1 MW (task 1.3, 2.1).
+- Settlement hand calculation of `fg-da+tv-blend` (task 2.2).
+- **What would prove the approach wrong:** the hold-out gain over the best open forecast negative at a lead, or no gain in euros at the 60-minute lead at spread 5 €/MWh, or weights that jump between months so that the gain disappears with a shorter window (task 0.2).
+
+## Limits and risks
+
+- The numbers so far are replay: ECMWF 00 and 12 UTC runs only, so backgrounds are up to 12 hours old; live runs should do better, and the live evaluation is the real test (task 4.3).
+- The hold-out is two autumn–winter months; it cannot separate a gain of 4–6 % from zero at 15 min and 6 h (V20). The test months (19, including a summer) can.
+- MAE is not euros: the settlement variant is computed before anything is recommended.
+- Leads beyond 6 h need the replay forecasts extended (open question in the design).
+- Persistence needs fresh measurements; if the observation lag grows, the short leads degrade (V16).
+- Curtailment and negative prices move production without any wind change (V15); the combination learns an average of them, no more.
+
+## What it enables next
+
+- The improvement phase (σ_y grid, production-level-and-trend state, least-absolute-deviation fit, more inputs, Fingrid's rolling forecast) measured against a number to beat rather than against a single source.
+- The M5 benchmark against Fingrid's rolling forecast with a stronger candidate.
+- The early-warning classifier (M4) with the combination's error as a feature.
+
+## Results
+
+Spike V20 (`spikes/v20_horizon_blend.py`, replay 2025-06..2026-12, 19 test months, mean absolute error in MW; the best open forecast is persistence up to 90 minutes and FG-DA from 2 hours).
+
+| Lead | Combination | Best open | Gain | Months won | 95 % interval of the daily difference (MW) |
+|---|---|---|---|---|---|
+| 15 min | 160 | 167 | +4.5 % | 17/19 | −10.2 … −5.2 |
+| 60 min | 242 | 286 | +15.5 % | 18/19 | −51.5 … −38.2 |
+| 120 min | 307 | 416 | +26.1 % | 18/19 | −125.0 … −92.3 |
+| 180 min | 345 | 416 | +17.1 % | 17/19 | −86.2 … −56.8 |
+| 360 min | 389 | 416 | +6.5 % | 14/19 | −38.9 … −14.8 |
+
+Hold-out (two months): gain +5.5, +16.6, +24.5, +16.9 and +6.0 % at the same leads; the interval includes zero at 15, 30 and 360 minutes. Leave-one-out: persistence plus FG-DA alone gives +2.9, +9.5, +18.7 and +0.1 % at 15, 60, 120 and 360 minutes; without TV-KF +2.8, +9.4, +18.7, +0.7 %; without FG-DA +3.3, +12.4, +20.3, −11.4 %. TV-KF adds 1.7 points at 15 min, 6.1 at 60, 7.4 at 120 and 5.8 at 360; FG-DA 1.2, 3.1, 5.8 and 17.9; the background curve 0.4–2.3. To be completed after implementation: the chosen window and ridge (task 0.2), euros, live results and deviations.
+
+## Glossary
+
+- **Ablation** — the same evaluation with one input removed.
+- **Best open forecast** — the better of persistence and FG-DA at a lead.
+- **Ridge** — least squares with a small penalty on the weights so that correlated inputs do not produce extreme weights.
+- **Bootstrap over days** — resampling whole days with replacement to see how much the average difference would vary.
+- **Hold-out** — the last months, not used to choose any setting, reported separately.
