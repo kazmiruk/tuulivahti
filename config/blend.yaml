@@ -1,0 +1,25 @@
+# Settings of the horizon combination (what the replay and the live cycle compute per lead).
+# Explained in: openspec/changes/m7-horizon-models/design.md (D1-D4) and V20 in docs/verification.md.
+#
+# version               schema version of this file
+# leads_min             leads with their own weights (replay forecasts exist at every 15 min to 6 h)
+# inputs                forecasts combined with persistence; names from the engine (tv-kf,
+#                       bg-curve, fg-da). Persistence is the anchor and is always used.
+# train_months          length of the rolling window of earlier months the weights are fitted on
+#                       (V20 addendum: 6 months chosen before the hold-out; 12 months did better in
+#                       the hold-out and were not switched to, see the addendum)
+# min_rows              a lead with fewer training rows has no combination and is reported as
+#                       unavailable (never a silent fallback)
+# ridge                 relative ridge penalty on the weights (0.001 of the mean diagonal)
+# observation_lag_min   a measured interval is known this long after it ends (V16, 22 min for the
+#                       15-minute series); training rows must be known before the month begins
+# holdout_months        the last replay months, reported separately and not used for any choice
+version: 1
+leads_min: [15, 30, 60, 90, 120, 180, 240, 300, 360]
+inputs: [tv-kf, bg-curve, fg-da]
+train_months: 6
+min_rows: 2000
+ridge: 0.001
+observation_lag_min: 22
+interval_min: 15
+holdout_months: 2

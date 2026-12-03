@@ -28,6 +28,7 @@ DEFAULT_FILES: dict[str, str] = {
     "amv.yaml": "config/amv.yaml",
     "nowcast.yaml": "config/nowcast.yaml",
     "levels.yaml": "config/levels.yaml",
+    "blend.yaml": "config/blend.yaml",
 }
 
 

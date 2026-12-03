@@ -41,7 +41,7 @@ SOURCES = {
 }
 OPEN = ["persistence", "fg-da"]  # the open-data forecasts a user could take directly
 RIDGE = 1e-3
-LAG_S = 22 * 60  # a target is known 15 min after it ends plus the publication lag
+LAG_S = 22 * 60  # publication lag of wind_actual_15m (V16); the interval is known at its end + lag
 
 
 def month_start(day: date, shift: int = 0) -> datetime:
@@ -95,11 +95,11 @@ def design(frame: pl.DataFrame, names: list[str]) -> tuple[np.ndarray, np.ndarra
     return persistence, x
 
 
-def fit_weights(frame: pl.DataFrame, names: list[str]) -> np.ndarray:
+def fit_weights(frame: pl.DataFrame, names: list[str], ridge: float = RIDGE) -> np.ndarray:
     persistence, x = design(frame, names)
     y = frame["actual_mw"].to_numpy() - persistence
     gram = x.T @ x
-    gram += RIDGE * np.mean(np.diag(gram)) * np.eye(len(names))
+    gram += ridge * np.mean(np.diag(gram)) * np.eye(len(names))
     return np.linalg.solve(gram, x.T @ y)
 
 
@@ -108,7 +108,9 @@ def predict(frame: pl.DataFrame, weights: np.ndarray, names: list[str]) -> np.nd
     return np.clip(persistence + x @ weights, 0.0, frame["capacity_mw"].to_numpy())
 
 
-def evaluate(data: pl.DataFrame, train_months: int, first_test: date) -> pl.DataFrame:
+def evaluate(
+    data: pl.DataFrame, train_months: int, first_test: date, ridge: float = RIDGE
+) -> pl.DataFrame:
     parts = []
     months = sorted(data["month"].unique().to_list())
     for month in months:
@@ -119,14 +121,14 @@ def evaluate(data: pl.DataFrame, train_months: int, first_test: date) -> pl.Data
             layer = data.filter(pl.col("lead_min") == lead)
             train = layer.filter(
                 (pl.col("month") >= lo)
-                & (pl.col("target_start_utc") < month - timedelta(seconds=LAG_S))
+                & (pl.col("target_start_utc") < month - timedelta(seconds=LAG_S + 900))
             )
             test = layer.filter(pl.col("month") == month)
             if train.height < 2000 or test.is_empty():
                 continue
             extra = []
             for name, columns in VARIANTS.items():
-                weights = fit_weights(train, columns)
+                weights = fit_weights(train, columns, ridge)
                 key = "blend_mw" if name == "all" else f"blend_{name}"
                 extra.append(pl.Series(key, predict(test, weights, columns)))
                 if name == "all":

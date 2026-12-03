@@ -7,7 +7,7 @@ Produce, for each lead, one forecast of national wind production that combines t
 ## ADDED Requirements
 
 ### Requirement: Horizons and leads
-The system SHALL define the horizons in `config/blend.yaml` as lists of leads (default: short 15, 30, 45 and 60 minutes; medium 90 minutes to 6 hours in 30-minute steps; long beyond 6 hours up to 36 hours in 1-hour steps when inputs exist) and SHALL fit and store the combination separately for each lead.
+The system SHALL define the horizons in `config/blend.yaml` as lists of leads (default: 15, 30, 60, 90, 120, 180, 240, 300 and 360 minutes, the leads of V20; the short, medium and long groups are labels on these leads, and leads beyond 6 hours are added when their replay exists) and SHALL fit and store the combination separately for each lead.
 
 #### Scenario: Weights per lead
 - **WHEN** the combination is fitted for a month
