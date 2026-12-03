@@ -177,3 +177,20 @@ def test_source_eval__lower_error_but_higher_cost_is_not_recommended() -> None:
         table.filter(pl.col("period") == "test")["best_open"][0]
     ]
     assert rec["test_euro_gap"][0] == -0.01
+
+
+def test_source_eval__euro_interval_that_includes_zero_is_not_met() -> None:
+    """Spec source-evaluation: Success criterion (euro interval includes zero, not met)."""
+    frame = joined(60, True)
+    table, _ = se.compare(frame, cfg(), euro_for(frame, spread=0.0))
+    assert se.recommendation(table)["criterion_met"].all()
+    # the point estimate stays above zero, the interval of the daily euro gap crosses it
+    straddle = table.with_columns(
+        pl.when(pl.col("period") == "test")
+        .then(-0.01)
+        .otherwise(pl.col("euro_ci_low"))
+        .alias("euro_ci_low")
+    )
+    rec = se.recommendation(straddle)
+    assert not rec["criterion_met"].any()
+    assert rec["recommended"][0] == table.filter(pl.col("period") == "test")["best_open"][0]

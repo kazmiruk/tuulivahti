@@ -178,6 +178,40 @@ def euro_saving(sub: pl.DataFrame, correction: str, euro: Euro) -> float:
     return 1.0 - _cost(sub, correction, euro) / base
 
 
+def _daily_costs(sub: pl.DataFrame, correction: str | None, euro: Euro) -> pl.DataFrame:
+    """Settlement cost per day (the evaluation's day) of FG-DA alone or with a correction."""
+    day_ahead = pl.col("fg_da_mw")
+    q_id = pl.lit(0.0) if correction is None else (pl.col(correction) - day_ahead) * HOURS_PER_STEP
+    positions = sub.select(
+        "day",
+        (pl.col("actual_mw") * HOURS_PER_STEP).alias("q_actual_mwh"),
+        (day_ahead * HOURS_PER_STEP).alias("q_da_mwh"),
+        q_id.alias("q_id_mwh"),
+        "p_da",
+        "p_imb",
+    )
+    priced = settle_intervals(positions, fee=euro.fee_eur_per_mwh, spread=euro.spread_eur_per_mwh)
+    return priced.group_by("day").agg(pl.col("cost_eur").sum()).sort("day")
+
+
+def euro_interval(sub: pl.DataFrame, euro: Euro) -> Interval:
+    """95 % day-bootstrap interval of the euro gap: combination minus the better open forecast.
+
+    The better open forecast in euros is the larger of zero (FG-DA alone) and the persistence
+    correction, as in `_lead_row`. The same days are drawn for every variant.
+    """
+    fg = _daily_costs(sub, None, euro)["cost_eur"].to_numpy()
+    pers = _daily_costs(sub, OPEN_COLUMNS["persistence"], euro)["cost_eur"].to_numpy()
+    comb = _daily_costs(sub, "blend::all", euro)["cost_eur"].to_numpy()
+    rng = np.random.default_rng(SEED)
+    draws = rng.integers(0, fg.size, (DRAWS, fg.size))
+    base = fg[draws].sum(axis=1)
+    saving_comb = 1.0 - comb[draws].sum(axis=1) / base
+    saving_pers = 1.0 - pers[draws].sum(axis=1) / base
+    gaps = saving_comb - np.maximum(0.0, saving_pers)
+    return Interval(float(np.percentile(gaps, 2.5)), float(np.percentile(gaps, 97.5)))
+
+
 def _lead_row(
     sub: pl.DataFrame, lead: int, period: str, cfg: BlendConfig, euro: Euro
 ) -> dict[str, object]:
@@ -205,6 +239,7 @@ def _lead_row(
     euro_persistence = euro_saving(sub, OPEN_COLUMNS["persistence"], euro)
     # the better open forecast in euros: persistence correction, or FG-DA alone (saving zero)
     euro_open = max(0.0, euro_persistence)
+    euro_ci = euro_interval(sub, euro)
     return {
         "lead_min": lead,
         "period": period,
@@ -228,6 +263,8 @@ def _lead_row(
         "euro_blend": euro_blend,
         "euro_persistence": euro_persistence,
         "euro_gap": euro_blend - euro_open,
+        "euro_ci_low": euro_ci.low,
+        "euro_ci_high": euro_ci.high,
     }
 
 
@@ -246,7 +283,8 @@ def recommendation(table: pl.DataFrame) -> pl.DataFrame:
 
     Criterion (spec source-evaluation): on the test months and on the hold-out, lower MAE than
     the best open forecast and a saving in euros at the criterion spread larger than the best open
-    forecast's; and on the test months the 95 % interval of the daily MAE difference below zero.
+    forecast's; on the test months the 95 % interval of the daily MAE difference below zero and
+    the 95 % interval of the daily euro gap above zero.
     """
     out = []
     for lead in sorted(table["lead_min"].unique().to_list()):
@@ -255,7 +293,7 @@ def recommendation(table: pl.DataFrame) -> pl.DataFrame:
         if test.is_empty():
             continue
         t = test.row(0, named=True)
-        met = t["gain"] > 0 and t["ci_day_high"] < 0 and t["euro_gap"] > 0
+        met = t["gain"] > 0 and t["ci_day_high"] < 0 and t["euro_gap"] > 0 and t["euro_ci_low"] > 0
         h = hold.row(0, named=True) if not hold.is_empty() else None
         if h is not None:
             met = met and h["gain"] > 0 and h["euro_gap"] > 0
@@ -267,6 +305,8 @@ def recommendation(table: pl.DataFrame) -> pl.DataFrame:
                 "test_gain": t["gain"],
                 "holdout_gain": h["gain"] if h is not None else None,
                 "test_euro_gap": t["euro_gap"],
+                "test_euro_ci_low": t["euro_ci_low"],
+                "test_euro_ci_high": t["euro_ci_high"],
                 "holdout_euro_gap": h["euro_gap"] if h is not None else None,
             }
         )
@@ -312,15 +352,17 @@ def render(table: pl.DataFrame, ablation: pl.DataFrame, rec: pl.DataFrame) -> st
         "",
         f"## Euros at {spread:g} EUR/MWh spread (share of the FG-DA settlement cost saved)",
         "",
-        "| lead | period | combination | persistence | better open in euros | euro gap |",
-        "|---|---|---|---|---|---|",
+        "| lead | period | combination | persistence | better open in euros | euro gap "
+        "| 95 % interval of the gap (test) |",
+        "|---|---|---|---|---|---|---|",
     ]
     for r in table.sort("lead_min", "period").iter_rows(named=True):
         open_euro = max(0.0, r["euro_persistence"])
         lines.append(
             f"| {r['lead_min']} | {r['period']} | {r['euro_blend'] * 100:+.1f} % "
             f"| {r['euro_persistence'] * 100:+.1f} % | {open_euro * 100:+.1f} % "
-            f"| {r['euro_gap'] * 100:+.1f} pts |"
+            f"| {r['euro_gap'] * 100:+.1f} pts "
+            f"| {r['euro_ci_low'] * 100:+.1f} .. {r['euro_ci_high'] * 100:+.1f} pts |"
         )
     lines += [
         "",

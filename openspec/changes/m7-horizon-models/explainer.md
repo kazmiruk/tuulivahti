@@ -114,7 +114,7 @@ The megawatt part of the criterion holds at all nine leads (the euro part, added
 | TV-KF | 50.1 / 31.0 / 11.8 % | 62.2 / 49.8 / 37.3 % |
 | Background curve | −5.2 / −25.9 / −46.7 % | 24.7 / 11.0 / −2.7 % |
 
-**Euro part of the criterion (decided by the human on 2026-12-03; `vahti blend --evaluate`, criterion spread 5 €/MWh).** A lead now recommends the combination only if it is better in MW and in euros, on the test months and on the hold-out. The better open forecast in euros is the larger of zero (FG-DA alone) and the saving of FG-DA with the persistence correction. Share of the FG-DA settlement cost saved, and the euro gap in points (combination minus the better open forecast):
+**Euro part of the criterion (decided by the human on 2026-12-03; `vahti blend --evaluate`, criterion spread 5 €/MWh).** A lead now recommends the combination only if it is better in MW and in euros, on the test months and on the hold-out, and the 95 % day interval of the euro gap on the test months lies above zero (the interval rule, decided by the human on the same day). The better open forecast in euros is the larger of zero (FG-DA alone) and the saving of FG-DA with the persistence correction. Share of the FG-DA settlement cost saved, and the euro gap in points (combination minus the better open forecast):
 
 | Lead | Test: combination | Test: better open | Test: gap | Hold-out: combination | Hold-out: better open | Hold-out: gap | Recommended |
 |---|---|---|---|---|---|---|---|
@@ -124,17 +124,17 @@ The megawatt part of the criterion holds at all nine leads (the euro part, added
 | 90 min | 24.5 % | 22.7 % | +1.8 | 34.4 % | 55.4 % | −21.0 | persistence |
 | 120 min | 16.0 % | 7.4 % | +8.6 | 26.3 % | 43.7 % | −17.4 | FG-DA |
 | 180 min | 6.6 % | 0.0 % | +6.6 | 15.0 % | 19.5 % | −4.5 | FG-DA |
-| 240 min | 2.0 % | 0.0 % | +2.0 | 9.3 % | 0.0 % | +9.3 | **combination** |
+| 240 min | 2.0 % | 0.0 % | +2.0 | 9.3 % | 0.0 % | +9.3 | FG-DA |
 | 300 min | −1.2 % | 0.0 % | −1.2 | 6.0 % | 0.0 % | +6.0 | FG-DA |
 | 360 min | −3.9 % | 0.0 % | −3.9 | 4.4 % | 0.0 % | +4.4 | FG-DA |
 
-Only 240 minutes meets every condition, and its margin is thin on the test months (+2.0 points in euros). V23 gives the euro gap an interval: it includes zero at every lead on both periods (240 minutes: −10.0 to +11.3 points on the test months, −64.9 to +14.2 on the hold-out). The euro gap is therefore not distinguishable from zero at any lead, and the 240-minute recommendation rests on a point estimate. Up to two hours the combination has the lower error in MW but a lower euro saving than persistence on the hold-out (November–December 2026), and at 15–60 minutes on the test months as well. The MW result is unchanged: the combination is published at every lead, and the recommendation says which forecast to use where the criterion is not met.
+No lead meets every condition. At 240 minutes the point estimate on the test months is +2.0 points, but the 95 % day interval runs from −10.3 to +11.3 points (report; V23 by target day gives −10.0 to +11.3); on the hold-out it runs from −64.5 to +14.2. The euro gap is not distinguishable from zero at any lead on either period, so under the interval rule the open forecast is recommended at every lead. Up to two hours the combination has the lower error in MW but a lower euro saving than persistence on the hold-out (November–December 2026), and at 15–60 minutes on the test months as well. The MW result is unchanged: the combination is published at every lead, and the recommendation says which open forecast to use, because the criterion is not met at any lead.
 
 The sign of the errors matters for euros and not for MAE. At 60 minutes on the test months the combination has 15 % less imbalance volume than persistence (2.70 against 3.19 million MWh) and 26 % less intraday volume (4.0 against 5.4 million MWh), but a higher imbalance cost (49.6 against 38.2 million EUR), because the imbalance price depends on the direction of the deviation. The signed-error analysis (V23) explains where the cost comes from: the combination's monthly bias has the sign of FG-DA's in 15 of 17 months, at about a fifth of its size where FG-DA's bias is large, while persistence's bias stays within ±12 MW. The euro cost follows the signed bias times the price spread, which MAE does not see. The combination appears to inherit part of FG-DA's offset through its FG-DA weight; this is a hypothesis, not yet tested. The 60-minute test value agrees with `vahti settle` (39.6 and 36.4 %); on the hold-out it differs by 0.1 point (44.9 against 45.0), because `settle` takes the latest issue at least 60 minutes before delivery and the evaluation the row at exactly the lead.
 
 **Deviations.** The test months start in August 2025, not June (V20): the full training window is required so that no month is fitted on less than six months. The results of V20 on June 2025 onwards were reported with partial windows.
 
-Not done: live results (task 4.3), the VM timer for the combination, the M7 page in the UI and API (4.1–4.2), a decision on whether the euro part of the criterion needs an interval below zero (open for the human, V23), and a bias term for the combination (an intercept or a seasonal term changes the combination and needs its own verification).
+Not done: live results (task 4.3), the VM timer for the combination, the M7 page in the UI and API (4.1–4.2), and a bias term for the combination (an intercept or a seasonal term changes the combination and needs its own verification).
 
 ## Glossary
 
