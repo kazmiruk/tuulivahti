@@ -173,6 +173,76 @@ def apply(frame: pl.DataFrame, fits: Mapping[int, LeadFit]) -> pl.DataFrame:
     return pl.concat(parts)
 
 
+def join_inputs(forecasts: pl.DataFrame, actual: pl.DataFrame, fg_da: pl.DataFrame) -> pl.DataFrame:
+    """Attach the measured interval and the day-ahead forecast known at each cycle.
+
+    `actual` has `target_start_utc` and `actual_mw` (15-minute series). `fg_da` has
+    `target_start_utc`, `fg_da_mw` and `fg_issued_at_utc`. A day-ahead value counts only if it was
+    issued at or before the cycle (`issued_at_utc` of the forecast row), the as-of rule.
+    """
+    day_ahead = fg_da.select("target_start_utc", "fg_da_mw", "fg_issued_at_utc")
+    joined = forecasts.join(actual, on="target_start_utc", how="left").join(
+        day_ahead, on="target_start_utc", how="left"
+    )
+    known = pl.col("fg_issued_at_utc") <= pl.col("issued_at_utc")
+    joined = joined.with_columns(
+        pl.when(known).then(pl.col("fg_da_mw")).otherwise(None).cast(pl.Float64).alias("fg_da_mw")
+    ).drop("fg_issued_at_utc")
+    return joined.unique(["issued_at_utc", "lead_min", "target_start_utc"], keep="last")
+
+
+def month_of(frame: pl.DataFrame) -> pl.Series:
+    """Start of the month of each row's cycle (UTC)."""
+    return frame["issued_at_utc"].dt.truncate("1mo")
+
+
+def apply_month(
+    frame: pl.DataFrame, month_start: datetime, cfg: BlendConfig
+) -> tuple[pl.DataFrame, dict[int, LeadFit]]:
+    """Fit on the training rows before `month_start`, then score the cycles issued in that month."""
+    fits = fit_month(frame, month_start, cfg)
+    issued = frame.filter(pl.col("issued_at_utc").dt.truncate("1mo") == month_start)
+    return apply(issued, fits).with_columns(pl.lit(month_start).alias("fit_month")), fits
+
+
+def replay(frame: pl.DataFrame, cfg: BlendConfig) -> tuple[pl.DataFrame, pl.DataFrame]:
+    """Rolling origin over every issue month: each month uses only weights fitted before it.
+
+    Returns the scored rows (`blend_mw` per cycle, lead and target, with `fit_month`) and one row
+    per (fit month, lead) with the weights, the rows used and the reason when unavailable.
+    """
+    months = sorted(frame["issued_at_utc"].dt.truncate("1mo").unique().to_list())
+    scored: list[pl.DataFrame] = []
+    records: list[dict[str, object]] = []
+    for month in months:
+        part, fits = apply_month(frame, month, cfg)
+        if not part.is_empty():
+            scored.append(part)
+        records.extend(_fit_record(month, fit) for fit in fits.values())
+    out = (
+        pl.concat(scored)
+        if scored
+        else frame.head(0).with_columns(
+            pl.lit(None, dtype=pl.Float64).alias("blend_mw"), pl.lit(None).alias("fit_month")
+        )
+    )
+    return out, pl.from_dicts(records, infer_schema_length=None)
+
+
+def _fit_record(month: datetime, fit: LeadFit) -> dict[str, object]:
+    record: dict[str, object] = {
+        "fit_month": month,
+        "lead_min": fit.lead_min,
+        "available": fit.available,
+        "n_rows": fit.n_rows,
+        "train_from": fit.train_from,
+        "unavailable_reason": fit.unavailable_reason,
+    }
+    for name, weight in zip(fit.inputs, fit.weights, strict=True):
+        record[f"w_{name}"] = weight
+    return record
+
+
 __all__ = [
     "BlendError",
     "INPUT_COLUMNS",
@@ -183,6 +253,10 @@ __all__ = [
     "fit_lead",
     "fit_month",
     "fit_weights",
+    "join_inputs",
+    "month_of",
+    "replay",
+    "apply_month",
     "shift_months",
     "usable_targets",
 ]

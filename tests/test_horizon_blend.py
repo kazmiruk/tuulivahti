@@ -12,6 +12,7 @@ import polars as pl
 import pytest
 
 from tuulivahti.config import BlendConfig
+from tuulivahti.engine import blend
 from tuulivahti.engine.blend import (
     BlendError,
     apply,
@@ -200,3 +201,140 @@ def test_blend_config__rejects_repeated_inputs_and_empty_leads() -> None:
         cfg(inputs=["tv-kf", "tv-kf"])
     with pytest.raises(ValueError):
         cfg(leads_min=[])
+
+
+def _as_forecasts(frame: pl.DataFrame) -> pl.DataFrame:
+    """The columns the M6 replay writes for a forecast row (no actual, no day-ahead)."""
+    return frame.select(
+        "issued_at_utc",
+        "target_start_utc",
+        "lead_min",
+        "persistence_mw",
+        "p50_mw",
+        "bg_curve_mw",
+        "capacity_mw",
+    ).with_columns(pl.lit(True).alias("replay"))
+
+
+def _scrambled_after(frame: pl.DataFrame, cutoff: datetime) -> pl.DataFrame:
+    rng = np.random.default_rng(5)
+    late = pl.col("target_start_utc") >= cutoff
+    values = rng.normal(400, 250, frame.height)
+    return frame.with_columns(
+        pl.when(late).then(pl.lit(values)).otherwise(pl.col("actual_mw")).alias("actual_mw")
+    )
+
+
+def test_horizon_blend__forecasts_of_a_month_use_only_earlier_weights() -> None:
+    """Spec horizon-blend: Weights fitted on earlier data only (rolling origin, leakage check)."""
+    frame = pl.concat([synthetic(lead=15, days=220), synthetic(lead=60, days=220)])
+    base, fits = blend.replay(frame, cfg(train_months=2))
+    assert base.filter(pl.col("fit_month") != pl.col("issued_at_utc").dt.truncate("1mo")).is_empty()
+    moved, _ = blend.replay(_scrambled_after(frame, JULY), cfg(train_months=2))
+    before = base.filter(pl.col("issued_at_utc") < JULY).sort("issued_at_utc", "lead_min")
+    after = moved.filter(pl.col("issued_at_utc") < JULY).sort("issued_at_utc", "lead_min")
+    assert before["blend_mw"].to_list() == after["blend_mw"].to_list()
+    assert fits.filter(pl.col("available")).height > 0
+
+
+def test_horizon_blend__day_ahead_issued_after_the_cycle_is_not_used() -> None:
+    """Spec horizon-blend: Inputs as of the cycle (day-ahead issue time)."""
+    issued = datetime(2025, 3, 1, 12, tzinfo=UTC)
+    target = datetime(2025, 3, 1, 13, tzinfo=UTC)
+    forecasts = pl.DataFrame(
+        {
+            "issued_at_utc": [issued],
+            "target_start_utc": [target],
+            "lead_min": [60],
+            "persistence_mw": [100.0],
+            "p50_mw": [120.0],
+            "bg_curve_mw": [110.0],
+            "capacity_mw": [1000.0],
+        }
+    )
+    actual = pl.DataFrame({"target_start_utc": [target], "actual_mw": [130.0]})
+    late_day_ahead = pl.DataFrame(
+        {
+            "target_start_utc": [target],
+            "fg_da_mw": [125.0],
+            "fg_issued_at_utc": [datetime(2025, 3, 1, 14, tzinfo=UTC)],
+        }
+    )
+    joined = blend.join_inputs(forecasts, actual, late_day_ahead)
+    assert joined["fg_da_mw"][0] is None
+
+
+class _FakeStore:
+    """Only `read(key)`, as the blend job uses it; frames in the store's canonical columns."""
+
+    def __init__(self, frames: dict[str, pl.DataFrame]) -> None:
+        self._frames = frames
+
+    def read(self, key: str) -> pl.DataFrame:
+        return self._frames[key]
+
+
+def test_blend_job__replay_writes_scored_rows_and_weights(tmp_path) -> None:
+    """Spec horizon-blend: Storage and labelling (replay job, weights stored with the forecast)."""
+    from tuulivahti.engine.blend_job import replay_blend
+
+    frame = pl.concat([synthetic(lead=15, days=120), synthetic(lead=60, days=120)])
+    nowcast_dir = tmp_path / "nowcast"
+    (nowcast_dir / "forecasts").mkdir(parents=True)
+    _as_forecasts(frame).write_parquet(nowcast_dir / "forecasts" / "2025-01.parquet")
+    store = _FakeStore(
+        {
+            "wind_actual_15m": frame.select(
+                pl.col("target_start_utc").alias("ts_start_utc"),
+                pl.col("actual_mw").alias("value"),
+            ).with_columns(pl.lit(900).alias("resolution_s")),
+            "wind_fcst_fg_da": frame.select(
+                pl.col("target_start_utc").alias("ts_start_utc"),
+                pl.col("fg_da_mw").alias("value"),
+                (pl.col("target_start_utc") - pl.duration(hours=24)).alias("issued_at_utc"),
+            ),
+        }
+    )
+    summary = replay_blend(store, nowcast_dir, cfg(train_months=2))
+    scored = pl.read_parquet(nowcast_dir / "blend" / "forecasts.parquet")
+    fits = pl.read_parquet(nowcast_dir / "blend" / "fits.parquet")
+    assert summary["rows"] == scored.height > 0
+    assert summary["available_fits"] == fits.filter(pl.col("available")).height > 0
+    assert {"blend_mw", "fit_month"} <= set(scored.columns)
+    assert {"w_tv-kf", "w_fg-da"} <= set(fits.columns)
+    assert scored.filter(pl.col("blend_mw").is_not_null()).height > 0
+
+
+def test_blend_job__live_keeps_earlier_months_and_replaces_the_newest(tmp_path) -> None:
+    """Spec horizon-blend: Storage and labelling (live cycle scores the newest month only)."""
+    from tuulivahti.engine.blend_job import live_blend, replay_blend
+
+    frame = pl.concat([synthetic(lead=15, days=120), synthetic(lead=60, days=120)])
+    nowcast_dir = tmp_path / "nowcast"
+    (nowcast_dir / "forecasts").mkdir(parents=True)
+    _as_forecasts(frame).write_parquet(nowcast_dir / "forecasts" / "2025-01.parquet")
+    store = _FakeStore(
+        {
+            "wind_actual_15m": frame.select(
+                pl.col("target_start_utc").alias("ts_start_utc"),
+                pl.col("actual_mw").alias("value"),
+            ).with_columns(pl.lit(900).alias("resolution_s")),
+            "wind_fcst_fg_da": frame.select(
+                pl.col("target_start_utc").alias("ts_start_utc"),
+                pl.col("fg_da_mw").alias("value"),
+                (pl.col("target_start_utc") - pl.duration(hours=24)).alias("issued_at_utc"),
+            ),
+        }
+    )
+    cfg_small = cfg(train_months=2)
+    replay_blend(store, nowcast_dir, cfg_small)
+    before = pl.read_parquet(nowcast_dir / "blend" / "forecasts.parquet")
+    live_blend(store, nowcast_dir, cfg_small)
+    after = pl.read_parquet(nowcast_dir / "blend" / "forecasts.parquet")
+    april = datetime(2025, 4, 1, tzinfo=UTC)
+    earlier_before = before.filter(pl.col("issued_at_utc") < april).sort(
+        "issued_at_utc", "lead_min"
+    )
+    earlier_after = after.filter(pl.col("issued_at_utc") < april).sort("issued_at_utc", "lead_min")
+    assert earlier_before["blend_mw"].to_list() == earlier_after["blend_mw"].to_list()
+    assert after.height == before.height

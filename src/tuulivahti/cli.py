@@ -329,6 +329,27 @@ def nowcast(
 
 
 @app.command()
+def blend(
+    path: PathOption = Path("."),
+    replay: Annotated[
+        bool,
+        typer.Option("--replay", help="Score every replay cycle with rolling weights."),
+    ] = False,
+) -> None:
+    """Horizon combination per lead (M7): replay over the archive, or the newest issue month."""
+    from tuulivahti.config import load_blend_config
+    from tuulivahti.engine.blend_job import live_blend, replay_blend
+
+    paths, _catalog, store, _plugins = _open_project(path)
+    cfg = load_blend_config(paths.config_dir / "blend.yaml")
+    directory = paths.data_dir / "nowcast"
+    summary = replay_blend(store, directory, cfg) if replay else live_blend(store, directory, cfg)
+    typer.echo(
+        f"rows={summary['rows']} fits={summary['fits']} available_fits={summary['available_fits']}"
+    )
+
+
+@app.command()
 def serve(
     path: PathOption = Path("."),
     host: Annotated[
