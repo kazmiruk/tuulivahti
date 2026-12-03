@@ -1,6 +1,8 @@
 # DRAFT — task 3.2 (not agreed, not implemented)
 
-Status: proposal for approval. It changes `hub-wind-nowcast` (M6 delta), so per AGENTS.md it is
+Status: proposal for approval. Spike V22 (2026-12-03) ran first, as the human decided: accepted in
+megawatts at 15, 30 and 60 minutes; in euros the combination with state is still behind persistence
+on the hold-out, so the euro criterion would not change any recommendation yet (docs/verification.md, V22). It changes `hub-wind-nowcast` (M6 delta), so per AGENTS.md it is
 not implemented until the human approves this text. Files under `drafts/` are not specs.
 
 ## Why
@@ -51,5 +53,18 @@ model MUST NOT use any value available only after the cycle time.
 1. Approve the requirement text above (leads up to 60 minutes, production level and trend, weather
    as external input).
 2. Whether the spike V22 runs first (recommended: no spec change until V22 shows a gain).
-3. Whether the euro result (combination behind persistence at 60 min, V21) should be a second
-   criterion before any short-lead change.
+3. Euro criterion: decided on 2026-12-03 (added to the criterion, 5 EUR/MWh). Under it the state
+   model does not change any short-lead recommendation, because the hold-out euro gap stays
+   negative (−6.8 to −12.3 points). The human decides whether the state model is still wanted for
+   its megawatt gain, knowing that it changes no recommendation.
+
+## Spike result (V22, `spikes/v22_short_state.py`)
+
+- Megawatts, damping 0.95 (chosen on the test months): test −8.3 / −8.4 / −7.1 % at 15 / 30 / 60 min,
+  day intervals below zero; hold-out −9.8 / −10.1 / −8.8 %.
+- Euros at 5 EUR/MWh, test: +1.8 / +2.1 / +4.5 points over the better open forecast; hold-out:
+  −6.8 / −9.4 / −12.3 points (not met).
+- Lag check (same lag for state and level): gain 11.0 / 9.5 / 7.8 / 6.1 % at 22 / 37 / 52 / 67 min.
+- Not tested: the weather term of the requirement above. The spike did not build it; weather
+  enters through the background input of the combination. Before approval the text should either
+  drop the weather term from the state or specify and test it.
