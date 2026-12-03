@@ -1,6 +1,6 @@
 # DRAFT — task 3.2 (not agreed, not implemented)
 
-Status: proposal for approval. Spike V22 (2026-12-03) ran first, as the human decided: accepted in
+Status: not agreed; the human decided on 2026-12-03 to keep V22 as a recorded result and not to change the spec yet. Spike V22 (2026-12-03) ran first, as the human decided: accepted in
 megawatts at 15, 30 and 60 minutes; in euros the combination with state is still behind persistence
 on the hold-out, so the euro criterion would not change any recommendation yet (docs/verification.md, V22). It changes `hub-wind-nowcast` (M6 delta), so per AGENTS.md it is
 not implemented until the human approves this text. Files under `drafts/` are not specs.
