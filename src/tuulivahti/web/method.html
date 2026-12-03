@@ -30,6 +30,16 @@ chain in plain language and lists what the prototype does not do.</p>
   fixed time before delivery at the day-ahead price plus a spread, and settles the rest at the imbalance price with a fee.</li>
 </ol>
 
+<h2>Horizon combination</h2>
+<p>A second question is asked separately: can one forecast per lead beat the better of the two open forecasts, persistence and
+Fingrid's day-ahead forecast (FG-DA)? At each lead the combination is persistence plus weighted differences to TV-KF, the
+background curve and FG-DA. The weights are a ridge least-squares fit on the six months before each month, using only targets
+published before that month (no intercept). The combination is recommended at a lead only if it beats the better open forecast
+on the test months and on the hold-out months, its daily difference has an interval below zero, and its euro gap at a spread of
+5 EUR/MWh is positive with a 95 % interval above zero on the test months. In the current replay no lead meets every condition,
+so the page recommends the open forecast at each lead. The replay is not live; live rows are stored but not scored yet.
+The details are on the <a href="horizon.html">horizon page</a>.</p>
+
 <h2>Satellite observation</h2>
 <p><b>Is the satellite observation used in the published forecast?</b> No. The Kalman filter uses production only.
 Meteosat atmospheric motion vectors are collected and shown on the wind chain page together with their quality and counts.

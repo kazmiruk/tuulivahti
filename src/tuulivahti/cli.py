@@ -360,7 +360,10 @@ def blend(
         out = paths.root / "reports" / "blend_evaluation.md"
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(source_eval.render(table, ablation, rec))
-        typer.echo(f"wrote {out}")
+        from tuulivahti.engine.blend_job import write_evaluation
+
+        write_evaluation(directory, table, ablation, rec)
+        typer.echo(f"wrote {out} and the evaluation tables in {directory / 'blend'}")
         return
     summary = replay_blend(store, directory, cfg) if replay else live_blend(store, directory, cfg)
     typer.echo(

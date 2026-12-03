@@ -84,6 +84,23 @@ def evaluation_euro(store: Store, cfg: BlendConfig, settle: SettleConfig) -> Eur
     )
 
 
+EVALUATION_FILES = ("evaluation", "ablation", "recommendation")
+
+
+def write_evaluation(
+    directory: Path, table: pl.DataFrame, ablation: pl.DataFrame, rec: pl.DataFrame
+) -> dict[str, Path]:
+    """Store the per-lead evaluation as read-only tables for the API (`data/nowcast/blend/`)."""
+    target = directory / "blend"
+    target.mkdir(parents=True, exist_ok=True)
+    paths = {}
+    for name, frame in zip(EVALUATION_FILES, (table, ablation, rec), strict=True):
+        path = target / f"{name}.parquet"
+        frame.write_parquet(path, compression="zstd")
+        paths[name] = path
+    return paths
+
+
 def replay_blend(
     store: Store, directory: Path, cfg: BlendConfig, *, write_store: bool = True
 ) -> dict[str, int]:

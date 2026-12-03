@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tuulivahti - horizon combination</title><link rel="stylesheet" href="vendor/uplot/uPlot.min.css"><link rel="stylesheet" href="app.css"></head>
+<body><main>
+<h1>Horizon combination against the open forecasts</h1>
+<p class="lead">At each lead the combination starts from persistence (the last measured production) and moves it by weighted
+differences to TV-KF, the background curve and Fingrid's day-ahead forecast (FG-DA). The weights are fitted on the six months
+before each month and use only targets published before that month. The page recommends the combination at a lead only where
+it beats the better open forecast in MW and in euros; otherwise it names that open forecast.</p>
+<div id="replay" class="banner"></div>
+<div class="controls">
+  <label>Known at (UTC, optional)<input type="datetime-local" id="asof"></label>
+  <button id="load">Load</button>
+</div>
+<p class="note" id="labels"></p>
+
+<h2>Recommendation per lead</h2>
+<div id="recommendation" class="tablewrap"></div>
+<p class="note">Gain is the reduction of mean absolute error against the better open forecast. Euro gap is the difference
+in the share of FG-DA settlement cost saved, in percentage points, at a spread of 5 EUR/MWh; the criterion needs its 95 %
+interval (resampled days, replay) above zero. Hold-out months are the last two and were never used for choices.</p>
+
+<h2>Error by lead</h2>
+<div class="controls">
+  <label>Period<select id="period"><option value="test">test (replay months)</option><option value="holdout">hold-out (never tuned on)</option></select></label>
+</div>
+<div id="chart"></div>
+
+<h2>Contribution of each input</h2>
+<div id="ablation" class="tablewrap"></div>
+<p class="note">Gain of each combination against the better open forecast of the lead, when the named input is left out
+(all inputs: the combination as recommended). A negative gain means the variant is worse than the better open forecast.</p>
+
+<h2>Weights</h2>
+<div id="weights" class="tablewrap"></div>
+<p class="note" id="weightsInfo"></p>
+</main>
+<script src="vendor/uplot/uPlot.iife.min.js"></script><script src="common.js"></script>
+<script>
+initPage("horizon.html");
+const $ = (id) => document.getElementById(id);
+const NAMES = { combination: "combination", persistence: "persistence", "fg-da": "FG-DA", "tv-kf": "TV-KF", "bg-curve": "background through curve" };
+const SERIES = [["blend", "combination", "#111", 2.2], ["persistence", "persistence", "#067647", 1.2], ["fg_da", "FG-DA", "#6b7280", 1.4],
+  ["tv_kf", "TV-KF", "#1f6feb", 1.4], ["bg_curve", "background through curve", "#c2410c", 1.2]];
+const pct = (x) => x === null || x === undefined ? "-" : `${x > 0 ? "+" : ""}${fmtNum(100 * x, 1)} %`;
+const pts = (x) => x === null || x === undefined ? "-" : `${x > 0 ? "+" : ""}${fmtNum(100 * x, 1)} pts`;
+const cls = (x) => x === null || x === undefined ? "num" : (x > 0 ? "num pos" : "num neg");
+
+let evaluation = [], ablation = [], recommendation = [], criterion = null;
+
+async function load() {
+  try {
+    const asof = $("asof").value ? new Date($("asof").value + "Z").toISOString() : null;
+    const body = await getJson("/horizon", { as_of: asof });
+    if (!body.available) {
+      $("replay").textContent = body.note;
+      $("recommendation").replaceChildren(el("p", { class: "note" }, body.note));
+      return;
+    }
+    evaluation = body.evaluation; ablation = body.ablation; recommendation = body.recommendation; criterion = body.criterion;
+    renderBanner(body.labels);
+    renderRecommendation();
+    renderChart();
+    renderAblation();
+    renderWeights(body.weights);
+  } catch (error) { showError($("recommendation"), error); }
+}
+
+function renderBanner(labels) {
+  $("replay").textContent = "Replay: the evaluation was recomputed over the archive with weights fitted only on earlier months. " +
+    "It is not a live result.";
+  $("labels").textContent = labels.live_rows
+    ? `Live rows known at this time: ${fmtNum(labels.live_rows, 0)} from ${labels.live_cycles} cycle(s), ` +
+      `${fmtTime(labels.live_first_ms)} to ${fmtTime(labels.live_last_ms)} UTC. They are stored and shown here but not scored yet.`
+    : "No live rows known at this time. Live rows are stored but not scored yet.";
+}
+
+function renderRecommendation() {
+  const head = ["Lead", "Use", "Criterion met", "Test gain", "Test euro gap", "Test euro 95 % interval", "Hold-out gain", "Hold-out euro gap"];
+  const rows = recommendation.map((r) => el("tr", {},
+    el("td", {}, `${r.lead_min} min`),
+    el("td", {}, NAMES[r.recommended] || r.recommended),
+    el("td", { class: r.criterion_met ? "pos" : "neg" }, r.criterion_met ? "yes" : "no"),
+    el("td", { class: cls(r.test_gain) }, pct(r.test_gain)),
+    el("td", { class: cls(r.test_euro_gap) }, pts(r.test_euro_gap)),
+    el("td", { class: "num" }, r.test_euro_ci_low === null ? "-" : `${pts(r.test_euro_ci_low)} to ${pts(r.test_euro_ci_high)}`),
+    el("td", { class: cls(r.holdout_gain) }, pct(r.holdout_gain)),
+    el("td", { class: cls(r.holdout_euro_gap) }, pts(r.holdout_euro_gap))));
+  $("recommendation").replaceChildren(table(head, rows));
+}
+
+function renderChart() {
+  const period = $("period").value;
+  const rows = evaluation.filter((r) => r.period === period).sort((a, b) => a.lead_min - b.lead_min);
+  drawChart($("chart"), { title: `Mean absolute error by lead (MW), ${period} months`, unit: "MW", x: rows.map((r) => r.lead_min),
+    xLabel: "lead (minutes)", height: 300,
+    series: SERIES.map(([key, label, color, width]) => ({ label, color, width, points: true, values: rows.map((r) => r[`${key}_mae`]) })) });
+}
+
+function renderAblation() {
+  if (ablation.length === 0) { $("ablation").replaceChildren(el("p", { class: "note" }, "No ablation rows.")); return; }
+  const keys = Object.keys(ablation[0]).filter((k) => k.startsWith("gain::"));
+  const label = (k) => (k === "gain::all" ? "all inputs" : k.slice(6));
+  const head = ["Lead", "Better open", ...keys.map(label)];
+  const rows = ablation.map((r) => el("tr", {}, el("td", {}, `${r.lead_min} min`), el("td", {}, NAMES[r.best_open] || r.best_open),
+    ...keys.map((k) => el("td", { class: cls(r[k]) }, pct(r[k])))));
+  $("ablation").replaceChildren(table(head, rows));
+}
+
+function renderWeights(weights) {
+  if (!weights || !weights.fit_month || weights.fit_month.length === 0) {
+    $("weights").replaceChildren(el("p", { class: "note" }, "No fit is known at this time."));
+    return;
+  }
+  const inputs = criterion.inputs;
+  const latest = new Map();
+  weights.fit_month.forEach((month, i) => {
+    if (!weights.available[i]) return;
+    const lead = weights.lead_min[i];
+    if (!latest.has(lead) || month > latest.get(lead).month) {
+      latest.set(lead, { month, lead, rows: weights.n_rows[i], w: inputs.map((name) => weights[`w_${name}`][i]) });
+    }
+  });
+  const head = ["Lead", "Fit month", "Training rows", ...inputs.map((name) => NAMES[name]), "persistence (1 minus the sum)"];
+  const body = [...latest.values()].sort((a, b) => a.lead - b.lead).map((f) => {
+    const sum = f.w.reduce((acc, x) => acc + x, 0);
+    return el("tr", {}, el("td", {}, `${f.lead} min`), el("td", {}, fmtDay(f.month)), el("td", { class: "num" }, fmtNum(f.rows, 0)),
+      ...f.w.map((x) => el("td", { class: "num" }, fmtNum(x, 3))), el("td", { class: "num" }, fmtNum(1 - sum, 3)));
+  });
+  $("weights").replaceChildren(table(head, body));
+  $("weightsInfo").textContent = `Latest fit known at this time per lead. Ridge ${criterion.ridge} times the mean diagonal, ` +
+    `no intercept, ${criterion.train_months} training months, ${criterion.holdout_months} hold-out months, euro spread ` +
+    `${criterion.spread_eur_per_mwh} EUR/MWh. Earlier fits: /api/v1/horizon.`;
+}
+
+$("load").onclick = load;
+$("period").onchange = () => { if (evaluation.length) renderChart(); };
+load();
+</script></body></html>
