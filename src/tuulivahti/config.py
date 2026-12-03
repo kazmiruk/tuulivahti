@@ -360,6 +360,7 @@ class SettleConfig(BaseModel):
             "fg-da+persistence": VariantDef(
                 day_ahead="wind_fcst_fg_da", correction="nowcast_persist"
             ),
+            "fg-da+tv-blend": VariantDef(day_ahead="wind_fcst_fg_da", correction="nowcast_blend"),
         }
     )
 

@@ -295,7 +295,7 @@ def test_blend_job__replay_writes_scored_rows_and_weights(tmp_path) -> None:
             ),
         }
     )
-    summary = replay_blend(store, nowcast_dir, cfg(train_months=2))
+    summary = replay_blend(store, nowcast_dir, cfg(train_months=2), write_store=False)
     scored = pl.read_parquet(nowcast_dir / "blend" / "forecasts.parquet")
     fits = pl.read_parquet(nowcast_dir / "blend" / "fits.parquet")
     assert summary["rows"] == scored.height > 0
@@ -327,9 +327,9 @@ def test_blend_job__live_keeps_earlier_months_and_replaces_the_newest(tmp_path) 
         }
     )
     cfg_small = cfg(train_months=2)
-    replay_blend(store, nowcast_dir, cfg_small)
+    replay_blend(store, nowcast_dir, cfg_small, write_store=False)
     before = pl.read_parquet(nowcast_dir / "blend" / "forecasts.parquet")
-    live_blend(store, nowcast_dir, cfg_small)
+    live_blend(store, nowcast_dir, cfg_small, write_store=False)
     after = pl.read_parquet(nowcast_dir / "blend" / "forecasts.parquet")
     april = datetime(2025, 4, 1, tzinfo=UTC)
     earlier_before = before.filter(pl.col("issued_at_utc") < april).sort(

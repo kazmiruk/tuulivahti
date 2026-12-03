@@ -90,7 +90,35 @@ Hold-out (two months): gain +5.5, +16.6, +24.5, +16.9 and +6.0 % at the same lea
 
 **Engine.** The rule that a training interval must be published before the month starts was corrected in the spike during this task (one interval per month and lead changed; no reported number moved). The combination is implemented in `engine/blend.py` and tested (weights recovered on a known relation, per-lead weights, output limits, too few rows, a gap is never a zero, leakage). The replay (`vahti blend --replay`) and the live run (`vahti blend`) are built. The replay on the local store reproduces the V20 numbers for all nine leads over the 19 test months to the megawatt; the live run scores the newest month with weights fitted before it. A cycle whose input is missing gets no combination (null), not a zero. The combination is not on the VM timer yet, and the settlement variant (2.2) is not built.
 
-To be completed after implementation: euros, live results and deviations.
+**Evaluation per lead (task 2.1, V21, `vahti blend --evaluate`).** The test months start when the training window is complete, August 2025 (15 months, 457 days), and the last two months are the hold-out. Mean absolute error in MW on identical intervals:
+
+| Lead | Combination (test) | Better open (test) | Gain (test) | Day interval (MW) | Gain (hold-out) |
+|---|---|---|---|---|---|
+| 15 min | 163 | 170 (persistence) | +4.4 % | −10 … −4 | +5.5 % |
+| 60 min | 246 | 291 (persistence) | +15.4 % | −52 … −38 | +16.6 % |
+| 120 min | 313 | 428 (FG-DA) | +26.7 % | −133 … −94 | +24.5 % |
+| 180 min | 352 | 428 (FG-DA) | +17.7 % | −92 … −58 | +17.0 % |
+| 300 min | 389 | 428 (FG-DA) | +9.1 % | −53 … −24 | +9.0 % |
+| 360 min | 398 | 428 (FG-DA) | +7.0 % | −43 … −16 | +6.1 % |
+
+The criterion holds at all nine leads. The 7-day block interval also excludes zero on the test months. The gain of the combination over FG-DA alone is what TV-KF and the background add to it: without FG-DA the combination is 6.8 % worse than FG-DA at 5 hours and 11.2 % worse at 6 hours, so FG-DA carries the long leads, and TV-KF carries the middle (leave-one-out, V21).
+
+**The long-lead result is the weak point.** The V20 addendum (task 0.2) found the 5- and 6-hour gain not significant on the nine test months from February 2026; on the fifteen months from August 2025 it is significant. So it rests on the 2025 months, and the later months are where it is least certain. The live evaluation has to show it.
+
+**Euros (task 2.3, V21, `vahti settle`).** National portfolio, lead 60 minutes, share of the FG-DA cost saved:
+
+| Variant | Test months, 0 / 5 / 10 €/MWh | Hold-out, 0 / 5 / 10 €/MWh |
+|---|---|---|
+| Persistence | 63.4 / 39.6 / 15.8 % | 81.2 / 66.4 / 51.7 % |
+| Combination (`fg-da+tv-blend`) | 53.9 / 36.4 / 18.9 % | 54.4 / 45.0 / 35.5 % |
+| TV-KF | 50.1 / 31.0 / 11.8 % | 62.2 / 49.8 / 37.3 % |
+| Background curve | −5.2 / −25.9 / −46.7 % | 24.7 / 11.0 / −2.7 % |
+
+At 60 minutes persistence is the better correction in euros, although the combination has the lower error in MW. The combination takes a smaller volume of imbalance (186 k MWh against 223 k on the hold-out) and pays more for it. This is the main open point of M7: the success criterion of the spec is in MW, the business goal is in euros. Whether euros should join the criterion (per lead, with the spread) is a decision for the human; until then the recommendation per lead follows the MW criterion and the euro table is shown beside it.
+
+**Deviations.** The test months start in August 2025, not June (V20): the full training window is required so that no month is fitted on less than six months. The results of V20 on June 2025 onwards were reported with partial windows.
+
+Not done: live results (task 4.3), the VM timer for the combination, and the M7 page in the UI and API (4.1–4.2).
 
 ## Glossary
 

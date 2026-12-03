@@ -40,3 +40,7 @@ variants:
   fg-da+persistence:
     day_ahead: wind_fcst_fg_da
     correction: nowcast_persist
+  # M7: per-lead combination of the open forecasts (engine/blend.py); the same rule as the others.
+  fg-da+tv-blend:
+    day_ahead: wind_fcst_fg_da
+    correction: nowcast_blend

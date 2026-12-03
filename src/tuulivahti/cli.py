@@ -335,14 +335,31 @@ def blend(
         bool,
         typer.Option("--replay", help="Score every replay cycle with rolling weights."),
     ] = False,
+    evaluate: Annotated[
+        bool,
+        typer.Option(
+            "--evaluate",
+            help="Compare the combination with the open forecasts per lead; writes "
+            "reports/blend_evaluation.md (needs the stored replay blend).",
+        ),
+    ] = False,
 ) -> None:
-    """Horizon combination per lead (M7): replay over the archive, or the newest issue month."""
+    """Horizon combination per lead (M7): replay, the newest issue month, or the evaluation."""
     from tuulivahti.config import load_blend_config
-    from tuulivahti.engine.blend_job import live_blend, replay_blend
+    from tuulivahti.engine import source_eval
+    from tuulivahti.engine.blend_job import _inputs, live_blend, replay_blend
 
     paths, _catalog, store, _plugins = _open_project(path)
     cfg = load_blend_config(paths.config_dir / "blend.yaml")
     directory = paths.data_dir / "nowcast"
+    if evaluate:
+        table, ablation = source_eval.compare(_inputs(store, directory, cfg), cfg)
+        rec = source_eval.recommendation(table)
+        out = paths.root / "reports" / "blend_evaluation.md"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(source_eval.render(table, ablation, rec))
+        typer.echo(f"wrote {out}")
+        return
     summary = replay_blend(store, directory, cfg) if replay else live_blend(store, directory, cfg)
     typer.echo(
         f"rows={summary['rows']} fits={summary['fits']} available_fits={summary['available_fits']}"

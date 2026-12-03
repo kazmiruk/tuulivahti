@@ -123,3 +123,30 @@ def test_settlement__require_corrections_excludes_intervals_without_a_correction
     cost = {row["variant"]: row["cost_eur"] for row in strict.summary.iter_rows(named=True)}
     assert cost["fg-da+tv-kf"] == pytest.approx(4 * 576.875, abs=0.01)
     assert cost["fg-da"] == pytest.approx(4 * 1557.5, abs=0.01)
+
+
+def test_settlement__horizon_blend_variant_matches_the_hand_calculation(store, make_frame):
+    """M7 task 2.2: `fg-da+tv-blend` uses the combination issued 60 minutes ahead, as TV-KF does."""
+    from tuulivahti.engine.blend_job import series_frame
+
+    load(store, make_frame)
+    blend_rows = pl.DataFrame(
+        [
+            {
+                "issued_at_utc": row["issued_at_utc"],
+                "target_start_utc": row["target_start_utc"],
+                "lead_min": row["lead_min"],
+                "blend_mw": 850.0 if row["lead_min"] == 60 else 790.0,
+                "replay": True,
+            }
+            for row in forecasts(True).iter_rows(named=True)
+        ]
+    )
+    store.upsert(series_frame(blend_rows, NOW))
+    cfg = load_settle_config(ROOT / "config" / "settle.yaml")
+    result = run_settlement(
+        store, cfg, start=T0, end=T0 + timedelta(hours=1), variants=["fg-da", "fg-da+tv-blend"]
+    )
+    cost = {row["variant"]: row["cost_eur"] for row in result.summary.iter_rows(named=True)}
+    # the same as the TV-KF variant with P50 = 850 MW issued 60 minutes ahead (see above)
+    assert cost["fg-da+tv-blend"] == pytest.approx(4 * 576.875, abs=0.005)
