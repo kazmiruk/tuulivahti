@@ -24,7 +24,7 @@ M6 stores, per 15-minute cycle and lead 15 min–6 h, the TV-KF quantiles, the b
 
 ### D3. As-of discipline
 - Inputs come from stored rows with `issued_at_utc ≤ cycle`; FG-DA rows are filtered on their issue time; training rows must have targets ending before the test month begins minus the lag (22 minutes); the weights of a month are stored with the forecast. A test changes an actual after the cutoff and checks that weights and forecasts do not move (as in M6's leakage test).
-- If an input is missing at a cycle (for example no ECMWF run for a gap), the combination uses the fitted weights of the reduced input set when one exists, otherwise it is unavailable; it never fills a missing input with zero.
+- If an input is missing at a cycle (for example no ECMWF run for a gap, or a day-ahead value issued after the cycle), the combination for that cycle and lead is unavailable (null); it never fills the input with zero. A fallback with the weights of a reduced input set is possible but not built: the spec allows unavailable, and reduced sets would need their own fits and evaluation.
 
 ### D4. Evaluation protocol
 - Rolling origin from the seventh month on (six months of training, first test month 2025-06), the last two months as hold-out, reported separately; settings chosen only on the test months before the hold-out. Metrics: MAE per lead on identical intervals; relative gain over the better of persistence and FG-DA; share of months won; bootstrap over whole days (2 000 draws), 95 % interval; leave-one-out ablation and persistence plus FG-DA alone.
