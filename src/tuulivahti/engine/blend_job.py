@@ -18,11 +18,13 @@ from pathlib import Path
 
 import polars as pl
 
-from tuulivahti.config import BlendConfig
+from tuulivahti.config import BlendConfig, SettleConfig
 from tuulivahti.data.schema import SERIES_SCHEMA
 from tuulivahti.data.store import Store
 from tuulivahti.engine import blend
 from tuulivahti.engine.job import read_forecasts
+from tuulivahti.engine.source_eval import Euro
+from tuulivahti.settle import to_quarter_hours
 
 log = logging.getLogger(__name__)
 
@@ -30,6 +32,8 @@ ACTUAL_KEY = "wind_actual_15m"
 SERIES_KEY = "nowcast_blend"
 SERIES_SOURCE_ID = "horizon-blend"
 DAY_AHEAD_KEY = "wind_fcst_fg_da"
+DAY_AHEAD_PRICE_KEY = "da_price_fi"
+IMBALANCE_PRICE_KEY = "imbalance_price"
 INTERVAL_S = 900
 
 
@@ -54,6 +58,30 @@ def _inputs(store: Store, directory: Path, cfg: BlendConfig) -> pl.DataFrame:
         .sort("fg_issued_at_utc")
     )
     return blend.join_inputs(forecasts, actual, day_ahead)
+
+
+def euro_prices(store: Store) -> pl.DataFrame:
+    """Day-ahead and imbalance prices on the quarter-hour grid, as settlement reads them."""
+
+    def quarters(key: str, column: str) -> pl.DataFrame:
+        frame = to_quarter_hours(store.read(key))
+        frame = frame.unique("ts_start_utc", keep="last", maintain_order=True)
+        return frame.select(
+            pl.col("ts_start_utc").alias("target_start_utc"), pl.col("value").alias(column)
+        )
+
+    return quarters(DAY_AHEAD_PRICE_KEY, "p_da").join(
+        quarters(IMBALANCE_PRICE_KEY, "p_imb"), on="target_start_utc", how="inner"
+    )
+
+
+def evaluation_euro(store: Store, cfg: BlendConfig, settle: SettleConfig) -> Euro:
+    """Euro rules of the criterion: prices and fee of settlement, the criterion spread of `cfg`."""
+    return Euro(
+        prices=euro_prices(store),
+        fee_eur_per_mwh=settle.fee_eur_per_mwh,
+        spread_eur_per_mwh=cfg.criterion_spread_eur_per_mwh,
+    )
 
 
 def replay_blend(

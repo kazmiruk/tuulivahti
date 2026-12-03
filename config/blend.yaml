@@ -14,6 +14,8 @@
 # observation_lag_min   a measured interval is known this long after it ends (V16, 22 min for the
 #                       15-minute series); training rows must be known before the month begins
 # holdout_months        the last replay months, reported separately and not used for any choice
+# criterion_spread_eur_per_mwh  intraday spread at which the euro part of the success criterion is
+#                       computed (the settlement default, 5 EUR/MWh; the euro table shows 0 and 10)
 version: 1
 leads_min: [15, 30, 60, 90, 120, 180, 240, 300, 360]
 inputs: [tv-kf, bg-curve, fg-da]
@@ -23,3 +25,4 @@ ridge: 0.001
 observation_lag_min: 22
 interval_min: 15
 holdout_months: 2
+criterion_spread_eur_per_mwh: 5.0

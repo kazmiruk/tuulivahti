@@ -305,6 +305,7 @@ class BlendConfig(BaseModel):
     observation_lag_min: int = Field(default=22, ge=0)
     interval_min: int = Field(default=15, gt=0)
     holdout_months: int = Field(default=2, ge=0)
+    criterion_spread_eur_per_mwh: float = Field(default=5.0, ge=0)
 
     @model_validator(mode="after")
     def _consistent(self) -> BlendConfig:

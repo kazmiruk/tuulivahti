@@ -1,14 +1,17 @@
 """Per-lead evaluation of the open forecasts and the horizon combination (M7, rolling origin).
 
 Purpose: decide, for each lead, whether the combination beats the better open forecast
-(persistence or FG-DA) on the test months and on the hold-out, and measure what each input adds
-(leave one out). Every number is on the same intervals for every column.
+(persistence or FG-DA) on the test months and on the hold-out, both in megawatts and in euros at
+the criterion spread, and measure what each input adds (leave one out). Every number is on the
+same intervals for every column.
 Inputs: the joined table of `engine/blend.join_inputs` (forecast columns, `actual_mw`,
-`fg_da_mw`, `capacity_mw`) and `BlendConfig`.
+`fg_da_mw`, `capacity_mw`), the quarter-hour day-ahead and imbalance prices (`Euro`), and
+`BlendConfig`.
 Outputs: one row per (lead, period) with the MAE of each column, the gain of the combination
 over the better open forecast, months won, the 95 % interval of the daily difference (resampling
-whole days, as the spec requires) and a 7-day block interval as a sensitivity check; one row per
-(lead, variant) for the ablation; and the recommendation per lead.
+whole days, as the spec requires) and a 7-day block interval as a sensitivity check, and the
+euro saving of the combination and of persistence with the euro gap; one row per (lead, variant)
+for the ablation; and the recommendation per lead.
 Explained in: openspec/changes/m7-horizon-models/specs/source-evaluation/spec.md and explainer.md
 (How we know it works, Results).
 """
@@ -22,6 +25,7 @@ import polars as pl
 
 from tuulivahti.config import BlendConfig
 from tuulivahti.engine import blend
+from tuulivahti.settle import HOURS_PER_STEP, settle_intervals
 
 OPEN_COLUMNS = {"persistence": "persistence_mw", "fg-da": "fg_da_mw"}
 BASELINE_COLUMNS = {"tv-kf": "p50_mw", "bg-curve": "bg_curve_mw"}
@@ -34,6 +38,19 @@ SEED = 7
 class Interval:
     low: float
     high: float
+
+
+@dataclass(frozen=True)
+class Euro:
+    """Prices and fee for the euro part of the criterion (`settle.yaml`, `blend.yaml`).
+
+    `prices` has one row per quarter hour with `target_start_utc`, `p_da` and `p_imb` (EUR/MWh).
+    The spread is the criterion spread of `BlendConfig`.
+    """
+
+    prices: pl.DataFrame
+    fee_eur_per_mwh: float
+    spread_eur_per_mwh: float
 
 
 def variants(inputs: list[str]) -> dict[str, list[str]]:
@@ -70,15 +87,24 @@ def _scored(frame: pl.DataFrame, cfg: BlendConfig, inputs: list[str]) -> pl.Data
     return scored.select("issued_at_utc", "lead_min", "target_start_utc", "blend_mw")
 
 
-def compare(frame: pl.DataFrame, cfg: BlendConfig) -> tuple[pl.DataFrame, pl.DataFrame]:
+def compare(frame: pl.DataFrame, cfg: BlendConfig, euro: Euro) -> tuple[pl.DataFrame, pl.DataFrame]:
     """Per-lead table and ablation table on the intervals every variant scores.
 
     `frame` is the joined table (`blend.join_inputs`) with `actual_mw` and the forecast columns.
+    Intervals without a day-ahead or imbalance price are dropped for every column, so the euro
+    and megawatt numbers of a lead come from the same rows.
     """
     names = list(cfg.inputs)
     table = variants(names)
-    base = frame.drop_nulls(
-        ["actual_mw", *OPEN_COLUMNS.values(), *BASELINE_COLUMNS.values(), "capacity_mw"]
+    base = frame.join(euro.prices, on="target_start_utc", how="left").drop_nulls(
+        [
+            "actual_mw",
+            *OPEN_COLUMNS.values(),
+            *BASELINE_COLUMNS.values(),
+            "capacity_mw",
+            "p_da",
+            "p_imb",
+        ]
     )
     joined = base
     for label, inputs in table.items():
@@ -116,7 +142,7 @@ def compare(frame: pl.DataFrame, cfg: BlendConfig) -> tuple[pl.DataFrame, pl.Dat
             sub = sub.filter(pl.col("holdout") if period == "holdout" else ~pl.col("holdout"))
             if sub.is_empty():
                 continue
-            rows.append(_lead_row(sub, lead, period, cfg))
+            rows.append(_lead_row(sub, lead, period, cfg, euro))
         ablation.append(_ablation_row(joined.filter(pl.col("lead_min") == lead), lead, table))
     return pl.DataFrame(rows), pl.DataFrame(ablation)
 
@@ -125,7 +151,36 @@ def _mae(sub: pl.DataFrame, column: str) -> float:
     return float((sub[column] - sub["actual_mw"]).abs().mean())
 
 
-def _lead_row(sub: pl.DataFrame, lead: int, period: str, cfg: BlendConfig) -> dict[str, object]:
+def _cost(sub: pl.DataFrame, correction: str | None, euro: Euro) -> float:
+    """Settlement cost in euros of the day-ahead position (FG-DA) plus an optional correction.
+
+    The correction is the forecast in `correction` minus FG-DA, as in `vahti settle`: the
+    intraday trade that moves the position to that forecast. `None` is FG-DA alone.
+    """
+    day_ahead = pl.col("fg_da_mw")
+    q_id = pl.lit(0.0) if correction is None else (pl.col(correction) - day_ahead) * HOURS_PER_STEP
+    positions = sub.select(
+        (pl.col("actual_mw") * HOURS_PER_STEP).alias("q_actual_mwh"),
+        (day_ahead * HOURS_PER_STEP).alias("q_da_mwh"),
+        q_id.alias("q_id_mwh"),
+        "p_da",
+        "p_imb",
+    )
+    priced = settle_intervals(positions, fee=euro.fee_eur_per_mwh, spread=euro.spread_eur_per_mwh)
+    return float(priced["cost_eur"].sum())
+
+
+def euro_saving(sub: pl.DataFrame, correction: str, euro: Euro) -> float:
+    """Share of the FG-DA settlement cost saved by the correction at the criterion spread."""
+    base = _cost(sub, None, euro)
+    if base == 0:
+        return 0.0
+    return 1.0 - _cost(sub, correction, euro) / base
+
+
+def _lead_row(
+    sub: pl.DataFrame, lead: int, period: str, cfg: BlendConfig, euro: Euro
+) -> dict[str, object]:
     maes = {
         "persistence": _mae(sub, OPEN_COLUMNS["persistence"]),
         "fg-da": _mae(sub, OPEN_COLUMNS["fg-da"]),
@@ -146,6 +201,10 @@ def _lead_row(sub: pl.DataFrame, lead: int, period: str, cfg: BlendConfig) -> di
     daily_ci = _bootstrap(daily, None)
     block_ci = _bootstrap(daily, BLOCK_DAYS)
     gain = 1.0 - maes["blend"] / maes[best] if maes[best] > 0 else 0.0
+    euro_blend = euro_saving(sub, "blend::all", euro)
+    euro_persistence = euro_saving(sub, OPEN_COLUMNS["persistence"], euro)
+    # the better open forecast in euros: persistence correction, or FG-DA alone (saving zero)
+    euro_open = max(0.0, euro_persistence)
     return {
         "lead_min": lead,
         "period": period,
@@ -165,6 +224,10 @@ def _lead_row(sub: pl.DataFrame, lead: int, period: str, cfg: BlendConfig) -> di
         "ci_day_high": daily_ci.high,
         "ci_block_low": block_ci.low,
         "ci_block_high": block_ci.high,
+        "euro_spread": euro.spread_eur_per_mwh,
+        "euro_blend": euro_blend,
+        "euro_persistence": euro_persistence,
+        "euro_gap": euro_blend - euro_open,
     }
 
 
@@ -181,9 +244,9 @@ def _ablation_row(sub: pl.DataFrame, lead: int, table: dict[str, list[str]]) -> 
 def recommendation(table: pl.DataFrame) -> pl.DataFrame:
     """Per lead: the combination when the success criterion holds, else the better open forecast.
 
-    Criterion (spec source-evaluation): lower MAE than the best open forecast on the test months
-    and on the hold-out, and the 95 % interval of the daily difference on the test months below
-    zero.
+    Criterion (spec source-evaluation): on the test months and on the hold-out, lower MAE than
+    the best open forecast and a saving in euros at the criterion spread larger than the best open
+    forecast's; and on the test months the 95 % interval of the daily MAE difference below zero.
     """
     out = []
     for lead in sorted(table["lead_min"].unique().to_list()):
@@ -192,23 +255,27 @@ def recommendation(table: pl.DataFrame) -> pl.DataFrame:
         if test.is_empty():
             continue
         t = test.row(0, named=True)
-        met = t["gain"] > 0 and t["ci_day_high"] < 0
-        if not hold.is_empty():
-            met = met and hold.row(0, named=True)["gain"] > 0
+        met = t["gain"] > 0 and t["ci_day_high"] < 0 and t["euro_gap"] > 0
+        h = hold.row(0, named=True) if not hold.is_empty() else None
+        if h is not None:
+            met = met and h["gain"] > 0 and h["euro_gap"] > 0
         out.append(
             {
                 "lead_min": lead,
                 "recommended": "combination" if met else t["best_open"],
                 "criterion_met": bool(met),
                 "test_gain": t["gain"],
-                "holdout_gain": hold.row(0, named=True)["gain"] if not hold.is_empty() else None,
+                "holdout_gain": h["gain"] if h is not None else None,
+                "test_euro_gap": t["euro_gap"],
+                "holdout_euro_gap": h["euro_gap"] if h is not None else None,
             }
         )
     return pl.DataFrame(out)
 
 
 def render(table: pl.DataFrame, ablation: pl.DataFrame, rec: pl.DataFrame) -> str:
-    """Markdown report: per lead and period, the ablation and the recommendation."""
+    """Markdown report: per lead and period, the ablation, the euros and the recommendation."""
+    spread = table["euro_spread"][0] if not table.is_empty() else 0.0
     lines = [
         "# Horizon combination: evaluation per lead",
         "",
@@ -243,15 +310,34 @@ def render(table: pl.DataFrame, ablation: pl.DataFrame, rec: pl.DataFrame) -> st
         lines.append(f"| {r['lead_min']} | {r['best_open']} | {cells} |")
     lines += [
         "",
+        f"## Euros at {spread:g} EUR/MWh spread (share of the FG-DA settlement cost saved)",
+        "",
+        "| lead | period | combination | persistence | better open in euros | euro gap |",
+        "|---|---|---|---|---|---|",
+    ]
+    for r in table.sort("lead_min", "period").iter_rows(named=True):
+        open_euro = max(0.0, r["euro_persistence"])
+        lines.append(
+            f"| {r['lead_min']} | {r['period']} | {r['euro_blend'] * 100:+.1f} % "
+            f"| {r['euro_persistence'] * 100:+.1f} % | {open_euro * 100:+.1f} % "
+            f"| {r['euro_gap'] * 100:+.1f} pts |"
+        )
+    lines += [
+        "",
         "## Recommendation per lead (success criterion of the spec)",
         "",
-        "| lead | recommended | criterion met | test gain | hold-out gain |",
-        "|---|---|---|---|---|",
+        "| lead | recommended | criterion met | test gain | hold-out gain | test euro gap "
+        "| hold-out euro gap |",
+        "|---|---|---|---|---|---|---|",
     ]
     for r in rec.sort("lead_min").iter_rows(named=True):
         hold = "-" if r["holdout_gain"] is None else f"{r['holdout_gain'] * 100:+.1f} %"
+        hold_euro = (
+            "-" if r["holdout_euro_gap"] is None else f"{r['holdout_euro_gap'] * 100:+.1f} pts"
+        )
         lines.append(
             f"| {r['lead_min']} | {r['recommended']} | {'yes' if r['criterion_met'] else 'no'} "
-            f"| {r['test_gain'] * 100:+.1f} % | {hold} |"
+            f"| {r['test_gain'] * 100:+.1f} % | {hold} "
+            f"| {r['test_euro_gap'] * 100:+.1f} pts | {hold_euro} |"
         )
     return "\n".join(lines) + "\n"

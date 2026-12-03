@@ -45,14 +45,14 @@ flowchart LR
 - **D1 — by lead, not by model.** Weights change smoothly but strongly with lead (FG-DA weight 0.09 at 15 min, 0.59 at 6 h, V20); one set of weights per lead costs 24 numbers a month. A shared model would blur that.
 - **D2 — a linear combination around persistence.** It is explainable (a weight is a trust) and needs one tuning parameter. Rejected: gradient boosting (M4; non-linear gain unknown, harder to guard against leakage), a Kalman filter with the other forecasts as measurements (needs error covariances per lead; kept for the improvement phase), choosing the best source per lead (it is the baseline we want to beat). Cost: the fit minimises squared error while we report absolute error.
 - **D3 — as-of.** The same rule as everywhere: issue time at or before the cycle, targets known before the training month. A missing input never becomes zero.
-- **D4 — rolling origin, hold-out apart, day bootstrap.** Random cross-validation leaks through autocorrelation; a single split hides the season. The criterion is deliberately demanding: lower error on the test months and the hold-out, and a bootstrap interval below zero.
+- **D4 — rolling origin, hold-out apart, day bootstrap.** Random cross-validation leaks through autocorrelation; a single split hides the season. The criterion is deliberately demanding: lower error on the test months and the hold-out, a bootstrap interval below zero, and (decided by the human on 2026-12-03) a saving in euros at 5 €/MWh above the better open forecast on both periods.
 - **D6 — Fingrid's rolling forecast joins when history exists.** It has been collected since 2026-12-02 (V2) and cannot be replayed; until about March 2027 the combination is evaluated without it.
 - **D7 — improvement after the combination.** The combination is the floor; changes to the sources are judged by whether they raise the combination's gain at some lead, not by their own error.
 
 ## How we know it works
 
 - Unit tests on synthetic series: identical inputs give persistence, output limits hold, weights are per lead, a lead with too few rows is reported as unavailable, changing data after the cutoff changes neither weights nor forecasts.
-- Evaluation tests on synthetic fixtures: identical intervals in every column, the best open forecast changes with the lead, an interval that includes zero is "not distinguishable", a lead that fails the criterion recommends the open forecast.
+- Evaluation tests on synthetic fixtures: identical intervals in every column, the best open forecast changes with the lead, an interval that includes zero is "not distinguishable", a lead that fails the criterion recommends the open forecast, a lower error with a higher euro cost is not recommended, and the euro saving of one quarter hour matches a hand calculation.
 - The replay reproduces the numbers of V20 within 1 MW (task 1.3, 2.1).
 - Settlement hand calculation of `fg-da+tv-blend` (task 2.2).
 - **What would prove the approach wrong:** the hold-out gain over the best open forecast negative at a lead, or no gain in euros at the 60-minute lead at spread 5 €/MWh, or weights that jump between months so that the gain disappears with a shorter window (task 0.2).
@@ -61,7 +61,7 @@ flowchart LR
 
 - The numbers so far are replay: ECMWF 00 and 12 UTC runs only, so backgrounds are up to 12 hours old; live runs should do better, and the live evaluation is the real test (task 4.3).
 - The hold-out is two autumn–winter months; it cannot separate a gain of 4–6 % from zero at 15 min and 6 h (V20). The test months (19, including a summer) can.
-- MAE is not euros: the settlement variant is computed before anything is recommended.
+- MAE is not euros: since 2026-12-03 the euro saving at 5 €/MWh is part of the criterion, and the cost is signed (imbalance price by direction), so a lower error does not imply a lower cost (Results).
 - Leads beyond 6 h need the replay forecasts extended (open question in the design).
 - Persistence needs fresh measurements; if the observation lag grows, the short leads degrade (V16).
 - Curtailment and negative prices move production without any wind change (V15); the combination learns an average of them, no more.
@@ -101,7 +101,7 @@ Hold-out (two months): gain +5.5, +16.6, +24.5, +16.9 and +6.0 % at the same lea
 | 300 min | 389 | 428 (FG-DA) | +9.1 % | −53 … −24 | +9.0 % |
 | 360 min | 398 | 428 (FG-DA) | +7.0 % | −43 … −16 | +6.1 % |
 
-The criterion holds at all nine leads. The 7-day block interval also excludes zero on the test months. The gain of the combination over FG-DA alone is what TV-KF and the background add to it: without FG-DA the combination is 6.8 % worse than FG-DA at 5 hours and 11.2 % worse at 6 hours, so FG-DA carries the long leads, and TV-KF carries the middle (leave-one-out, V21).
+The megawatt part of the criterion holds at all nine leads (the euro part, added on 2026-12-03, changes the recommendation, see below). The 7-day block interval also excludes zero on the test months. The gain of the combination over FG-DA alone is what TV-KF and the background add to it: without FG-DA the combination is 6.8 % worse than FG-DA at 5 hours and 11.2 % worse at 6 hours, so FG-DA carries the long leads, and TV-KF carries the middle (leave-one-out, V21).
 
 **The long-lead result is the weak point.** The V20 addendum (task 0.2) found the 5- and 6-hour gain not significant on the nine test months from February 2026; on the fifteen months from August 2025 it is significant. So it rests on the 2025 months, and the later months are where it is least certain. The live evaluation has to show it.
 
@@ -114,11 +114,27 @@ The criterion holds at all nine leads. The 7-day block interval also excludes ze
 | TV-KF | 50.1 / 31.0 / 11.8 % | 62.2 / 49.8 / 37.3 % |
 | Background curve | −5.2 / −25.9 / −46.7 % | 24.7 / 11.0 / −2.7 % |
 
-At 60 minutes persistence is the better correction in euros, although the combination has the lower error in MW. The combination takes a smaller volume of imbalance (186 k MWh against 223 k on the hold-out) and pays more for it. This is the main open point of M7: the success criterion of the spec is in MW, the business goal is in euros. Whether euros should join the criterion (per lead, with the spread) is a decision for the human; until then the recommendation per lead follows the MW criterion and the euro table is shown beside it.
+**Euro part of the criterion (decided by the human on 2026-12-03; `vahti blend --evaluate`, criterion spread 5 €/MWh).** A lead now recommends the combination only if it is better in MW and in euros, on the test months and on the hold-out. The better open forecast in euros is the larger of zero (FG-DA alone) and the saving of FG-DA with the persistence correction. Share of the FG-DA settlement cost saved, and the euro gap in points (combination minus the better open forecast):
+
+| Lead | Test: combination | Test: better open | Test: gap | Hold-out: combination | Hold-out: better open | Hold-out: gap | Recommended |
+|---|---|---|---|---|---|---|---|
+| 15 min | 60.9 % | 65.9 % | −5.0 | 67.7 % | 80.1 % | −12.5 | persistence |
+| 30 min | 52.5 % | 58.1 % | −5.6 | 59.6 % | 76.4 % | −16.7 | persistence |
+| 60 min | 36.4 % | 39.6 % | −3.2 | 44.9 % | 66.4 % | −21.4 | persistence |
+| 90 min | 24.5 % | 22.7 % | +1.8 | 34.4 % | 55.4 % | −21.0 | persistence |
+| 120 min | 16.0 % | 7.4 % | +8.6 | 26.3 % | 43.7 % | −17.4 | FG-DA |
+| 180 min | 6.6 % | 0.0 % | +6.6 | 15.0 % | 19.5 % | −4.5 | FG-DA |
+| 240 min | 2.0 % | 0.0 % | +2.0 | 9.3 % | 0.0 % | +9.3 | **combination** |
+| 300 min | −1.2 % | 0.0 % | −1.2 | 6.0 % | 0.0 % | +6.0 | FG-DA |
+| 360 min | −3.9 % | 0.0 % | −3.9 | 4.4 % | 0.0 % | +4.4 | FG-DA |
+
+Only 240 minutes meets every condition, and its margin is thin on the test months (+2.0 points in euros; the euro gap has no interval yet). Up to two hours the combination has the lower error in MW but a lower euro saving than persistence on the hold-out (November–December 2026), and at 15–60 minutes on the test months as well. The MW result is unchanged: the combination is published at every lead, and the recommendation says which forecast to use where the criterion is not met.
+
+The sign of the errors matters for euros and not for MAE. At 60 minutes on the test months the combination has 15 % less imbalance volume than persistence (2.70 against 3.19 million MWh) and 26 % less intraday volume (4.0 against 5.4 million MWh), but a higher imbalance cost (49.6 against 38.2 million EUR), because the imbalance price depends on the direction of the deviation. Why persistence's errors fall on the cheaper side is not explained yet; the signed-error analysis is the next check and an open item. The 60-minute test value agrees with `vahti settle` (39.6 and 36.4 %); on the hold-out it differs by 0.1 point (44.9 against 45.0), because `settle` takes the latest issue at least 60 minutes before delivery and the evaluation the row at exactly the lead.
 
 **Deviations.** The test months start in August 2025, not June (V20): the full training window is required so that no month is fitted on less than six months. The results of V20 on June 2025 onwards were reported with partial windows.
 
-Not done: live results (task 4.3), the VM timer for the combination, and the M7 page in the UI and API (4.1–4.2).
+Not done: live results (task 4.3), the VM timer for the combination, the M7 page in the UI and API (4.1–4.2), the signed-error analysis of the euro gap, and an interval for the euro gap (not required by the spec; the 240-minute margin rests on 15 test months).
 
 ## Glossary
 

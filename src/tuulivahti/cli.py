@@ -347,13 +347,15 @@ def blend(
     """Horizon combination per lead (M7): replay, the newest issue month, or the evaluation."""
     from tuulivahti.config import load_blend_config
     from tuulivahti.engine import source_eval
-    from tuulivahti.engine.blend_job import _inputs, live_blend, replay_blend
+    from tuulivahti.engine.blend_job import _inputs, evaluation_euro, live_blend, replay_blend
 
     paths, _catalog, store, _plugins = _open_project(path)
     cfg = load_blend_config(paths.config_dir / "blend.yaml")
     directory = paths.data_dir / "nowcast"
     if evaluate:
-        table, ablation = source_eval.compare(_inputs(store, directory, cfg), cfg)
+        settle_cfg = load_settle_config(paths.config_dir / "settle.yaml")
+        euro = evaluation_euro(store, cfg, settle_cfg)
+        table, ablation = source_eval.compare(_inputs(store, directory, cfg), cfg, euro)
         rec = source_eval.recommendation(table)
         out = paths.root / "reports" / "blend_evaluation.md"
         out.parent.mkdir(parents=True, exist_ok=True)

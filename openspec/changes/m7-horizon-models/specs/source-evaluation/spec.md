@@ -39,15 +39,27 @@ The evaluation SHALL report, per lead, the error of the combination without each
 - **THEN** each row shows the gain of the full combination and of the combination without TV-KF, without the background curve and without FG-DA, each fitted with the same protocol
 
 ### Requirement: Success criterion and negative results
-A lead SHALL be reported as met only when the combination has a lower mean absolute error than the best open forecast on the test months and in the hold-out and the interval of the daily difference on the test months lies below zero. For a lead that is not met the system MUST publish the best open forecast as that lead's recommendation and say why.
+A lead SHALL be reported as met only when all of the following hold: on the test months and separately on the hold-out, the combination has a lower mean absolute error than the best open forecast, and on the test months and separately on the hold-out, the combination saves more in euros than the better open forecast in euros at the criterion spread (`criterion_spread_eur_per_mwh` in `config/blend.yaml`, 5 EUR/MWh); and on the test months the 95 % interval of the daily difference in absolute error lies below zero. The better open forecast in euros is the larger of zero (FG-DA alone) and the saving of FG-DA with the persistence correction. For a lead that is not met the system MUST publish the best open forecast (by mean absolute error) as that lead's recommendation and say why.
 
 #### Scenario: Not met at a lead
 - **WHEN** the hold-out error of the combination is higher than that of FG-DA at 6 hours
 - **THEN** the recommendation for 6 hours is FG-DA and the page states the measured numbers
 
+#### Scenario: Lower error but higher cost
+- **WHEN** the combination has the lower mean absolute error on the test months and on the hold-out at 60 minutes, but its euro saving at 5 EUR/MWh is below that of the persistence correction on the hold-out
+- **THEN** the lead is not met, the recommendation is the best open forecast by error, and the page states the error and the euro saving of both in the same table
+
+#### Scenario: Met at a lead
+- **WHEN** all three conditions hold at 4 hours
+- **THEN** the recommendation for 4 hours is the combination and the page states the gain in MW and the euro gap on both periods
+
 ### Requirement: Euro value of the combination
-The settlement SHALL compute the variant `fg-da+tv-blend` with the same fee, spread and lead-time rules as the other variants, and the evaluation report SHALL show it next to `fg-da+persistence` and `fg-da+tv-kf`.
+The settlement SHALL compute the variant `fg-da+tv-blend` with the same fee, spread and lead-time rules as the other variants, and the evaluation SHALL compute the euro saving of the combination and of the persistence correction per lead on the same intervals as its megawatt numbers, with the fee of `config/settle.yaml` and the criterion spread, and report them next to `fg-da+persistence` and `fg-da+tv-kf`.
 
 #### Scenario: Same rules
 - **WHEN** the variants are computed for a period
 - **THEN** they use the same intervals (those with a day-ahead price, a correction and a measured production) and the same spread
+
+#### Scenario: Evaluation matches settlement
+- **WHEN** the evaluation and `vahti settle` are run for lead 60 minutes on the same test months at 5 EUR/MWh
+- **THEN** the euro savings of persistence and of the combination agree to 0.5 points (measured in V21: 39.6 and 36.4 % in both)

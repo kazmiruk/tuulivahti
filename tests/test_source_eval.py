@@ -29,6 +29,16 @@ def cfg() -> BlendConfig:
     )
 
 
+def euro_for(frame: pl.DataFrame, spread: float = 5.0) -> se.Euro:
+    """Constant prices (imbalance cost zero) and fee 1.15 EUR/MWh; the spread is an argument."""
+    prices = (
+        frame.select("target_start_utc")
+        .unique()
+        .with_columns(pl.lit(50.0).alias("p_da"), pl.lit(50.0).alias("p_imb"))
+    )
+    return se.Euro(prices=prices, fee_eur_per_mwh=1.15, spread_eur_per_mwh=spread)
+
+
 def joined(lead: int, combination_is_truth: bool, days: int = 400, seed: int = 4) -> pl.DataFrame:
     """Joined rows as `blend.join_inputs` returns them, for one lead."""
     rng = np.random.default_rng(seed)
@@ -73,9 +83,13 @@ def test_source_eval__variants_are_the_full_set_leave_one_out_and_persistence_pl
 
 
 def test_source_eval__combination_that_is_the_truth_is_recommended() -> None:
-    """Spec source-evaluation: Success criterion (combination meets it, interval below zero)."""
+    """Spec source-evaluation: Success criterion (combination meets it, interval below zero).
+
+    Spread zero: with constant prices the euro cost follows the error, so this test isolates the
+    megawatt part; the spread of 5 EUR/MWh is covered by the two euro tests below.
+    """
     frame = pl.concat([joined(15, True), joined(60, True)])
-    table, ablation = se.compare(frame, cfg())
+    table, ablation = se.compare(frame, cfg(), euro_for(frame, spread=0.0))
     rec = se.recommendation(table)
     assert rec["recommended"].to_list() == ["combination", "combination"]
     assert rec["criterion_met"].all()
@@ -87,7 +101,7 @@ def test_source_eval__combination_that_is_the_truth_is_recommended() -> None:
 def test_source_eval__no_gain_falls_back_to_the_open_forecast() -> None:
     """Spec source-evaluation: Negative results (the open forecast is recommended)."""
     frame = pl.concat([joined(15, False), joined(60, False)])
-    table, _ = se.compare(frame, cfg())
+    table, _ = se.compare(frame, cfg(), euro_for(frame))
     rec = se.recommendation(table)
     assert not rec["criterion_met"].any()
     assert set(rec["recommended"].to_list()) == {"persistence"}
@@ -96,7 +110,7 @@ def test_source_eval__no_gain_falls_back_to_the_open_forecast() -> None:
 def test_source_eval__test_and_holdout_are_reported_apart() -> None:
     """Spec source-evaluation: Rolling-origin protocol (hold-out apart)."""
     frame = joined(60, True)
-    table, _ = se.compare(frame, cfg())
+    table, _ = se.compare(frame, cfg(), euro_for(frame))
     assert set(table["period"].to_list()) == {"test", "holdout"}
     holdout = table.filter(pl.col("period") == "holdout")
     test = table.filter(pl.col("period") == "test")
@@ -120,3 +134,46 @@ def test_source_eval__interval_that_includes_zero_is_not_met() -> None:
     assert ci.low < 0.0 < ci.high
     block = se._bootstrap(daily, se.BLOCK_DAYS)
     assert block.low < 0.0 < block.high
+
+
+def test_source_eval__euro_saving_matches_the_hand_calculation() -> None:
+    """Spec source-evaluation: Euro value of the combination (same rules as settlement).
+
+    One quarter hour: FG-DA 1000 MW, actual 800 MW, persistence 800 MW, day-ahead 50 EUR/MWh,
+    imbalance 80 EUR/MWh, fee 1.15 EUR/MWh, spread 5 EUR/MWh. FG-DA alone: 50 MWh short
+    (200 MWh produced against 250 MWh sold) at an imbalance price of 80, so 50 x (80 - 50) = 1500
+    EUR, plus the fee 57.5 EUR: 1557.5 EUR. With persistence the intraday trade of -50 MWh
+    balances the position and costs the spread, 5 x 50 = 250 EUR: saving 1 - 250 / 1557.5.
+    """
+    row = pl.DataFrame(
+        {
+            "fg_da_mw": [1000.0],
+            "actual_mw": [800.0],
+            "persistence_mw": [800.0],
+            "target_start_utc": [START],
+            "p_da": [50.0],
+            "p_imb": [80.0],
+        }
+    )
+    euro = se.Euro(prices=pl.DataFrame(), fee_eur_per_mwh=1.15, spread_eur_per_mwh=5.0)
+    saving = se.euro_saving(row, "persistence_mw", euro)
+    assert abs(saving - (1.0 - 250.0 / 1557.5)) < 1e-9
+
+
+def test_source_eval__lower_error_but_higher_cost_is_not_recommended() -> None:
+    """Spec source-evaluation: Success criterion (euros part: lower error is not enough)."""
+    frame = joined(60, True)
+    table, _ = se.compare(frame, cfg(), euro_for(frame, spread=0.0))
+    assert se.recommendation(table)["criterion_met"].all()
+    behind = table.with_columns(
+        pl.when(pl.col("period") == "test")
+        .then(-0.01)
+        .otherwise(pl.col("euro_gap"))
+        .alias("euro_gap")
+    )
+    rec = se.recommendation(behind)
+    assert not rec["criterion_met"].any()
+    assert rec["recommended"].to_list() == [
+        table.filter(pl.col("period") == "test")["best_open"][0]
+    ]
+    assert rec["test_euro_gap"][0] == -0.01
