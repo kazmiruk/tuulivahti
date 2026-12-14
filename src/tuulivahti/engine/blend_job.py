@@ -85,6 +85,7 @@ def evaluation_euro(store: Store, cfg: BlendConfig, settle: SettleConfig) -> Eur
 
 
 EVALUATION_FILES = ("evaluation", "ablation", "recommendation")
+LIVE_EVAL_FILE = "live_evaluation"
 
 
 def write_evaluation(
@@ -99,6 +100,15 @@ def write_evaluation(
         frame.write_parquet(path, compression="zstd")
         paths[name] = path
     return paths
+
+
+def write_live_evaluation(directory: Path, table: pl.DataFrame) -> Path:
+    """Store the live MAE table for the API and reports (`data/nowcast/blend/`)."""
+    target = directory / "blend"
+    target.mkdir(parents=True, exist_ok=True)
+    path = target / f"{LIVE_EVAL_FILE}.parquet"
+    table.write_parquet(path, compression="zstd")
+    return path
 
 
 def replay_blend(

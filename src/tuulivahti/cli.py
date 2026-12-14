@@ -343,6 +343,14 @@ def blend(
             "reports/blend_evaluation.md (needs the stored replay blend).",
         ),
     ] = False,
+    evaluate_live: Annotated[
+        bool,
+        typer.Option(
+            "--evaluate-live",
+            help="MAE per lead on live blend rows only (replay=false); writes "
+            "reports/blend_live_evaluation.md.",
+        ),
+    ] = False,
 ) -> None:
     """Horizon combination per lead (M7): replay, the newest issue month, or the evaluation."""
     from tuulivahti.config import load_blend_config
@@ -369,6 +377,24 @@ def blend(
 
         write_evaluation(directory, table, ablation, rec)
         typer.echo(f"wrote {out} and the evaluation tables in {directory / 'blend'}")
+        return
+    if evaluate_live:
+        import polars as pl
+
+        from tuulivahti.engine.blend_job import write_live_evaluation
+
+        path = directory / "blend" / "forecasts.parquet"
+        if not path.is_file():
+            typer.echo("run `vahti blend` on the VM or locally first", err=True)
+            raise typer.Exit(code=EXIT_USAGE) from None
+        live = pl.read_parquet(path)
+        table = source_eval.live_table(live)
+        label = "live" if not table.is_empty() else "no live rows yet"
+        out = paths.root / "reports" / "blend_live_evaluation.md"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(source_eval.render_live(table, live_label=label))
+        write_live_evaluation(directory, table)
+        typer.echo(f"wrote {out} ({table.height} leads with data)")
         return
     summary = replay_blend(store, directory, cfg) if replay else live_blend(store, directory, cfg)
     typer.echo(

@@ -9,6 +9,7 @@ from datetime import UTC, datetime, timedelta
 
 import numpy as np
 import polars as pl
+import pytest
 
 from tuulivahti.config import BlendConfig
 from tuulivahti.engine import source_eval as se
@@ -177,6 +178,30 @@ def test_source_eval__lower_error_but_higher_cost_is_not_recommended() -> None:
         table.filter(pl.col("period") == "test")["best_open"][0]
     ]
     assert rec["test_euro_gap"][0] == -0.01
+
+
+def test_source_eval__live_table_uses_only_non_replay_rows() -> None:
+    """Spec source-evaluation: live MAE table (task 4.3)."""
+    issued = datetime(2026, 12, 14, 12, 0, tzinfo=UTC)
+    live = pl.DataFrame(
+        {
+            "replay": [False, False, True],
+            "lead_min": [15, 15, 15],
+            "issued_at_utc": [issued, issued, issued],
+            "actual_mw": [1000.0, 1100.0, 900.0],
+            "blend_mw": [990.0, 1080.0, 50.0],
+            "persistence_mw": [995.0, 1095.0, 50.0],
+            "fg_da_mw": [1005.0, 1070.0, 50.0],
+            "p50_mw": [992.0, 1085.0, 50.0],
+            "bg_curve_mw": [988.0, 1075.0, 50.0],
+        }
+    )
+    table = se.live_table(live)
+    assert table.height == 1
+    assert table["n"][0] == 2
+    assert table["blend_mae"][0] == 15.0
+    assert table["best_open"][0] == "persistence"
+    assert table["gain"][0] == pytest.approx(1.0 - 15.0 / 5.0)
 
 
 def test_source_eval__euro_interval_that_includes_zero_is_not_met() -> None:

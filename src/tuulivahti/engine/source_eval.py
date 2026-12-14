@@ -383,3 +383,106 @@ def render(table: pl.DataFrame, ablation: pl.DataFrame, rec: pl.DataFrame) -> st
             f"| {r['test_euro_gap'] * 100:+.1f} pts | {hold_euro} |"
         )
     return "\n".join(lines) + "\n"
+
+
+LIVE_MAE_COLUMNS = (
+    "blend_mw",
+    "persistence_mw",
+    "fg_da_mw",
+    "p50_mw",
+    "bg_curve_mw",
+)
+
+
+def live_table(live: pl.DataFrame) -> pl.DataFrame:
+    """Mean absolute error per lead on live combination rows only (`replay = false`).
+
+    Uses the forecasts stored in `data/nowcast/blend/forecasts.parquet`, not the rolling
+    replay evaluation. Intervals without `actual_mw` or `blend_mw` are dropped per lead.
+    """
+    part = live.filter(~pl.col("replay"))
+    if part.is_empty():
+        return pl.DataFrame(
+            schema={
+                "lead_min": pl.Int32,
+                "n": pl.UInt32,
+                "cycles": pl.UInt32,
+                "first_issued_utc": pl.Datetime("us", "UTC"),
+                "last_issued_utc": pl.Datetime("us", "UTC"),
+                "blend_mae": pl.Float64,
+                "persistence_mae": pl.Float64,
+                "fg_da_mae": pl.Float64,
+                "tv_kf_mae": pl.Float64,
+                "bg_curve_mae": pl.Float64,
+                "best_open": pl.String,
+                "best_open_mae": pl.Float64,
+                "gain": pl.Float64,
+            }
+        )
+    rows: list[dict[str, object]] = []
+
+    def _mae(sub: pl.DataFrame, col: str) -> float:
+        scored = sub.filter(pl.col("actual_mw").is_not_null(), pl.col(col).is_not_null())
+        if scored.is_empty():
+            return float("nan")
+        return float((scored["actual_mw"] - scored[col]).abs().mean())
+
+    for lead in sorted(part["lead_min"].unique().to_list()):
+        sub = part.filter(pl.col("lead_min") == lead)
+        scored = sub.filter(pl.col("actual_mw").is_not_null(), pl.col("blend_mw").is_not_null())
+        if scored.is_empty():
+            continue
+        errors = {
+            name: _mae(sub, col)
+            for name, col in zip(
+                ("blend", "persistence", "fg_da", "tv_kf", "bg_curve"),
+                LIVE_MAE_COLUMNS,
+                strict=True,
+            )
+        }
+        pers = float(errors["persistence"])
+        fg = float(errors["fg_da"])
+        best_open = "persistence" if pers <= fg else "fg-da"
+        best_mae = min(pers, fg)
+        rows.append(
+            {
+                "lead_min": int(lead),
+                "n": scored.height,
+                "cycles": scored["issued_at_utc"].n_unique(),
+                "first_issued_utc": sub["issued_at_utc"].min(),
+                "last_issued_utc": sub["issued_at_utc"].max(),
+                "blend_mae": float(errors["blend"]),
+                "persistence_mae": pers,
+                "fg_da_mae": fg,
+                "tv_kf_mae": float(errors["tv_kf"]),
+                "bg_curve_mae": float(errors["bg_curve"]),
+                "best_open": best_open,
+                "best_open_mae": best_mae,
+                "gain": 1.0 - float(errors["blend"]) / best_mae if best_mae else 0.0,
+            }
+        )
+    return pl.from_dicts(rows, infer_schema_length=None)
+
+
+def render_live(table: pl.DataFrame, *, live_label: str) -> str:
+    """Markdown report of the live MAE table (task 4.3)."""
+    lines = [
+        "# Horizon combination: live MAE (replay = false)",
+        "",
+        f"Label: {live_label}. These rows are not used in `vahti blend --evaluate`.",
+        "",
+        "| lead | intervals | cycles | combination | persistence | FG-DA | TV-KF | background "
+        "| best open | gain | first issued (UTC) | last issued (UTC) |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|",
+    ]
+    if table.is_empty():
+        lines.append("| — | 0 | 0 | — | — | — | — | — | — | — | — | — |")
+        return "\n".join(lines) + "\n"
+    for r in table.sort("lead_min").iter_rows(named=True):
+        lines.append(
+            f"| {r['lead_min']} | {r['n']} | {r['cycles']} | {r['blend_mae']:.0f} "
+            f"| {r['persistence_mae']:.0f} | {r['fg_da_mae']:.0f} | {r['tv_kf_mae']:.0f} "
+            f"| {r['bg_curve_mae']:.0f} | {r['best_open']} {r['best_open_mae']:.0f} "
+            f"| {r['gain'] * 100:+.1f} % | {r['first_issued_utc']} | {r['last_issued_utc']} |"
+        )
+    return "\n".join(lines) + "\n"

@@ -123,5 +123,7 @@ on the previous six calendar months, fitted only on targets published before eac
 (target end + 22 min observation lag), with no intercept (persistence is the anchor). Defaults:
 `config/blend.yaml` (`ridge`, `train_months`, `leads_min`, `criterion_spread_eur_per_mwh` for euros).
 Implementation: `engine/blend.py`, jobs `vahti blend` / `vahti blend --replay`, evaluation
-`vahti blend --evaluate` (replay rows only). Store key `nowcast_blend`. Success criterion and
-recommendation per lead: `engine/source_eval.py`, `docs/verification.md` V21–V24.
+`vahti blend --evaluate` (replay rows only) and `vahti blend --evaluate-live` (live rows only,
+`reports/blend_live_evaluation.md`, `data/nowcast/blend/live_evaluation.parquet`). Store key
+`nowcast_blend`. Success criterion and recommendation per lead: `engine/source_eval.py`,
+`docs/verification.md` V21–V24.

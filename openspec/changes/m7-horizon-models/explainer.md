@@ -136,15 +136,17 @@ The sign of the errors matters for euros and not for MAE. At 60 minutes on the t
 
 | Label | First live cycle (UTC) | Live blend rows | Live issue cycles | Scored MAE vs open |
 |---|---|---|---|---|
-| VM `vahti-live` | 2026-12-14 20:30 | 9 (one cycle, nine leads) | 1 | Not yet (needs more days of live cycles) |
+| VM `vahti-live` | 2026-12-14 20:30 | 9 (one cycle, nine leads) | 1 | Run `vahti blend --evaluate-live` after pull; too few intervals for a stable MAE |
 
-The replay recommendation table above is unchanged. When enough live days exist, add a separate live MAE table here; do not mix live rows into the replay evaluation.
+The replay recommendation table above is unchanged. Live MAE is written by `vahti blend --evaluate-live` to `reports/blend_live_evaluation.md` and `data/nowcast/blend/live_evaluation.parquet`; do not mix live rows into `vahti blend --evaluate`.
 
 **API and UI (tasks 4.1–4.2).** `GET /api/v1/horizon` serves the evaluation tables in `data/nowcast/blend/` and counts live versus replay rows in `forecasts.parquet`. Page `web/horizon.html` is linked from the nav; UI tests pass in `tests/test_api.py`.
 
 **Deviations.** The test months start in August 2025, not June (V20): the full training window is required so that no month is fitted on less than six months. The results of V20 on June 2025 onwards were reported with partial windows. After syncing the VM store, per-lead gains on the test months move slightly (for example +4.9 % at 15 min, +15.9 % at 60 min in `reports/blend_evaluation.md`); the criterion outcome is unchanged (open forecast recommended at every lead).
 
-Not done: scored live MAE table (4.3, waiting on days of cycles); optional manual browser check of `horizon.html` (4.2). A bias or intercept in the combination remains task 3.3 and needs human approval before a spec change (V24 recorded the trailing-bias spike only).
+**Improvement phase (task 3, closed without default changes).** σ_y grid below 0.01 not re-run (V25): M6 already chose 0.02; no config change. Short-horizon state spike V22 recorded, not implemented (human 2026-12-03). LAD and seasonal bias: V24 tested trailing bias only; ridge combination kept. Extra inputs one-by-one not run (V26); V20 leave-one-out already guides which inputs matter. `wind_fcst_fg_rt`: collect until about 2027-03-02, then live ablation only (D6).
+
+Not done: a stable live MAE table with many cycles (4.3, sample size); optional manual browser check of `horizon.html` (4.2).
 
 ## Glossary
 
