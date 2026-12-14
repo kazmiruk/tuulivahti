@@ -301,7 +301,6 @@ series:
     unit: m/s
     resolution_s: 600
     backfill_start: 2024-01-01
-    issue_rule: source_issue_time
     description: "FMI AWS 10 min mean wind speed"
 
   - key: fmi_wd_10m
@@ -310,7 +309,6 @@ series:
     unit: deg
     resolution_s: 600
     backfill_start: 2024-01-01
-    issue_rule: source_issue_time
     description: "FMI AWS 10 min mean wind direction"
 
   - key: fmi_wg_10m
@@ -319,7 +317,6 @@ series:
     unit: m/s
     resolution_s: 600
     backfill_start: 2024-01-01
-    issue_rule: source_issue_time
     description: "FMI AWS 10 min wind gust"
 
   - key: fmi_t2m
@@ -328,7 +325,6 @@ series:
     unit: degC
     resolution_s: 600
     backfill_start: 2024-01-01
-    issue_rule: source_issue_time
     description: "FMI AWS air temperature"
 
   - key: fmi_sounding_wsp
@@ -338,7 +334,6 @@ series:
     resolution_s: 1
     backfill_start: 2024-01-01
     backfill_chunk_days: 2
-    issue_rule: source_issue_time
     description: "FMI sounding wind speed, 100–200 m (entity = station_height)"
 
   - key: fmi_sounding_wdp
@@ -348,7 +343,6 @@ series:
     resolution_s: 1
     backfill_start: 2024-01-01
     backfill_chunk_days: 2
-    issue_rule: source_issue_time
     description: "FMI sounding wind direction, 100–200 m"
 
   - key: fmi_sounding_t
@@ -358,7 +352,6 @@ series:
     resolution_s: 1
     backfill_start: 2024-01-01
     backfill_chunk_days: 2
-    issue_rule: source_issue_time
     description: "FMI sounding temperature, 100–200 m"
 
   - key: fmi_meps_ws_10m
