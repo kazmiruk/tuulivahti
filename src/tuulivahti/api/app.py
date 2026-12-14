@@ -176,6 +176,11 @@ def create_app(paths: ProjectPaths, *, now: Callable[[], datetime] | None = None
         """Error by lead against the baselines, from the replay scoring."""
         return access.metrics()
 
+    @api.get("/horizon")
+    def horizon(as_of: Moment = None) -> dict[str, Any]:
+        """Horizon combination per lead: replay evaluation, weights known at `as_of`, live rows."""
+        return access.horizon(aware(as_of) or access.now())
+
     @api.get("/wind/chain")
     def wind_chain(start: Moment = None, end: Moment = None) -> dict[str, Any]:
         """ECMWF background, effective wind implied by production, corrected wind, production."""

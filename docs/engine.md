@@ -107,3 +107,21 @@ Target Δ(t+h) = actual − FG-RT(latest before cycle), h = 10 min … 4 h. Ladd
 - Forecast break: expected |Δ| ≥ 5% of capacity within 2 h.
 - Imbalance direction: Fingrid 369 per 15 min, 15–120 min ahead.
 - Price spike: |P_imb − P_da| above the 95th percentile of the last 90 days.
+
+## 10. Horizon combination (M7)
+
+Per lead *L* (15 min … 6 h), one national production forecast **TV-BLEND** is
+
+\[
+\hat P_L = \mathrm{clip}\bigl(P_{\mathrm{pers}} + \sum_i w_{L,i}\,(F_{L,i} - P_{\mathrm{pers}}),\ 0,\ C\bigr)
+\]
+
+where \(P_{\mathrm{pers}}\) is persistence (last measured production available at the cycle),
+\(F_{L,i}\) are the open forecasts at the same target (TV-KF median, background through the
+fleet curve, FG-DA), and \(C\) is the capacity basis. Weights \(w_{L,i}\) are ridge least squares
+on the previous six calendar months, fitted only on targets published before each month
+(target end + 22 min observation lag), with no intercept (persistence is the anchor). Defaults:
+`config/blend.yaml` (`ridge`, `train_months`, `leads_min`, `criterion_spread_eur_per_mwh` for euros).
+Implementation: `engine/blend.py`, jobs `vahti blend` / `vahti blend --replay`, evaluation
+`vahti blend --evaluate` (replay rows only). Store key `nowcast_blend`. Success criterion and
+recommendation per lead: `engine/source_eval.py`, `docs/verification.md` V21–V24.

@@ -24,12 +24,14 @@ import polars as pl
 
 from tuulivahti.config import (
     AmvConfig,
+    BlendConfig,
     IngestConfig,
     LevelsConfig,
     NowcastConfig,
     ProjectPaths,
     SettleConfig,
     load_amv_config,
+    load_blend_config,
     load_ingest_config,
     load_levels_config,
     load_nowcast_config,
@@ -117,6 +119,7 @@ class Access:
     catalog: Catalog = field(init=False)
     store: Store = field(init=False)
     nowcast_cfg: NowcastConfig = field(init=False)
+    blend_cfg: BlendConfig = field(init=False)
     settle_cfg: SettleConfig = field(init=False)
     ingest_cfg: IngestConfig = field(init=False)
     amv_cfg: AmvConfig = field(init=False)
@@ -130,6 +133,7 @@ class Access:
         self.catalog = load_catalog(config / "catalog.yaml")
         self.store = Store(self.paths.data_dir, self.catalog)
         self.nowcast_cfg = load_nowcast_config(config / "nowcast.yaml")
+        self.blend_cfg = load_blend_config(config / "blend.yaml")
         self.settle_cfg = load_settle_config(config / "settle.yaml")
         self.ingest_cfg = load_ingest_config(config / "ingest.yaml")
         self.amv_cfg = load_amv_config(config / "amv.yaml")
@@ -500,6 +504,65 @@ class Access:
             "attribution": attribution_for({"fingrid", "ecmwf"}),
         }
 
+    def horizon(self, as_of: datetime) -> dict[str, Any]:
+        """Horizon combination: per-lead evaluation, weights known at `as_of`, replay and live rows.
+
+        The evaluation covers the whole replay and is not filtered by `as_of`; `as_of` limits the
+        weights to months fitted before it and counts only the live rows issued before it.
+        """
+        directory = self.nowcast_dir / "blend"
+        attribution = attribution_for({"ecmwf", "fingrid", "entsoe"})
+        if not (directory / "evaluation.parquet").is_file():
+            return {
+                "available": False,
+                "note": "run `vahti blend --replay` and `vahti blend --evaluate` first",
+                "attribution": attribution,
+            }
+        fits = pl.read_parquet(directory / "fits.parquet").filter(pl.col("fit_month") <= as_of)
+        issued = (
+            pl.read_parquet(directory / "forecasts.parquet", columns=["issued_at_utc", "replay"])
+            .filter(pl.col("issued_at_utc") <= as_of)
+            .group_by("replay")
+            .agg(
+                pl.len().alias("rows"),
+                pl.col("issued_at_utc").n_unique().alias("cycles"),
+                pl.col("issued_at_utc").min().alias("first"),
+                pl.col("issued_at_utc").max().alias("last"),
+            )
+        )
+        by_flag = {bool(row["replay"]): row for row in issued.to_dicts()}
+        live = by_flag.get(False)
+        replay = by_flag.get(True)
+        cfg = self.blend_cfg
+        return {
+            "available": True,
+            "as_of_ms": _ms(as_of),
+            "evaluation": pl.read_parquet(directory / "evaluation.parquet").to_dicts(),
+            "ablation": pl.read_parquet(directory / "ablation.parquet").to_dicts(),
+            "recommendation": pl.read_parquet(directory / "recommendation.parquet").to_dicts(),
+            "weights": columns(fits, time_columns=("fit_month", "train_from")),
+            "labels": {
+                "evaluation": "replay",
+                "replay_rows": replay["rows"] if replay else 0,
+                "live_rows": live["rows"] if live else 0,
+                "live_cycles": live["cycles"] if live else 0,
+                "live_first_ms": _ms(live["first"]) if live else None,
+                "live_last_ms": _ms(live["last"]) if live else None,
+            },
+            "criterion": {
+                "inputs": list(cfg.inputs),
+                "leads_min": list(cfg.leads_min),
+                "train_months": cfg.train_months,
+                "holdout_months": cfg.holdout_months,
+                "ridge": cfg.ridge,
+                "spread_eur_per_mwh": cfg.criterion_spread_eur_per_mwh,
+            },
+            "note": "replay: the weights of each month were fitted on the six months before it, "
+            "only on targets published before that month; the hold-out months are never used "
+            "for choices. Live rows are issued by the running cycle and are shown separately.",
+            "attribution": attribution,
+        }
+
     def wind_chain(self, start: datetime, end: datetime) -> dict[str, Any]:
         """Background, effective and corrected wind with production on one 15-minute grid."""
         if end - start > timedelta(days=MAX_CHAIN_DAYS):
@@ -857,6 +920,11 @@ class Access:
 
 def _iso(value: Any) -> str | None:
     return value.astimezone(UTC).isoformat() if value is not None else None
+
+
+def _ms(value: datetime) -> int:
+    """Epoch milliseconds of an aware datetime, the time form used in API responses."""
+    return int(value.astimezone(UTC).timestamp() * 1000)
 
 
 def _slot_time(path: Path) -> str:

@@ -291,6 +291,37 @@ def load_nowcast_config(path: Path) -> NowcastConfig:
     return NowcastConfig.model_validate(yaml.safe_load(Path(path).read_text("utf-8")) or {})
 
 
+class BlendConfig(BaseModel):
+    """Settings from `config/blend.yaml` (the horizon combination; comments in that file)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    version: int = 1
+    leads_min: list[int] = [15, 30, 60, 90, 120, 180, 240, 300, 360]
+    inputs: list[str] = ["tv-kf", "bg-curve", "fg-da"]
+    train_months: int = Field(default=6, ge=1)
+    min_rows: int = Field(default=2000, ge=1)
+    ridge: float = Field(default=0.001, ge=0)
+    observation_lag_min: int = Field(default=22, ge=0)
+    interval_min: int = Field(default=15, gt=0)
+    holdout_months: int = Field(default=2, ge=0)
+    criterion_spread_eur_per_mwh: float = Field(default=5.0, ge=0)
+
+    @model_validator(mode="after")
+    def _consistent(self) -> BlendConfig:
+        if not self.leads_min or any(lead <= 0 for lead in self.leads_min):
+            raise ValueError("leads_min must be a non-empty list of positive leads")
+        if len(set(self.inputs)) != len(self.inputs):
+            raise ValueError("inputs must not repeat")
+        return self
+
+
+def load_blend_config(path: Path) -> BlendConfig:
+    if not Path(path).is_file():
+        return BlendConfig()
+    return BlendConfig.model_validate(yaml.safe_load(Path(path).read_text("utf-8")) or {})
+
+
 class SettleKeys(BaseModel):
     """Catalogue keys that settlement reads."""
 
@@ -330,6 +361,7 @@ class SettleConfig(BaseModel):
             "fg-da+persistence": VariantDef(
                 day_ahead="wind_fcst_fg_da", correction="nowcast_persist"
             ),
+            "fg-da+tv-blend": VariantDef(day_ahead="wind_fcst_fg_da", correction="nowcast_blend"),
         }
     )
 

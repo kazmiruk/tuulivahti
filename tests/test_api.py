@@ -21,6 +21,7 @@ from tuulivahti.config import NowcastConfig, ProjectPaths
 from tuulivahti.data.catalog import load_catalog
 from tuulivahti.data.store import Store
 from tuulivahti.data.vectors import VECTOR_SCHEMA, VectorStore
+from tuulivahti.engine.blend_job import write_evaluation
 from tuulivahti.engine.curve import PowerCurve
 from tuulivahti.engine.job import fit_to_json, series_rows, write_json
 from tuulivahti.engine.nowcast import MonthFit
@@ -277,7 +278,12 @@ def test_demo_api__sources_page_marks_stale_series(client):
 
 
 def test_demo_api__attribution_in_responses_with_source_data(client):
-    for url in ("/api/v1/forecast", "/api/v1/nowcast/metrics", "/api/v1/series/wind_actual_15m"):
+    for url in (
+        "/api/v1/forecast",
+        "/api/v1/nowcast/metrics",
+        "/api/v1/horizon",
+        "/api/v1/series/wind_actual_15m",
+    ):
         body = client.get(url).json()
         assert body["attribution"], url
         assert all(a["licence"] and a["attribution"] for a in body["attribution"])
@@ -311,7 +317,7 @@ def test_demo_api__error_path_is_generic_and_leaks_nothing(project, monkeypatch)
     assert body["error"] == "internal error" and body["request_id"]
     assert response.headers["X-Request-ID"] == body["request_id"]
     assert SECRET not in response.text
-    for url in ("/api/v1/sources", "/api/v1/health", "/api/v1/nowcast/metrics"):
+    for url in ("/api/v1/sources", "/api/v1/health", "/api/v1/nowcast/metrics", "/api/v1/horizon"):
         assert SECRET not in client.get(url).text
     assert json.dumps(body).count(SECRET) == 0
 
@@ -331,7 +337,7 @@ def test_demo_api__nowcast_range_for_default_periods(client):
     assert body["first_target_utc"].startswith("2026-12-01T00:00")
 
 
-PAGES = ["index.html", "chain.html", "forecast.html", "savings.html", "method.html"]
+PAGES = ["index.html", "chain.html", "forecast.html", "horizon.html", "savings.html", "method.html"]
 
 
 @pytest.mark.parametrize("page", PAGES)
@@ -351,6 +357,12 @@ def test_demo_ui__method_page_states_what_is_missing_and_the_satellite_status(cl
         "Satellite imagery",
         "No. The Kalman filter",
     ):
+        assert phrase in text
+
+
+def test_demo_ui__horizon_page_names_the_criterion_and_the_replay_live_split(client):
+    text = client.get("/horizon.html").text
+    for phrase in ("hold-out", "95 %", "Replay:", "Live rows", "euro gap", "per lead"):
         assert phrase in text
 
 
@@ -420,3 +432,108 @@ def test_demo_api__savings_window_edges_off_the_grid_are_floored(client):
     ).json()
     assert body["excluded"].get("missing_da_price", 0) == 0
     assert body["intervals_total"] > 0
+
+
+def write_blend(paths: ProjectPaths) -> None:
+    """Horizon outputs as `vahti blend` leaves them: tables, fits, replay and live rows."""
+    table = pl.DataFrame(
+        {
+            "lead_min": [60],
+            "period": ["test"],
+            "blend_mae": [90.0],
+            "persistence_mae": [100.0],
+            "fg_da_mae": [110.0],
+            "best_open_mae": [100.0],
+            "gain": [0.1],
+        }
+    )
+    ablation = pl.DataFrame(
+        {
+            "lead_min": [60],
+            "best_open": ["persistence"],
+            "best_open_mae": [100.0],
+            "gain::all": [0.1],
+        }
+    )
+    rec = pl.DataFrame(
+        {
+            "lead_min": [60],
+            "recommended": ["combination"],
+            "criterion_met": [True],
+            "test_gain": [0.1],
+            "holdout_gain": [0.05],
+            "test_euro_gap": [2.0],
+            "holdout_euro_gap": [1.0],
+            "test_euro_ci_low": [0.5],
+            "test_euro_ci_high": [3.0],
+        }
+    )
+    write_evaluation(paths.data_dir / "nowcast", table, ablation, rec)
+    utc = pl.Datetime("us", "UTC")
+
+    def row(issued: datetime, replay: bool) -> dict[str, object]:
+        return {
+            "issued_at_utc": issued,
+            "target_start_utc": issued + timedelta(minutes=60),
+            "lead_min": 60,
+            "replay": replay,
+        }
+
+    forecasts = pl.DataFrame(
+        [
+            row(T0 - timedelta(days=10), True),
+            row(T0 - timedelta(days=5), True),
+            row(T0 + timedelta(days=1), False),
+            row(T0 + timedelta(days=2, hours=1), False),
+        ]
+    ).with_columns(pl.col("issued_at_utc", "target_start_utc").cast(utc))
+    forecasts.write_parquet(paths.data_dir / "nowcast" / "blend" / "forecasts.parquet")
+    fits = pl.DataFrame(
+        {
+            "fit_month": [datetime(2026, 11, 1, tzinfo=UTC), datetime(2026, 12, 4, tzinfo=UTC)],
+            "lead_min": [60, 60],
+            "available": [True, True],
+            "n_rows": [2500, 2600],
+            "train_from": [datetime(2026, 5, 1, tzinfo=UTC)] * 2,
+            "unavailable_reason": ["", ""],
+            "w_tv-kf": [0.4, 0.5],
+            "w_bg-curve": [0.1, 0.1],
+            "w_fg-da": [0.2, 0.3],
+        }
+    ).with_columns(pl.col("fit_month", "train_from").cast(utc))
+    fits.write_parquet(paths.data_dir / "nowcast" / "blend" / "fits.parquet")
+
+
+def test_demo_api__horizon_unavailable_until_the_evaluation_is_written(client):
+    body = client.get("/api/v1/horizon").json()
+    assert body["available"] is False
+    assert "vahti blend --evaluate" in body["note"]
+    assert body["attribution"]
+
+
+def test_demo_api__horizon_splits_replay_and_live_and_hides_later_rows(project, client):
+    write_blend(project)
+    body = client.get("/api/v1/horizon").json()
+    assert body["available"] and body["labels"]["evaluation"] == "replay"
+    assert body["labels"]["replay_rows"] == 2
+    assert body["labels"]["live_rows"] == 1  # the cycle issued after NOW is hidden
+    assert body["recommendation"][0]["recommended"] == "combination"
+    assert body["evaluation"][0]["lead_min"] == 60
+    assert body["weights"]["w_tv-kf"] == [0.4]  # the fit of 4 December is not known yet
+    november = int(datetime(2026, 11, 1, tzinfo=UTC).timestamp() * 1000)
+    assert body["weights"]["fit_month"] == [november]
+    assert body["criterion"]["inputs"] == ["tv-kf", "bg-curve", "fg-da"]
+
+
+def test_demo_api__horizon_as_of_limits_weights_and_live_rows_to_the_past(project, client):
+    write_blend(project)
+    body = client.get("/api/v1/horizon", params={"as_of": iso(T0 - timedelta(days=7))}).json()
+    assert body["labels"]["replay_rows"] == 1
+    assert body["labels"]["live_rows"] == 0 and body["labels"]["live_first_ms"] is None
+    assert len(body["weights"]["w_tv-kf"]) == 1
+    # the evaluation itself is the whole replay, not filtered by as_of
+    assert len(body["evaluation"]) == 1
+
+
+def test_demo_api__horizon_rejects_naive_as_of(client):
+    assert client.get("/api/v1/horizon", params={"as_of": "2026-12-01T00:00:00"}).status_code == 400

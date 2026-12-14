@@ -5,7 +5,7 @@
 const API = "/api/v1";
 const PAGES = [
   ["index.html", "Data"], ["chain.html", "Wind chain"], ["forecast.html", "Forecast vs actual"],
-  ["savings.html", "Savings"], ["method.html", "Method and limits"],
+  ["horizon.html", "Horizon combination"], ["savings.html", "Savings"], ["method.html", "Method and limits"],
 ];
 
 function el(tag, attrs, ...children) {

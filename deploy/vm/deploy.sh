@@ -36,7 +36,9 @@ cd /opt/tuulivahti
 .venv/bin/pip install --quiet --no-deps -e .
 .venv/bin/vahti init >/dev/null
 sudo install -m 0644 deploy/vm/vahti-update.service deploy/vm/vahti-update.timer /etc/systemd/system/
+sudo install -m 0644 deploy/vm/vahti-live.service deploy/vm/vahti-live.timer /etc/systemd/system/
 sudo systemctl daemon-reload
-# the timer is NOT enabled here: migrate-data.sh starts it after the laptop collector has stopped
-systemctl list-unit-files vahti-update.timer --no-pager
+# no timer is enabled here: migrate-data.sh starts the collector, and the live timer is started by
+# hand after the replays (docs/operations.md, "Virtual machine")
+systemctl list-unit-files 'vahti-*' --no-pager
 REMOTE

@@ -370,3 +370,14 @@ series:
     issue_rule: source_issue_time
     derived: true
     description: "Baseline of the nowcast: the newest measured national production held constant, no weather model"
+
+  - key: nowcast_blend
+    source: tuulivahti
+    source_id: horizon-blend
+    unit: MW
+    resolution_s: 900
+    backfill_start: 2025-02-01
+    forecast: true
+    issue_rule: source_issue_time
+    derived: true
+    description: "Horizon combination (M7): per lead, persistence plus weighted differences of TV-KF, the background curve and FG-DA, weights fitted on earlier months"
