@@ -167,6 +167,32 @@ def load_ecmwf_grid_config(path: Path) -> EcmwfGridConfig:
     return EcmwfGridConfig.model_validate(raw)
 
 
+class FmiStation(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    id: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
+    fmisid: int = Field(ge=1)
+    cluster: str = ""
+
+
+class FmiConfig(BaseModel):
+    """Settings from `config/fmi.yaml` (FMI WFS collectors)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    version: int = 1
+    observation_parameters: str = "ws_10min,wd_10min,wg_10min,t2m"
+    sounding_max_hours: int = Field(default=48, ge=12, le=72)
+    meps_bbox: str = "19,59,32,70"
+    stations: list[FmiStation] = []
+
+
+def load_fmi_config(path: Path) -> FmiConfig:
+    if not Path(path).is_file():
+        return FmiConfig()
+    return FmiConfig.model_validate(yaml.safe_load(Path(path).read_text("utf-8")) or {})
+
+
 class AmvGate(BaseModel):
     """Coverage gate for using satellite winds as a second observation (design D10)."""
 

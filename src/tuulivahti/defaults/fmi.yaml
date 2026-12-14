@@ -1,0 +1,23 @@
+# FMI Open Data WFS (httpx + eccodes; no GPL fmiopendata — docs/dependencies.md).
+# Station list: wind-relevant AWS near wind clusters (entity_id = id below).
+#
+# observation_parameters  comma-separated WFS parameter names per timevaluepair request
+# sounding_max_hours      WFS rejects long sounding windows (V6); fetch in chunks
+# meps_bbox               Harmonie surface grid query (EPSG:4326 lon,lat order in WFS)
+version: 1
+observation_parameters: "ws_10min,wd_10min,wg_10min,t2m"
+sounding_max_hours: 48
+meps_bbox: "19,59,32,70"
+stations:
+  - {id: kemi_ajos, fmisid: 101846, cluster: kemi_tornio}
+  - {id: oulu, fmisid: 101785, cluster: oulu_ii}
+  - {id: kajaani, fmisid: 101664, cluster: kainuu}
+  - {id: jyvaskyla, fmisid: 101440, cluster: central_finland}
+  - {id: jokioinen, fmisid: 101660, cluster: satakunta}
+  - {id: sodankyla, fmisid: 101247, cluster: lapland}
+  - {id: rovaniemi, fmisid: 101855, cluster: lapland}
+  - {id: vaasa, fmisid: 101702, cluster: ostrobothnia_south}
+  - {id: pohjois_pohjanmaa, fmisid: 101783, cluster: kalajoki}
+  - {id: kuopio, fmisid: 101411, cluster: kainuu}
+  - {id: uto, fmisid: 100968, cluster: southwest}
+  - {id: hanko, fmisid: 101061, cluster: south_coast}

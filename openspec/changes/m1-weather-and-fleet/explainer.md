@@ -119,6 +119,8 @@ flowchart LR
 
 - **ECMWF / VM (2026-12-15):** cropped grid snapshots and cluster points are collected by `vahti ecmwf poll` on a **systemd timer** on the VM (`deploy/vm/vahti-ecmwf-poll.timer`, every 10 min, `Persistent=true`). Same public objects as the `ecmwf-opendata` client; we use the GCS mirror (`config/ecmwf.yaml`, V3). Partial runs resume on the next tick; cache capped in `config/ecmwf_grid.yaml`. Long spikes (e.g. V16 over 24 h) use `vahti-spike-v16-day.service` on the VM only — not a laptop left on overnight.
 
+- **FMI (2026-12-15):** `fmi` source plugin via WFS (`httpx`, no GPL client): **12** AWS in `config/fmi.yaml`, keys `fmi_ws_10m` … `fmi_t2m` on `vahti update`; soundings in ≤48 h chunks (`fmi_sounding_*`, 100–200 m); MEPS Harmonie surface snapshot `fmi_meps_ws_10m` at ECMWF cluster points.
+
 ## Glossary
 
 - **Base time / step** — model start time / forecast hour from it.

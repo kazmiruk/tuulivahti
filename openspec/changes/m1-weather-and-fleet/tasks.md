@@ -14,9 +14,9 @@
 - [x] 1.3 Cache size cap and cleanup
 
 ## 2. FMI
-- [ ] 2.1 Station observations (wind, gust, direction, temperature) for configured stations
-- [ ] 2.2 Soundings
-- [ ] 2.3 MEPS surface snapshots
+- [x] 2.1 Station observations (wind, gust, direction, temperature) for configured stations
+- [x] 2.2 Soundings
+- [x] 2.3 MEPS surface snapshots
 
 ## 3. Markets extras
 - [ ] 3.1 eSett Open Data (imbalance volumes, production, fees) with preliminary/final flag

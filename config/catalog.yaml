@@ -294,6 +294,84 @@ series:
     issue_rule: source_issue_time
     description: "ECMWF IFS 0.25 deg, air temperature at 2 m (recent runs only)"
 
+  # --- FMI Open Data (M1): station weather, soundings (hub band), MEPS surface snapshot --------
+  - key: fmi_ws_10m
+    source: fmi
+    source_id: ws_10min
+    unit: m/s
+    resolution_s: 600
+    backfill_start: 2024-01-01
+    issue_rule: source_issue_time
+    description: "FMI AWS 10 min mean wind speed"
+
+  - key: fmi_wd_10m
+    source: fmi
+    source_id: wd_10min
+    unit: deg
+    resolution_s: 600
+    backfill_start: 2024-01-01
+    issue_rule: source_issue_time
+    description: "FMI AWS 10 min mean wind direction"
+
+  - key: fmi_wg_10m
+    source: fmi
+    source_id: wg_10min
+    unit: m/s
+    resolution_s: 600
+    backfill_start: 2024-01-01
+    issue_rule: source_issue_time
+    description: "FMI AWS 10 min wind gust"
+
+  - key: fmi_t2m
+    source: fmi
+    source_id: t2m
+    unit: degC
+    resolution_s: 600
+    backfill_start: 2024-01-01
+    issue_rule: source_issue_time
+    description: "FMI AWS air temperature"
+
+  - key: fmi_sounding_wsp
+    source: fmi
+    source_id: wsp_sounding
+    unit: m/s
+    resolution_s: 1
+    backfill_start: 2024-01-01
+    backfill_chunk_days: 2
+    issue_rule: source_issue_time
+    description: "FMI sounding wind speed, 100–200 m (entity = station_height)"
+
+  - key: fmi_sounding_wdp
+    source: fmi
+    source_id: wdp_sounding
+    unit: deg
+    resolution_s: 1
+    backfill_start: 2024-01-01
+    backfill_chunk_days: 2
+    issue_rule: source_issue_time
+    description: "FMI sounding wind direction, 100–200 m"
+
+  - key: fmi_sounding_t
+    source: fmi
+    source_id: tap_sounding
+    unit: degC
+    resolution_s: 1
+    backfill_start: 2024-01-01
+    backfill_chunk_days: 2
+    issue_rule: source_issue_time
+    description: "FMI sounding temperature, 100–200 m"
+
+  - key: fmi_meps_ws_10m
+    source: fmi
+    source_id: meps_ws_10m
+    unit: m/s
+    resolution_s: 3600
+    backfill_start: 2025-01-01
+    forecast: true
+    snapshot: true
+    issue_rule: source_issue_time
+    description: "FMI Harmonie MEPS 10 m wind at cluster points (snapshot)"
+
   # --- EUMETSAT Meteosat-12 atmospheric motion vectors (m6-demo-prototype) -----------------------
   # Counts of vectors per half-hour slot with QI1 at or above the limit in config/amv.yaml, one row
   # per box (entity_id: finland, upwind, control). The vectors themselves are stored at native
