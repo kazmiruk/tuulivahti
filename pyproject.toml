@@ -13,6 +13,7 @@ license-files = ["LICENSE"]
 dependencies = [
   "duckdb>=1.1",
   "eccodes>=2.38",
+  "fastexcel>=0.22",
   "eccodeslib>=2.38; platform_system != 'Windows'",
   "eumdac>=3.0",
   "fastapi>=0.115",
@@ -31,6 +32,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
   "matplotlib>=3.9",
+  "openpyxl>=3.1",
   "pytest>=8.3",
   "pytest-recording>=0.13",
   "respx>=0.21",

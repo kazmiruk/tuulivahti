@@ -1,0 +1,4 @@
+# Wind fleet registry sources (M1). URLs are public; fetched on `vahti registry build`.
+version: 1
+energiavirasto_discover_page: "https://energiavirasto.fi/sv/leveranssakerhet"
+suomen_uusiutuvat_operating_url: "https://suomenuusiutuvat.fi/media/tuotannossa-olevat-tuulivoimalat-30.6.2026.xlsx"

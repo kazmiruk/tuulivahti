@@ -16,7 +16,13 @@ from typing import Annotated
 import typer
 
 from tuulivahti import __version__
-from tuulivahti.config import load_ingest_config, load_settle_config, read_env, resolve_paths
+from tuulivahti.config import (
+    load_ingest_config,
+    load_registry_config,
+    load_settle_config,
+    read_env,
+    resolve_paths,
+)
 from tuulivahti.data.catalog import CatalogError, load_catalog
 from tuulivahti.data.project import init_project
 from tuulivahti.data.store import Store
@@ -28,6 +34,7 @@ from tuulivahti.ops import (
     run_backfill,
     run_update,
 )
+from tuulivahti.registry import build_registry_snapshot
 from tuulivahti.report.attribution import render_attribution, sources_in_store
 from tuulivahti.report.quality import build_report, render_markdown
 from tuulivahti.settle import SettleError, parse_portfolio, render_summary, run_settlement
@@ -40,6 +47,9 @@ app = typer.Typer(
     no_args_is_help=True,
     add_completion=False,
 )
+
+registry_app = typer.Typer(help="Wind fleet registry (M1).", no_args_is_help=True)
+app.add_typer(registry_app, name="registry")
 
 
 def _version_callback(value: bool) -> None:
@@ -201,6 +211,37 @@ def backfill(
         typer.echo(str(exc.args[0]), err=True)
         raise typer.Exit(code=EXIT_USAGE) from None
     _finish(report)
+
+
+@registry_app.command("build")
+def registry_build(
+    path: PathOption = Path("."),
+    ev_file: Annotated[
+        Path | None,
+        typer.Option("--ev-file", help="Local Energiavirasto XLSX (default: download)."),
+    ] = None,
+    uu_file: Annotated[
+        Path | None,
+        typer.Option("--uu-file", help="Local Suomen Uusiutuvat XLSX (default: download)."),
+    ] = None,
+) -> None:
+    """Fetch registry spreadsheets and write a snapshot under data/registry/."""
+    paths = resolve_paths(path)
+    cfg = load_registry_config(paths.config_dir / "registry.yaml")
+    ev_bytes = ev_file.read_bytes() if ev_file else None
+    uu_bytes = uu_file.read_bytes() if uu_file else None
+    registry_dir = paths.data_dir / "registry"
+    result = build_registry_snapshot(
+        registry_dir,
+        cfg,
+        ev_bytes=ev_bytes,
+        uu_bytes=uu_bytes,
+    )
+    typer.echo(
+        f"wrote {result.output_path}: "
+        f"ev={result.energiavirasto_rows} parks ({result.capacity_mw_ev:.0f} MW), "
+        f"uu={result.uusiutuvat_rows} farms ({result.capacity_mw_uu:.0f} MW)"
+    )
 
 
 @app.command()

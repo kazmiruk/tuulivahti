@@ -370,3 +370,21 @@ def load_settle_config(path: Path) -> SettleConfig:
     if not Path(path).is_file():
         return SettleConfig()
     return SettleConfig.model_validate(yaml.safe_load(Path(path).read_text("utf-8")) or {})
+
+
+class RegistryConfig(BaseModel):
+    """URLs for `vahti registry build` (M1 wind fleet registry)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    version: int = 1
+    energiavirasto_discover_page: str = "https://energiavirasto.fi/sv/leveranssakerhet"
+    suomen_uusiutuvat_operating_url: str = (
+        "https://suomenuusiutuvat.fi/media/tuotannossa-olevat-tuulivoimalat-30.6.2026.xlsx"
+    )
+
+
+def load_registry_config(path: Path) -> RegistryConfig:
+    if not Path(path).is_file():
+        return RegistryConfig()
+    return RegistryConfig.model_validate(yaml.safe_load(Path(path).read_text("utf-8")) or {})

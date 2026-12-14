@@ -111,7 +111,9 @@ flowchart LR
 - **V9:** Token-holder OK for ENTSO-E private use and derived publication; Nord Pool UMM deferred (task 3.2 optional).
 - **V10:** Energiavirasto 203 wind rows without coordinates; Suomen Uusiutuvat 337 farms with coordinates, no public hub-height column.
 
-Implementation metrics (registry match rate, ECMWF cache size, etc.) stay open until tasks 1–5.
+- **5.1 (2026-12-15):** parsers + `vahti registry build` write `data/registry/built_at=*/wind_parks.parquet` (203 + 337 rows live); coordinates only after Uusiutuvat matching (5.2).
+
+Implementation metrics (match rate vs Fingrid 268, clusters) stay open until tasks 5.2–5.4.
 
 ## Glossary
 

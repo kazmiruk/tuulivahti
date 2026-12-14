@@ -27,7 +27,7 @@
 - [ ] 4.1 CDS plugin for 10 m and 100 m wind at park locations since 2018, flagged `not_as_of`
 
 ## 5. Registry and clusters
-- [ ] 5.1 Energy Authority parser; Suomen Uusiutuvat parser
+- [x] 5.1 Energy Authority parser; Suomen Uusiutuvat parser
 - [ ] 5.2 Matching and stable `park_id`; unmatched report
 - [ ] 5.3 Clusters in `config/clusters.yaml`; review map in report
 - [ ] 5.4 Capacity per cluster over time vs Fingrid 268
