@@ -53,7 +53,7 @@ FI_BIDDING_ZONE = "10YFI-1--------U"
 DAY_AHEAD_PRICE = "A44"
 WIND_FORECAST = "A69"
 WIND_ONSHORE = "B19"
-# Live A69 responses for psrType=B19 often tag the series A93 (wind) not B19 (onshore); V14 2026-12-15.
+# Live A69 for psrType=B19 often tags the series A93 (wind), not B19; V14 2026-12-15.
 WIND_PSR_ONSHORE_CODES = frozenset({WIND_ONSHORE, "A93"})
 PROCESS_DAY_AHEAD = "A01"
 PROCESS_INTRADAY = "A40"
@@ -484,7 +484,11 @@ class EntsoePlugin:
         epoch = int(now.timestamp())
         window_start = datetime.fromtimestamp(epoch - epoch % step, UTC)
         window_end = window_start + timedelta(seconds=entry.snapshot_horizon_s)
-        return self._fetch_wind(key, entry, window_start, window_end)
+        # 14.1.D responses are day-blocked (V14); a short periodStart returns only the tail
+        # of the current MTU window. Request from UTC midnight, then clip to the horizon.
+        api_start = window_start.replace(hour=0, minute=0, second=0, microsecond=0)
+        frame = self._fetch_wind(key, entry, api_start, window_end)
+        return frame.filter(pl.col("ts_start_utc") >= window_start)
 
     def licence(self) -> LicenceInfo:
         return ENTSOE_LICENCE

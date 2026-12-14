@@ -328,7 +328,7 @@ def test_entsoe__wind_intraday_snapshot_uses_a40(tmp_path: Path):
     route = respx.get(API_BASE).mock(
         return_value=httpx.Response(
             200,
-            text=wind_document([full_period("2026-12-02T10:00Z", "2026-12-02T12:00Z", "PT15M", 8)]),
+            text=wind_document([full_period("2026-12-02T00:00Z", "2026-12-02T12:00Z", "PT15M", 48)]),
         )
     )
     clock = FakeClock()
@@ -339,6 +339,7 @@ def test_entsoe__wind_intraday_snapshot_uses_a40(tmp_path: Path):
     frame = plugin.snapshot("wind_fcst_entsoe_id")
     assert frame.height == 8
     assert route.calls[0].request.url.params["processType"] == "A40"
+    assert route.calls[0].request.url.params["periodStart"].startswith("202612020000")
 
 
 def test_registry__entsoe_requires_token(tmp_path: Path):
