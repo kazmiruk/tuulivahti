@@ -394,31 +394,34 @@ LIVE_MAE_COLUMNS = (
 )
 
 
+_LIVE_TABLE_SCHEMA = {
+    "lead_min": pl.Int32,
+    "n": pl.UInt32,
+    "cycles": pl.UInt32,
+    "first_issued_utc": pl.Datetime("us", "UTC"),
+    "last_issued_utc": pl.Datetime("us", "UTC"),
+    "blend_mae": pl.Float64,
+    "persistence_mae": pl.Float64,
+    "fg_da_mae": pl.Float64,
+    "tv_kf_mae": pl.Float64,
+    "bg_curve_mae": pl.Float64,
+    "best_open": pl.String,
+    "best_open_mae": pl.Float64,
+    "gain": pl.Float64,
+}
+
+
 def live_table(live: pl.DataFrame) -> pl.DataFrame:
     """Mean absolute error per lead on live combination rows only (`replay = false`).
 
     Uses the forecasts stored in `data/nowcast/blend/forecasts.parquet`, not the rolling
     replay evaluation. Intervals without `actual_mw` or `blend_mw` are dropped per lead.
     """
+    empty = pl.DataFrame(schema=_LIVE_TABLE_SCHEMA)
+
     part = live.filter(~pl.col("replay"))
     if part.is_empty():
-        return pl.DataFrame(
-            schema={
-                "lead_min": pl.Int32,
-                "n": pl.UInt32,
-                "cycles": pl.UInt32,
-                "first_issued_utc": pl.Datetime("us", "UTC"),
-                "last_issued_utc": pl.Datetime("us", "UTC"),
-                "blend_mae": pl.Float64,
-                "persistence_mae": pl.Float64,
-                "fg_da_mae": pl.Float64,
-                "tv_kf_mae": pl.Float64,
-                "bg_curve_mae": pl.Float64,
-                "best_open": pl.String,
-                "best_open_mae": pl.Float64,
-                "gain": pl.Float64,
-            }
-        )
+        return empty
     rows: list[dict[str, object]] = []
 
     def _mae(sub: pl.DataFrame, col: str) -> float:
@@ -461,6 +464,8 @@ def live_table(live: pl.DataFrame) -> pl.DataFrame:
                 "gain": 1.0 - float(errors["blend"]) / best_mae if best_mae else 0.0,
             }
         )
+    if not rows:
+        return empty
     return pl.from_dicts(rows, infer_schema_length=None)
 
 
