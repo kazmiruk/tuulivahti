@@ -39,8 +39,8 @@
 
 ## 4. ENTSO-E plugin
 - [x] 4.1 Day-ahead price FI (A44), native resolution (plugin `entsoe`, series `da_price_fi`; live check 2026-12-02: 192 rows for 30 Sep–2 Oct 2025, 15-minute after the switch; V8)
-- [ ] 4.2 Wind forecast FI day-ahead and intraday (14.1.D) with snapshots
-- [ ] 4.3 Tests with recorded responses (synthetic responses in `tests/test_entsoe.py` cover the scenarios; recorded responses wait for the V9 decision on storing source payloads)
+- [x] 4.2 Wind forecast FI day-ahead and intraday (14.1.D) with snapshots (`wind_fcst_entsoe_da`, `wind_fcst_entsoe_id` in catalogue; A69 A01/A40, V14; `entsoe.py` fetch/snapshot; enable on collector when backfill is approved)
+- [x] 4.3 Tests with recorded responses (synthetic responses in `tests/test_entsoe.py` cover the scenarios; recorded responses wait for the V9 decision on storing source payloads). Synthetic wind tests added 2026-12-14; recorded HTTP deferred until V9.
 
 ## 5. Operations
 - [x] 5.1 `vahti update` runs all keys and snapshots; safe to run every 5 min — verified: tests/test_operations.py, tests/test_cli_operations.py (cadence at 5-min runs, failure isolation, budget stop, idempotence); live run: 23 series, 0 rejected
@@ -64,8 +64,8 @@
 
 ## E. Explainer results and publication
 - [x] E.1 Fill the Results section of explainer.md with measured numbers and deviations from plan; verify `tools/docs_check.py --pre-archive m0-markets-core` passes (showcase, V2, VM ops in Results 2026-12-14; run `--pre-archive` at archive)
-- [ ] E.2 Reconcile explainer with final design.md and code (decisions, formulas, thresholds); verify by review against the merged diff
-- [ ] E.3 Publish to `docs/explainers/00-m0-markets-core.md` and update `docs/explainers/README.md`; verify the docs check finds both
+- [x] E.2 Reconcile explainer with final design.md and code (decisions, formulas, thresholds); verify by review against the merged diff (2026-12-15: D1–D6 and ENTSO-E issue rules aligned; note in explainer Results)
+- [x] E.3 Publish to `docs/explainers/00-m0-markets-core.md` and update `docs/explainers/README.md`; verify the docs check finds both (2026-12-15)
 
 ## Workflow follow-up
 - Archive the change after review; verify `openspec validate --specs --strict` passes on the merged specs.

@@ -28,6 +28,7 @@ from tuulivahti.sources.entsoe import (
     EntsoePlugin,
     entsoe_limiter,
     parse_day_ahead,
+    parse_wind_forecast,
 )
 from tuulivahti.sources.registry import build_plugins
 
@@ -77,6 +78,34 @@ def acknowledgement(code: str, text: str) -> str:
 
 def full_period(start: str, end: str, resolution: str, count: int, price: float = 50.0):
     return (start, end, resolution, [(i, price + i) for i in range(1, count + 1)])
+
+
+def wind_document(
+    periods: list[tuple[str, str, str, list[tuple[int, float]]]],
+    *,
+    curve: str = "A03",
+) -> str:
+    body = ""
+    for start, end, resolution, points in periods:
+        pts = "".join(
+            f"<Point><position>{pos}</position><quantity>{qty}</quantity></Point>"
+            for pos, qty in points
+        )
+        body += (
+            "<TimeSeries>"
+            f"<curveType>{curve}</curveType>"
+            "<quantity_Measure_Unit.name>MAW</quantity_Measure_Unit.name>"
+            "<Period>"
+            f"<timeInterval><start>{start}</start><end>{end}</end></timeInterval>"
+            f"<resolution>{resolution}</resolution>{pts}"
+            "</Period></TimeSeries>"
+        )
+    head = f'<?xml version="1.0" encoding="UTF-8"?><GL_MarketDocument xmlns="{NS}">'
+    return head + body + "</GL_MarketDocument>"
+
+
+def _wind_entry(key: str):
+    return load_catalog(CATALOG).get(key)
 
 
 NOW = datetime(2026, 12, 2, 10, 0, tzinfo=UTC)
@@ -249,6 +278,57 @@ def test_entsoe__snapshot_is_not_a_forecast():
     plugin = EntsoePlugin(load_catalog(CATALOG), client)
     with pytest.raises(SourceError):
         plugin.snapshot("da_price_fi")
+
+
+def test_entsoe__wind_forecast_15min_parses_mw():
+    xml = wind_document([full_period("2025-12-10T00:00Z", "2025-12-10T01:00Z", "PT15M", 4, 100.0)])
+    frame = parse_wind_forecast(xml, _wind_entry("wind_fcst_entsoe_da"), ingested_at=NOW).frame
+    assert frame.height == 4
+    assert frame["unit"].unique().to_list() == ["MW"]
+    assert frame["value"][0] == 101.0
+
+
+@respx.mock
+def test_entsoe__wind_day_ahead_fetch_uses_a69(tmp_path: Path):
+    route = respx.get(API_BASE).mock(
+        return_value=httpx.Response(
+            200,
+            text=wind_document([full_period("2025-12-10T00:00Z", "2025-12-10T01:00Z", "PT15M", 4)]),
+        )
+    )
+    clock = FakeClock()
+    client = EntsoeClient(
+        TOKEN, entsoe_limiter(tmp_path, clock=clock.time, sleep=clock.sleep), sleep=clock.sleep
+    )
+    plugin = EntsoePlugin(load_catalog(CATALOG), client, clock=lambda: NOW)
+    frame = plugin.fetch(
+        "wind_fcst_entsoe_da",
+        datetime(2025, 12, 10, 0, tzinfo=UTC),
+        datetime(2025, 12, 10, 1, tzinfo=UTC),
+    )
+    assert frame.height == 4
+    query = route.calls[0].request.url.params
+    assert query["documentType"] == "A69"
+    assert query["processType"] == "A01"
+    assert query["psrType"] == "B19"
+
+
+@respx.mock
+def test_entsoe__wind_intraday_snapshot_uses_a40(tmp_path: Path):
+    route = respx.get(API_BASE).mock(
+        return_value=httpx.Response(
+            200,
+            text=wind_document([full_period("2026-12-02T10:00Z", "2026-12-02T12:00Z", "PT15M", 8)]),
+        )
+    )
+    clock = FakeClock()
+    client = EntsoeClient(
+        TOKEN, entsoe_limiter(tmp_path, clock=clock.time, sleep=clock.sleep), sleep=clock.sleep
+    )
+    plugin = EntsoePlugin(load_catalog(CATALOG), client, clock=lambda: NOW)
+    frame = plugin.snapshot("wind_fcst_entsoe_id")
+    assert frame.height == 8
+    assert route.calls[0].request.url.params["processType"] == "A40"
 
 
 def test_registry__entsoe_requires_token(tmp_path: Path):

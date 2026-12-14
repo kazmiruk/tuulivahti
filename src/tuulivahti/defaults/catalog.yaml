@@ -218,6 +218,28 @@ series:
     backfill_start: 2024-01-01
     description: "Day-ahead electricity price, bidding zone FI (ENTSO-E A44). 60 min until 30 Sep 2025 (UTC), 15 min after the SDAC change; each row keeps its own interval. Omitted positions of the variable-block curve repeat the previous price (V8); other missing positions stay gaps, never zeros. Internal use only (V9)"
 
+  - key: wind_fcst_entsoe_da
+    source: entsoe
+    source_id: A69
+    unit: MW
+    resolution_s: 900
+    backfill_start: 2024-01-01
+    forecast: true
+    issue_rule: fetch_time
+    description: "ENTSO-E 14.1.D day-ahead wind onshore (A69, process A01, psr B19), 15 min (V14). Internal use only (V9)"
+
+  - key: wind_fcst_entsoe_id
+    source: entsoe
+    source_id: A69
+    unit: MW
+    resolution_s: 900
+    backfill_start: 2024-10-01
+    forecast: true
+    snapshot: true
+    issue_rule: fetch_time
+    snapshot_horizon_s: 172800
+    description: "ENTSO-E 14.1.D intraday wind onshore (A69, process A40, psr B19); horizon snapshotted every update cycle (V14, design D4). Internal use only (V9)"
+
   # ECMWF IFS open data, sampled at the points of config/ecmwf.yaml (entity_id = point id).
   # `value` is the instantaneous field valid at ts_start_utc; the interval is the step spacing.
   # Each row is dated by the upload time of its model file (issue_rule source_issue_time, V3).

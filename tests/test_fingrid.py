@@ -357,6 +357,12 @@ def test_fingrid_client__shipped_catalogue_has_every_m0_series():
     }
     assert fingrid_ids == wanted
     snapshot_keys = {e.key for e in shipped if e.snapshot}
-    assert snapshot_keys == {"wind_fcst_fg_rt", "consumption_fcst_rt"}
+    assert snapshot_keys == {
+        "wind_fcst_fg_rt",
+        "consumption_fcst_rt",
+        "wind_fcst_entsoe_id",
+    }
     # no snapshot series may use an unsafe chunked history fetch: horizon is declared
-    assert all(shipped.get(k).snapshot_horizon_s == 259_200 for k in snapshot_keys)
+    assert shipped.get("wind_fcst_fg_rt").snapshot_horizon_s == 259_200
+    assert shipped.get("consumption_fcst_rt").snapshot_horizon_s == 259_200
+    assert shipped.get("wind_fcst_entsoe_id").snapshot_horizon_s == 172_800

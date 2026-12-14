@@ -1,4 +1,4 @@
-"""ENTSO-E Transparency Platform: HTTP client and source plugin (day-ahead prices, A44).
+"""ENTSO-E Transparency Platform: HTTP client and source plugin (A44 prices, A69 wind).
 
 Purpose: store the Finnish day-ahead price (bidding zone 10YFI-1--------U) at its native
 resolution, with explicit gaps where the platform publishes no value for a position.
@@ -51,6 +51,14 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 API_BASE = "https://web-api.tp.entsoe.eu/api"
 FI_BIDDING_ZONE = "10YFI-1--------U"
 DAY_AHEAD_PRICE = "A44"
+WIND_FORECAST = "A69"
+WIND_ONSHORE = "B19"
+PROCESS_DAY_AHEAD = "A01"
+PROCESS_INTRADAY = "A40"
+WIND_KEYS: dict[str, tuple[str, bool]] = {
+    "wind_fcst_entsoe_da": (PROCESS_DAY_AHEAD, False),
+    "wind_fcst_entsoe_id": (PROCESS_INTRADAY, True),
+}
 NS_URI = "urn:iec62325.351:tc57wg16:451-3:publicationdocument:7:3"
 RESOLUTIONS_S = {"PT15M": 900, "PT30M": 1800, "PT60M": 3600}
 WINDOW = timedelta(days=30)  # one request covers at most a month (keeps responses small)
@@ -112,6 +120,23 @@ class EntsoeClient:
         self.max_attempts = max_attempts
         self.backoff_s = backoff_s
 
+    def generation_forecast_xml(
+        self, start: datetime, end: datetime, *, process_type: str, psr_type: str = WIND_ONSHORE
+    ) -> str:
+        """Raw XML of wind generation forecast A69 for `[start, end)` (UTC)."""
+        if start.tzinfo is None or end.tzinfo is None:
+            raise ValueError("start and end must be timezone-aware")
+        params = {
+            "securityToken": self._token,
+            "documentType": WIND_FORECAST,
+            "processType": process_type,
+            "psrType": psr_type,
+            "in_Domain": FI_BIDDING_ZONE,
+            "periodStart": _stamp(start),
+            "periodEnd": _stamp(end),
+        }
+        return self._get_xml(params, label=f"A69/{process_type}")
+
     def day_ahead_xml(self, start: datetime, end: datetime) -> str:
         """Raw XML of the day-ahead prices for `[start, end)` (UTC)."""
         if start.tzinfo is None or end.tzinfo is None:
@@ -124,10 +149,13 @@ class EntsoeClient:
             "periodStart": _stamp(start),
             "periodEnd": _stamp(end),
         }
+        return self._get_xml(params, label="A44")
+
+    def _get_xml(self, params: dict[str, str], *, label: str) -> str:
         delay = self.backoff_s
         for attempt in range(1, self.max_attempts + 1):
             self.limiter.acquire()
-            log.info("request A44 %s..%s attempt=%d", _stamp(start), _stamp(end), attempt)
+            log.info("request %s attempt=%d", label, attempt)
             try:
                 response = self._http.get(self._base_url, params=params)
             except httpx.TransportError as exc:
@@ -140,11 +168,11 @@ class EntsoeClient:
                         f"ENTSO-E rejected the token (HTTP {response.status_code})"
                     )
                 if response.status_code != 429 and response.status_code < 500:
-                    raise SourceError(f"ENTSO-E A44: HTTP {response.status_code}")
+                    raise SourceError(f"ENTSO-E {label}: HTTP {response.status_code}")
                 reason = f"HTTP {response.status_code}"  # 599 is a gateway timeout, transient
             if attempt == self.max_attempts:
-                raise SourceUnavailable(f"ENTSO-E A44: {reason} after {attempt} attempts")
-            log.warning("retry A44 in %.0f s (%s, attempt %d)", delay, reason, attempt)
+                raise SourceUnavailable(f"ENTSO-E {label}: {reason} after {attempt} attempts")
+            log.warning("retry %s in %.0f s (%s, attempt %d)", label, delay, reason, attempt)
             self._sleep(delay)
             delay *= 2
         raise AssertionError("unreachable")  # pragma: no cover
@@ -237,6 +265,102 @@ def parse_day_ahead(xml_text: str, entry: CatalogEntry, *, ingested_at: datetime
     return ParsedPrices(frame=normalize_frame(frame), missing_positions=missing)
 
 
+@dataclass
+class ParsedForecast:
+    frame: pl.DataFrame
+    missing_positions: list[tuple[str, int]] = field(default_factory=list)
+
+
+def _series_psr_type(series: ET.Element) -> str | None:
+    for name in ("psrType", "businessType"):
+        found = _optional_text(series, name)
+        if found:
+            return found
+    for el in series:
+        if _localname(el.tag) == "MktPSRType":
+            return _optional_text(el, "psrType")
+    return None
+
+
+def parse_wind_forecast(
+    xml_text: str,
+    entry: CatalogEntry,
+    *,
+    ingested_at: datetime,
+    psr_type: str | None = WIND_ONSHORE,
+) -> ParsedForecast:
+    """Convert an A69 wind forecast document to canonical rows (MW, native resolution)."""
+    root = ET.fromstring(xml_text)
+    if _localname(root.tag) == "Acknowledgement_MarketDocument":
+        reason = next((el.text or "" for el in root.iter() if _localname(el.tag) == "code"), "")
+        if reason == NO_DATA_CODE:
+            return ParsedForecast(frame=normalize_frame(pl.DataFrame(schema=SERIES_SCHEMA)))
+        text = next((el.text or "" for el in root.iter() if _localname(el.tag) == "text"), "")
+        raise SourceError(f"ENTSO-E A69 acknowledgement {reason}: {text[:200]}")
+
+    starts: list[datetime] = []
+    ends: list[datetime] = []
+    values: list[float] = []
+    missing: list[tuple[str, int]] = []
+    for series in root.iter():
+        if _localname(series.tag) != "TimeSeries":
+            continue
+        if psr_type is not None:
+            found = _series_psr_type(series)
+            if found is not None and found != psr_type:
+                continue
+        unit = _child_text(series, "quantity_Measure_Unit.name")
+        if unit not in {"MAW", "MW"}:
+            raise SourceError(f"ENTSO-E A69 unit {unit!r} is not MAW/MW")
+        curve_type = _optional_text(series, "curveType")
+        for period in (el for el in series if _localname(el.tag) == "Period"):
+            res_text = _child_text(period, "resolution")
+            if res_text not in RESOLUTIONS_S:
+                raise SourceError(f"ENTSO-E A69 resolution {res_text!r} is not supported")
+            step = timedelta(seconds=RESOLUTIONS_S[res_text])
+            begin = _parse_utc(_child_text(period, "timeInterval", "start"))
+            stop = _parse_utc(_child_text(period, "timeInterval", "end"))
+            expected = int((stop - begin) / step)
+            seen: dict[int, float] = {}
+            for point in (el for el in period if _localname(el.tag) == "Point"):
+                position = int(_child_text(point, "position"))
+                seen[position] = float(_child_text(point, "quantity"))
+            previous: float | None = None
+            for position in range(1, expected + 1):
+                if position in seen:
+                    previous = seen[position]
+                elif curve_type == REPEAT_CURVE and previous is not None:
+                    pass
+                else:
+                    missing.append((begin.isoformat(), position))
+                    continue
+                s = begin + (position - 1) * step
+                starts.append(s)
+                ends.append(s + step)
+                values.append(seen.get(position, previous))  # type: ignore[arg-type]
+    n = len(starts)
+    frame = pl.DataFrame(
+        {
+            "key": [entry.key] * n,
+            "entity_id": [entry.entity_id] * n,
+            "ts_start_utc": starts,
+            "ts_end_utc": ends,
+            "value": values,
+            "unit": [entry.unit] * n,
+            "resolution_s": [
+                int((e - s).total_seconds()) for s, e in zip(starts, ends, strict=True)
+            ],
+            "issued_at_utc": [None] * n,
+            "source": ["entsoe"] * n,
+            "source_id": [entry.source_id] * n,
+            "quality_flag": [None] * n,
+            "ingested_at_utc": [ingested_at] * n,
+        },
+        schema={**SERIES_SCHEMA, "value": pl.Float64()},
+    )
+    return ParsedForecast(frame=normalize_frame(frame), missing_positions=missing)
+
+
 def _child_text(element: ET.Element, *path: str) -> str:
     current: ET.Element | None = element
     for name in path:
@@ -296,6 +420,8 @@ class EntsoePlugin:
         entry = self._entry(key)
         if entry.snapshot:
             raise SnapshotOnly(f"{key} is an overwritten forecast: use snapshot()")
+        if key in WIND_KEYS:
+            return self._fetch_wind(key, entry, start, end)
         fetched_at = self._clock()
         frames = []
         for window_start, window_end in _period_starts(start, end):
@@ -316,8 +442,44 @@ class EntsoePlugin:
         )
         return apply_issue_rule(frame, entry, fetched_at=fetched_at)
 
+    def _fetch_wind(
+        self, key: str, entry: CatalogEntry, start: datetime, end: datetime
+    ) -> pl.DataFrame:
+        process_type, _ = WIND_KEYS[key]
+        fetched_at = self._clock()
+        frames: list[pl.DataFrame] = []
+        for window_start, window_end in _period_starts(start, end):
+            xml_text = self.client.generation_forecast_xml(
+                window_start, window_end, process_type=process_type
+            )
+            parsed = parse_wind_forecast(xml_text, entry, ingested_at=fetched_at)
+            if parsed.missing_positions:
+                log.warning(
+                    "entsoe %s: %d position(s) without a value in %s",
+                    key,
+                    len(parsed.missing_positions),
+                    window_start.date(),
+                )
+            frames.append(parsed.frame)
+        frame = pl.concat(frames) if frames else normalize_frame(pl.DataFrame(schema=SERIES_SCHEMA))
+        frame = frame.filter(
+            (pl.col("ts_start_utc") >= start.astimezone(UTC))
+            & (pl.col("ts_start_utc") < end.astimezone(UTC))
+        )
+        return apply_issue_rule(frame, entry, fetched_at=fetched_at)
+
     def snapshot(self, key: str) -> pl.DataFrame:
-        raise SourceError(f"{key} is not a snapshot series; day-ahead prices are fetched by time")
+        entry = self._entry(key)
+        if key not in WIND_KEYS or not entry.snapshot:
+            raise SourceError(f"{key} is not a snapshot series")
+        if entry.snapshot_horizon_s is None:
+            raise SourceError(f"{key} has no snapshot_horizon_s")
+        now = self._clock()
+        step = entry.resolution_s
+        epoch = int(now.timestamp())
+        window_start = datetime.fromtimestamp(epoch - epoch % step, UTC)
+        window_end = window_start + timedelta(seconds=entry.snapshot_horizon_s)
+        return self._fetch_wind(key, entry, window_start, window_end)
 
     def licence(self) -> LicenceInfo:
         return ENTSOE_LICENCE

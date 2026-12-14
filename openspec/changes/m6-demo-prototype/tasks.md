@@ -11,8 +11,8 @@
 - [x] 1.1 Dependency decision for GRIB decoding (eccodes) per `docs/dependencies.md`; verify install on the laptop and on the VM (eccodes and eccodeslib in `requirements.lock`, licence check passes; eccodes 2.50.0 imports on the VM)
 - [x] 1.2 Index parser and byte-range fetch of single messages; decode 100u/100v/10u/10v/2t; bilinear sampling at the configured points (live check 2026-12-02: 108 rows for one run, 100 m wind 8.8 m/s vs 5.2 m/s at 10 m)
 - [x] 1.3 Plugin with `issued_at_utc` = object upload time (index `Last-Modified`); sequential requests, 503 backoff; licence CC BY 4.0
-- [ ] 1.4 Live collection of the four daily runs for steps 0–27 h, run by the update cycle on the VM (first manual run 2026-12-02: 480 rows per key, 4 runs; check that the timer keeps it up for a day); pressure-level fields confirmed or dropped
-  VM 2026-12-14: `ecmwf_u100` 174 240 rows, `ecmwf_v100` 174 360 on `vm-tuulivahti`; timer `vahti-update` ok=17/17 last cycle; formal one-day cadence check still open.
+- [x] 1.4 Live collection of the four daily runs for steps 0–27 h, run by the update cycle on the VM (first manual run 2026-12-02: 480 rows per key, 4 runs; check that the timer keeps it up for a day); pressure-level fields confirmed or dropped
+  Done 2026-12-14: `spikes/v17_ecmwf_cadence.py` on VM store — 6/7 days with 480 rows, 7/7 with ≥4 distinct issue times; 2026-12-14 partial (360 rows, backfill day).
 - [x] 1.5 Archive backfill from 2025-01-01 (00 and 12 UTC first) with checkpoints (done 2026-12-02 on the Google Cloud mirror: 62 or 56 files per month from 2025-01 to 2026-12, 00 and 12 UTC runs; the replay starts 2025-02-01 because the first month is the training window)
 - [x] 1.6 Tests: synthetic GRIB messages built with ecCodes, mocked index and range responses, 503 handling, partial-run resume, one download per run for all keys (`tests/test_ecmwf.py`)
 
