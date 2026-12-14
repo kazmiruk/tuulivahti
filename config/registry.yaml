@@ -2,3 +2,6 @@
 version: 1
 energiavirasto_discover_page: "https://energiavirasto.fi/sv/leveranssakerhet"
 suomen_uusiutuvat_operating_url: "https://suomenuusiutuvat.fi/media/tuotannossa-olevat-tuulivoimalat-30.6.2026.xlsx"
+match_capacity_rel_tol: 0.15
+match_capacity_abs_tol_mw: 3.0
+match_min_score: 0.45

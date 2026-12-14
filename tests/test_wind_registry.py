@@ -142,6 +142,52 @@ def test_registry__uusiutuvat_parses_farm_rows() -> None:
     assert frame["online_year"][0] == 2025
 
 
+def test_registry__merge_pairs_name_capacity_and_municipality() -> None:
+    from tuulivahti.config import RegistryConfig
+    from tuulivahti.registry.match import merge_registry_sources
+
+    ev = pl.DataFrame(
+        {
+            "source": ["energiavirasto"],
+            "source_name": ["Luvia"],
+            "company": ["Oy"],
+            "municipality": ["Eurajoki"],
+            "location_text": ["Luvia"],
+            "capacity_mw": [80.6],
+            "plant_type": ["Tuulivoima"],
+            "main_fuel": ["Tuuli"],
+            "online_year": [None],
+            "wtg_count": [None],
+            "owner": [None],
+            "turbine_manufacturer": [None],
+        }
+    )
+    uu = pl.DataFrame(
+        {
+            "source": ["suomen_uusiutuvat"],
+            "source_name": ["Eurajoki, Luvia"],
+            "company": [None],
+            "municipality": [None],
+            "location_text": ["Eurajoki, Luvia"],
+            "capacity_mw": [80.6],
+            "plant_type": ["wind"],
+            "main_fuel": ["wind"],
+            "online_year": [2025],
+            "wtg_count": [13],
+            "owner": ["Gigawatti"],
+            "turbine_manufacturer": ["Vestas"],
+        }
+    )
+    parks, report = merge_registry_sources(ev, uu, RegistryConfig())
+    assert report.matched == 1
+    assert report.uu_only == 0
+    assert report.ev_only == 0
+    row = parks.row(0, named=True)
+    assert row["match_status"] == "matched"
+    assert row["park_id"]
+    assert row["owner"] == "Gigawatti"
+
+
 def test_registry__build_snapshot_writes_parquet(tmp_path: Path) -> None:
     from tuulivahti.config import RegistryConfig
     from tuulivahti.registry.build import build_registry_snapshot
@@ -154,6 +200,9 @@ def test_registry__build_snapshot_writes_parquet(tmp_path: Path) -> None:
         energiavirasto_url="file://test",
     )
     assert result.output_path.is_file()
+    assert result.report_path.is_file()
     loaded = pl.read_parquet(result.output_path)
     assert loaded.height == 2
-    assert set(loaded["source"].unique().to_list()) == {"energiavirasto", "suomen_uusiutuvat"}
+    assert "park_id" in loaded.columns
+    assert result.ev_only == 1
+    assert result.uu_only == 1

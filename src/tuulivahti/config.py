@@ -382,6 +382,9 @@ class RegistryConfig(BaseModel):
     suomen_uusiutuvat_operating_url: str = (
         "https://suomenuusiutuvat.fi/media/tuotannossa-olevat-tuulivoimalat-30.6.2026.xlsx"
     )
+    match_capacity_rel_tol: float = Field(default=0.15, gt=0, le=1)
+    match_capacity_abs_tol_mw: float = Field(default=3.0, ge=0)
+    match_min_score: float = Field(default=0.45, ge=0, le=1)
 
 
 def load_registry_config(path: Path) -> RegistryConfig:

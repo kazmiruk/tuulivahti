@@ -238,9 +238,9 @@ def registry_build(
         uu_bytes=uu_bytes,
     )
     typer.echo(
-        f"wrote {result.output_path}: "
-        f"ev={result.energiavirasto_rows} parks ({result.capacity_mw_ev:.0f} MW), "
-        f"uu={result.uusiutuvat_rows} farms ({result.capacity_mw_uu:.0f} MW)"
+        f"wrote {result.output_path}: {result.parks_rows} parks "
+        f"({result.matched} matched, {result.ev_only} ev-only, {result.uu_only} uu-only); "
+        f"report {result.report_path}"
     )
 
 

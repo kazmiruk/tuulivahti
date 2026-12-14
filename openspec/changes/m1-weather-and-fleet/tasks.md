@@ -28,7 +28,7 @@
 
 ## 5. Registry and clusters
 - [x] 5.1 Energy Authority parser; Suomen Uusiutuvat parser
-- [ ] 5.2 Matching and stable `park_id`; unmatched report
+- [x] 5.2 Matching and stable `park_id`; unmatched report
 - [ ] 5.3 Clusters in `config/clusters.yaml`; review map in report
 - [ ] 5.4 Capacity per cluster over time vs Fingrid 268
 

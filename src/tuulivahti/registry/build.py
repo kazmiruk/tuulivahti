@@ -1,7 +1,7 @@
 """Build and persist a combined registry snapshot.
 
-Purpose: fetch or accept register XLSX files, parse wind rows, and write Parquet under
-`data/registry/`.
+Purpose: fetch or accept register XLSX files, parse wind rows, match sources, and write Parquet
+under `data/registry/`.
 Inputs: `RegistryConfig`, optional local bytes; otherwise live HTTPS fetch.
 Outputs: `RegistryBuildResult` with row counts and snapshot path.
 Reference: openspec/changes/m1-weather-and-fleet/explainer.md (registry and clusters).
@@ -19,6 +19,8 @@ import polars as pl
 from tuulivahti.config import RegistryConfig
 from tuulivahti.registry.energiavirasto import parse_energiavirasto_wind
 from tuulivahti.registry.fetch import fetch_register_bytes
+from tuulivahti.registry.match import merge_registry_sources
+from tuulivahti.registry.report import render_match_report
 from tuulivahti.registry.uusiutuvat import parse_uusiutuvat_operating
 
 REGISTRY_COLUMNS: tuple[tuple[str, pl.DataType], ...] = (
@@ -49,11 +51,17 @@ def _align(frame: pl.DataFrame) -> pl.DataFrame:
 class RegistryBuildResult:
     built_at_utc: datetime
     output_path: Path
+    report_path: Path
     energiavirasto_rows: int
     uusiutuvat_rows: int
+    parks_rows: int
+    matched: int
+    ev_only: int
+    uu_only: int
     energiavirasto_url: str
     capacity_mw_ev: float
     capacity_mw_uu: float
+    capacity_mw_parks: float
 
 
 def build_registry_snapshot(
@@ -64,7 +72,7 @@ def build_registry_snapshot(
     uu_bytes: bytes | None = None,
     energiavirasto_url: str | None = None,
 ) -> RegistryBuildResult:
-    """Parse sources and write `registry_dir/built_at=<UTC>/wind_parks.parquet`."""
+    """Parse sources, match, and write `registry_dir/built_at=<UTC>/wind_parks.parquet`."""
     built_at = datetime.now(UTC)
     reg_url = energiavirasto_url or ""
     if ev_bytes is None or uu_bytes is None:
@@ -72,20 +80,29 @@ def build_registry_snapshot(
             ev_bytes, uu_bytes, reg_url = fetch_register_bytes(client, cfg)
     ev = _align(parse_energiavirasto_wind(ev_bytes))
     uu = _align(parse_uusiutuvat_operating(uu_bytes))
-    combined = pl.concat([ev, uu], how="vertical_relaxed")
+    parks, match_report = merge_registry_sources(ev, uu, cfg)
     stamp = built_at.strftime("%Y%m%dT%H%M%SZ")
     out_dir = registry_dir / f"built_at={stamp}"
     out_dir.mkdir(parents=True, exist_ok=True)
     out_path = out_dir / "wind_parks.parquet"
-    combined.write_parquet(out_path)
+    report_path = out_dir / "registry_match.md"
+    parks.write_parquet(out_path)
+    report_path.write_text(render_match_report(match_report), encoding="utf-8")
     cap_ev = float(ev["capacity_mw"].fill_null(0).sum())
     cap_uu = float(uu["capacity_mw"].fill_null(0).sum())
+    cap_parks = float(parks["capacity_mw"].fill_null(0).sum())
     return RegistryBuildResult(
         built_at_utc=built_at,
         output_path=out_path,
+        report_path=report_path,
         energiavirasto_rows=ev.height,
         uusiutuvat_rows=uu.height,
+        parks_rows=parks.height,
+        matched=match_report.matched,
+        ev_only=match_report.ev_only,
+        uu_only=match_report.uu_only,
         energiavirasto_url=reg_url,
         capacity_mw_ev=cap_ev,
         capacity_mw_uu=cap_uu,
+        capacity_mw_parks=cap_parks,
     )
