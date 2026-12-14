@@ -369,7 +369,8 @@ series:
     backfill_start: 2025-01-01
     forecast: true
     snapshot: true
-    issue_rule: source_issue_time
+    issue_rule: fetch_time
+    snapshot_horizon_s: 86400
     description: "FMI Harmonie MEPS 10 m wind at cluster points (snapshot)"
 
   # --- EUMETSAT Meteosat-12 atmospheric motion vectors (m6-demo-prototype) -----------------------
