@@ -224,6 +224,7 @@ series:
     unit: MW
     resolution_s: 900
     backfill_start: 2024-01-01
+    backfill_chunk_days: 1
     forecast: true
     issue_rule: fetch_time
     description: "ENTSO-E 14.1.D day-ahead wind onshore (A69, process A01, psr B19), 15 min (V14). Internal use only (V9)"

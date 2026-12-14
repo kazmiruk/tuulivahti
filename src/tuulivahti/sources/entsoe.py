@@ -53,6 +53,8 @@ FI_BIDDING_ZONE = "10YFI-1--------U"
 DAY_AHEAD_PRICE = "A44"
 WIND_FORECAST = "A69"
 WIND_ONSHORE = "B19"
+# Live A69 responses for psrType=B19 often tag the series A93 (wind) not B19 (onshore); V14 2026-12-15.
+WIND_PSR_ONSHORE_CODES = frozenset({WIND_ONSHORE, "A93"})
 PROCESS_DAY_AHEAD = "A01"
 PROCESS_INTRADAY = "A40"
 WIND_KEYS: dict[str, tuple[str, bool]] = {
@@ -307,8 +309,11 @@ def parse_wind_forecast(
             continue
         if psr_type is not None:
             found = _series_psr_type(series)
-            if found is not None and found != psr_type:
-                continue
+            if found is not None:
+                if psr_type == WIND_ONSHORE and found not in WIND_PSR_ONSHORE_CODES:
+                    continue
+                if psr_type != WIND_ONSHORE and found != psr_type:
+                    continue
         unit = _child_text(series, "quantity_Measure_Unit.name")
         if unit not in {"MAW", "MW"}:
             raise SourceError(f"ENTSO-E A69 unit {unit!r} is not MAW/MW")
@@ -368,7 +373,7 @@ def _child_text(element: ET.Element, *path: str) -> str:
             break
         current = next((el for el in current if _localname(el.tag) == name), None)
     if current is None or current.text is None:
-        raise SourceError(f"ENTSO-E A44 response lacks {'/'.join(path)}")
+        raise SourceError(f"ENTSO-E response lacks {'/'.join(path)}")
     return current.text.strip()
 
 

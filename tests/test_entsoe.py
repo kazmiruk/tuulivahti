@@ -84,6 +84,7 @@ def wind_document(
     periods: list[tuple[str, str, str, list[tuple[int, float]]]],
     *,
     curve: str = "A03",
+    psr_type: str | None = "B19",
 ) -> str:
     body = ""
     for start, end, resolution, points in periods:
@@ -91,9 +92,11 @@ def wind_document(
             f"<Point><position>{pos}</position><quantity>{qty}</quantity></Point>"
             for pos, qty in points
         )
+        psr = f"<MktPSRType><psrType>{psr_type}</psrType></MktPSRType>" if psr_type else ""
         body += (
             "<TimeSeries>"
             f"<curveType>{curve}</curveType>"
+            f"{psr}"
             "<quantity_Measure_Unit.name>MAW</quantity_Measure_Unit.name>"
             "<Period>"
             f"<timeInterval><start>{start}</start><end>{end}</end></timeInterval>"
@@ -286,6 +289,13 @@ def test_entsoe__wind_forecast_15min_parses_mw():
     assert frame.height == 4
     assert frame["unit"].unique().to_list() == ["MW"]
     assert frame["value"][0] == 101.0
+
+
+def test_entsoe__wind_forecast_accepts_a93_psr_when_querying_onshore():
+    period = full_period("2025-12-10T00:00Z", "2025-12-10T00:45Z", "PT15M", 3, 200.0)
+    xml = wind_document([period], psr_type="A93")
+    frame = parse_wind_forecast(xml, _wind_entry("wind_fcst_entsoe_da"), ingested_at=NOW).frame
+    assert frame.height == 3
 
 
 @respx.mock
