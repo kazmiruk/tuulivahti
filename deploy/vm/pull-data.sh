@@ -19,5 +19,17 @@ if launchctl list | grep -q "$AGENT"; then
   exit 1
 fi
 
-rsync -a "$USER_NAME@$HOST:/opt/tuulivahti/data/" "$ROOT/data/"
+REMOTE_DATA=$(
+  ssh "$USER_NAME@$HOST" bash -s <<'REMOTE'
+set -a
+source /opt/tuulivahti/.env 2>/dev/null || true
+set +a
+p="${VAHTI_DATA_DIR:-/opt/tuulivahti/data}"
+if [[ "${p}" != /* ]]; then
+  p="/opt/tuulivahti/${p#./}"
+fi
+printf '%s' "${p%/}"
+REMOTE
+)
+rsync -a "$USER_NAME@$HOST:${REMOTE_DATA%/}/" "$ROOT/data/"
 echo "pulled $(du -sh "$ROOT/data" | cut -f1) from $HOST"
