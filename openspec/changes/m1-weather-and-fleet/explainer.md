@@ -102,7 +102,16 @@ flowchart LR
 
 ## Results
 
-To be filled after implementation.
+### Verification (section 0, 2026-12-15)
+
+- **V3:** GCS mirror 12–14 Dec 2026 — four runs/day through 18 UTC when published; `issued_at_utc` = `Last-Modified` (see `spikes/v3_ecmwf_gcs_recent.py`). Archive depth unchanged from the December 2026 V3 row in `docs/verification.md`. M6 already snapshots 100 m wind on GCS; M1 extends pressure levels and aligns with design D1 rather than a second collector path until task 1.1 is scoped.
+- **V4:** three daily WFS windows (12–14 Dec 2026) show the latest MEPS surface grid only, not a multi-day archive; snapshot collector, not WFS backfill.
+- **V6:** Four sounding sites; WFS limits queries to ≤15 launches (~2-day windows).
+- **V7:** ENTSO-E A73 returns large-unit actuals for thermal/hydro on sample days; **no wind units** in November/December 2025 probes — per-park wind validation remains Fingrid-only.
+- **V9:** Token-holder OK for ENTSO-E private use and derived publication; Nord Pool UMM deferred (task 3.2 optional).
+- **V10:** Energiavirasto 203 wind rows without coordinates; Suomen Uusiutuvat 337 farms with coordinates, no public hub-height column.
+
+Implementation metrics (registry match rate, ECMWF cache size, etc.) stay open until tasks 1–5.
 
 ## Glossary
 

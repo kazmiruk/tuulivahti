@@ -1,12 +1,12 @@
 # Tasks: M1 — Weather inputs and wind fleet
 
 ## 0. Verification spikes
-- [ ] 0.1 V3: poll ECMWF open data for 3 days; record availability time per run and step; list archive depth on cloud mirrors
-- [ ] 0.2 V4: list MEPS runs available in FMI WFS over 3 days (frequency, horizon, retention)
-- [ ] 0.3 V6: list sounding stations and times in FMI WFS for one month
-- [ ] 0.4 V7: query ENTSO-E per-unit generation for FI; check for wind units
-- [ ] 0.5 V9: read eSett and Nord Pool UMM terms; contact providers if unclear
-- [ ] 0.6 V10: download latest Energy Authority register; inspect columns and licence
+- [x] 0.1 V3: poll ECMWF open data for 3 days; record availability time per run and step; list archive depth on cloud mirrors
+- [x] 0.2 V4: list MEPS runs available in FMI WFS over 3 days (frequency, horizon, retention)
+- [x] 0.3 V6: list sounding stations and times in FMI WFS for one month
+- [x] 0.4 V7: query ENTSO-E per-unit generation for FI; check for wind units
+- [x] 0.5 V9: read eSett and Nord Pool UMM terms; contact providers if unclear
+- [x] 0.6 V10: download latest Energy Authority register; inspect columns and licence
 
 ## 1. ECMWF
 - [ ] 1.1 Plugin with `ecmwf-opendata`, crop, availability-time polling
@@ -20,8 +20,8 @@
 
 ## 3. Markets extras
 - [ ] 3.1 eSett Open Data (imbalance volumes, production, fees) with preliminary/final flag
-- [ ] 3.2 Nord Pool UMM (FI units), message versions
 - [ ] 3.3 ENTSO-E unavailability; per-unit wind generation if available
+- [ ] 3.2 Nord Pool UMM (FI units), message versions — **last in M1** (after registry, eSett, FMI; outage-aware M4)
 
 ## 4. ERA5
 - [ ] 4.1 CDS plugin for 10 m and 100 m wind at park locations since 2018, flagged `not_as_of`

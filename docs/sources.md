@@ -56,8 +56,8 @@ Market regime dates: aFRR energy market from 12 June 2024; mFRR energy activatio
 
 ## Wind fleet registry
 
-- Energy Authority (Energiavirasto) power plant register, published as XLSX.
-- Suomen Uusiutuvat wind power statistics and project lists.
+- Energy Authority (Energiavirasto) power plant register, published as XLSX on the [Toimitusvarmuus](https://energiavirasto.fi/toimitusvarmuus) page (filename dated; V10 probe 2026-05-22: 534 plants, 203 wind rows, MW and location text, no coordinates).
+- Suomen Uusiutuvat: free [operating wind farms Excel](https://suomenuusiutuvat.fi/media/tuotannossa-olevat-tuulivoimalat-30.6.2026.xlsx) with coordinates; planning-stage Excel is paid; viranomainen GIS on request (V10).
 - ENTSO-E installed capacity per production unit (≥100 MW).
 - Formats, coordinates, hub heights, licences: V10.
 
