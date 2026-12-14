@@ -102,6 +102,8 @@ launchctl bootout gui/$(id -u)/fi.tuulivahti.update      # stop it
 
 A laptop that sleeps misses runs: snapshots of the rolling forecast cannot be recovered afterwards, so prefer an always-on machine. `vahti quality` (M0 task 6.1) lists every gap longer than 30 minutes in the snapshot cadence.
 
+Long measurements (V16 over a full day, ECMWF backfill over weeks) belong on the **VM**, not on a laptop: systemd keeps the unit running while you are away, and `journalctl` / log files hold the outcome. After hand-over (`migrate-data.sh`), only the VM should collect; use `deploy/vm/pull-data.sh` for analysis copies.
+
 ## Virtual machine (Azure)
 
 An always-on machine matters because snapshots of the rolling forecast cannot be recovered once missed. The files are in `deploy/`:
@@ -114,6 +116,8 @@ An always-on machine matters because snapshots of the rolling forecast cannot be
 | `deploy/vm/migrate-data.sh <ip>` | Hand-over: stops the laptop agent, copies `data/`, then enables and starts the VM timer. Never run two collectors against different copies of the store. |
 | `deploy/vm/pull-data.sh <ip>` | Copies the VM's `data/` to the laptop for analysis (read-only on the VM; no `--delete`). Refuses to run while the laptop collector is loaded. |
 | `deploy/vm/vahti-update.{service,timer}` | `vahti update` every 5 minutes as an unprivileged user; writable paths limited to `data/`, `cache/`, `reports/`. |
+| `deploy/vm/vahti-ecmwf-poll.{service,timer}` | `vahti ecmwf poll` every 10 minutes: cropped ECMWF grid in `cache/ecmwf_grid/` plus cluster-point rows in the store. Runs can take up to an hour when catching up; partial runs resume on the next tick (`Persistent=true`). Enabled with the update timer after `migrate-data.sh`. |
+| `deploy/vm/vahti-spike-v16-day.service` | **Manual only:** `spikes/v16_actual_lag.py 288 300` (~24 h on the VM). Start when needed: `sudo systemctl start vahti-spike-v16-day.service`; log in `reports/v16_actual_lag.log`. No timer — does not run unless you ask. |
 | `deploy/vm/vahti-live.{service,timer}` | `vahti nowcast` then `vahti blend` every 5 minutes (live horizon combination, task 1.4); memory capped at 2 GB; not enabled by `deploy.sh`. Start it only after the replays: `sudo -u vahti sh -c 'cd /opt/tuulivahti && .venv/bin/vahti nowcast --replay && .venv/bin/vahti blend --replay'`, then `sudo systemctl enable --now vahti-live.timer`. |
 
 Order: `az login` → `deploy/azure/provision.sh --apply` → `deploy/vm/deploy.sh <ip>` → `deploy/vm/migrate-data.sh <ip>`. Afterwards the VM is the only collector; analysis happens locally on a copy made with `deploy/vm/pull-data.sh <ip>`. Logs: `journalctl -u vahti-update`.

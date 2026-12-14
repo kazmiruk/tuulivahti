@@ -146,6 +146,27 @@ class AmvBox(BaseModel):
         )
 
 
+class EcmwfGridConfig(BaseModel):
+    """Settings from `config/ecmwf_grid.yaml` (cropped regional ECMWF snapshots, M1)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    version: int = 1
+    box: AmvBox = AmvBox(lat=(57.0, 71.0), lon=(10.0, 35.0))
+    stride: int = Field(default=2, ge=1, le=8)
+    poll_hours: int = Field(default=72, ge=6, le=168)
+    surface_params: list[str] = ["10u", "10v", "100u", "100v", "2t", "tcc"]
+    levels_hpa: list[int] = [1000, 925, 850, 700, 500]
+    cache_max_gb: float = Field(default=30.0, gt=0)
+
+
+def load_ecmwf_grid_config(path: Path) -> EcmwfGridConfig:
+    if not Path(path).is_file():
+        return EcmwfGridConfig()
+    raw = yaml.safe_load(Path(path).read_text("utf-8")) or {}
+    return EcmwfGridConfig.model_validate(raw)
+
+
 class AmvGate(BaseModel):
     """Coverage gate for using satellite winds as a second observation (design D10)."""
 
@@ -391,3 +412,12 @@ def load_registry_config(path: Path) -> RegistryConfig:
     if not Path(path).is_file():
         return RegistryConfig()
     return RegistryConfig.model_validate(yaml.safe_load(Path(path).read_text("utf-8")) or {})
+
+
+def load_clusters_config(path: Path):
+    """Load `config/clusters.yaml` (see `tuulivahti.registry.clusters.ClustersConfig`)."""
+    from tuulivahti.registry.clusters import ClustersConfig
+
+    if not Path(path).is_file():
+        return ClustersConfig()
+    return ClustersConfig.model_validate(yaml.safe_load(Path(path).read_text("utf-8")) or {})

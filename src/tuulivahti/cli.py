@@ -17,6 +17,7 @@ import typer
 
 from tuulivahti import __version__
 from tuulivahti.config import (
+    load_clusters_config,
     load_ingest_config,
     load_registry_config,
     load_settle_config,
@@ -49,7 +50,9 @@ app = typer.Typer(
 )
 
 registry_app = typer.Typer(help="Wind fleet registry (M1).", no_args_is_help=True)
+ecmwf_app = typer.Typer(help="ECMWF open-data grid snapshots (M1).", no_args_is_help=True)
 app.add_typer(registry_app, name="registry")
+app.add_typer(ecmwf_app, name="ecmwf")
 
 
 def _version_callback(value: bool) -> None:
@@ -226,21 +229,63 @@ def registry_build(
     ] = None,
 ) -> None:
     """Fetch registry spreadsheets and write a snapshot under data/registry/."""
-    paths = resolve_paths(path)
+    paths, _catalog, store, _plugins = _open_project(path)
     cfg = load_registry_config(paths.config_dir / "registry.yaml")
+    clusters_cfg = load_clusters_config(paths.config_dir / "clusters.yaml")
     ev_bytes = ev_file.read_bytes() if ev_file else None
     uu_bytes = uu_file.read_bytes() if uu_file else None
     registry_dir = paths.data_dir / "registry"
     result = build_registry_snapshot(
         registry_dir,
         cfg,
+        clusters_cfg,
+        store=store,
         ev_bytes=ev_bytes,
         uu_bytes=uu_bytes,
     )
+    cov = (
+        f", Fingrid coverage {result.fingrid_coverage_pct:.1f}%"
+        if result.fingrid_coverage_pct is not None
+        else ""
+    )
     typer.echo(
         f"wrote {result.output_path}: {result.parks_rows} parks "
-        f"({result.matched} matched, {result.ev_only} ev-only, {result.uu_only} uu-only); "
-        f"report {result.report_path}"
+        f"({result.matched} matched, {result.geocoded} geocoded){cov}; "
+        f"map {result.map_path}"
+    )
+
+
+@ecmwf_app.command("poll")
+def ecmwf_poll(path: PathOption = Path(".")) -> None:
+    """Incremental ECMWF crop + cluster points; safe on a 10-minute VM timer."""
+    from tuulivahti.config import load_ecmwf_config, load_ecmwf_grid_config
+    from tuulivahti.sources.ecmwf import EcmwfClient, ecmwf_limiter
+    from tuulivahti.sources.ecmwf_grid import GridCollector, GridStore
+
+    paths, catalog, store, _plugins = _open_project(path)
+    surface = load_ecmwf_config(paths.config_dir / "ecmwf.yaml")
+    grid_cfg = load_ecmwf_grid_config(paths.config_dir / "ecmwf_grid.yaml")
+    now = datetime.now(UTC)
+    client = EcmwfClient(surface, ecmwf_limiter(paths.data_dir / "state", surface))
+    collector = GridCollector(
+        surface,
+        grid_cfg,
+        client,
+        GridStore(paths.cache_dir / "ecmwf_grid"),
+        catalog,
+        store,
+    )
+    result = collector.poll(now)
+    state = UpdateState(paths.data_dir / "state" / "update.json")
+    for entry in catalog:
+        if entry.source == "ecmwf" and entry.key.startswith("ecmwf_"):
+            state.mark(entry.key, now)
+    typer.echo(
+        f"ecmwf poll: runs {result.runs_complete} complete, "
+        f"{result.runs_incomplete} incomplete; "
+        f"points inserted {result.points_inserted}; "
+        f"grid cache {result.cache_bytes / 1e6:.0f} MB"
+        + (f"; pruned {result.pruned_bytes / 1e6:.1f} MB" if result.pruned_bytes else "")
     )
 
 

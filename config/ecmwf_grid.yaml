@@ -1,0 +1,17 @@
+# ECMWF IFS open-data: cropped regional snapshots (M1 design D1–D2).
+# Uses the same public mirror as `ecmwf-opendata` / config/ecmwf.yaml (GCS, V3).
+# Consumed by `vahti ecmwf poll` on the VM timer — not for laptops left on overnight.
+#
+# box                extended Finland input box (decimal degrees, lon east positive)
+# stride             keep every n-th 0.25° grid point (2 → ~0.5°)
+# poll_hours         each poll tries runs initialised in the last N hours (incremental)
+# surface_params     stored per step on the crop grid
+# levels_hpa         u and v at these pressures on the same crop
+# cache_max_gb       delete oldest run files when the grid cache exceeds this
+version: 1
+box: {lat: [57, 71], lon: [10, 35]}
+stride: 2
+poll_hours: 72
+surface_params: ["10u", "10v", "100u", "100v", "2t", "tcc"]
+levels_hpa: [1000, 925, 850, 700, 500]
+cache_max_gb: 30

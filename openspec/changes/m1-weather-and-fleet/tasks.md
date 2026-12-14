@@ -9,9 +9,9 @@
 - [x] 0.6 V10: download latest Energy Authority register; inspect columns and licence
 
 ## 1. ECMWF
-- [ ] 1.1 Plugin with `ecmwf-opendata`, crop, availability-time polling
-- [ ] 1.2 Extract to analysis grid and to cluster points; Parquet with `issued_at_utc`
-- [ ] 1.3 Cache size cap and cleanup
+- [x] 1.1 Plugin with `ecmwf-opendata`, crop, availability-time polling
+- [x] 1.2 Extract to analysis grid and to cluster points; Parquet with `issued_at_utc`
+- [x] 1.3 Cache size cap and cleanup
 
 ## 2. FMI
 - [ ] 2.1 Station observations (wind, gust, direction, temperature) for configured stations
@@ -29,8 +29,8 @@
 ## 5. Registry and clusters
 - [x] 5.1 Energy Authority parser; Suomen Uusiutuvat parser
 - [x] 5.2 Matching and stable `park_id`; unmatched report
-- [ ] 5.3 Clusters in `config/clusters.yaml`; review map in report
-- [ ] 5.4 Capacity per cluster over time vs Fingrid 268
+- [x] 5.3 Clusters in `config/clusters.yaml`; review map in report
+- [x] 5.4 Capacity per cluster over time vs Fingrid 268
 
 ## E. Explainer results and publication
 - [ ] E.1 Fill the Results section of explainer.md with measured numbers and deviations from plan; verify `tools/docs_check.py --pre-archive m1-weather-and-fleet` passes

@@ -1,0 +1,16 @@
+# Wind clusters for the fleet registry (M1 design D4). Centroids reviewed against ecmwf.yaml points.
+version: 1
+n_clusters: 12
+clusters:
+  - {id: satakunta, label: Satakunta, lat: 61.65, lon: 21.55}
+  - {id: southwest, label: Southwest coast, lat: 60.25, lon: 21.85}
+  - {id: south_coast, label: South coast, lat: 60.45, lon: 26.75}
+  - {id: ostrobothnia_south, label: Ostrobothnia south, lat: 62.35, lon: 21.55}
+  - {id: ostrobothnia_inland, label: Ostrobothnia inland, lat: 62.85, lon: 22.85}
+  - {id: kalajoki, label: Kalajoki, lat: 64.30, lon: 23.85}
+  - {id: raahe, label: Raahe, lat: 64.70, lon: 24.55}
+  - {id: oulu_ii, label: Oulu II, lat: 65.30, lon: 25.35}
+  - {id: kemi_tornio, label: Kemi-Tornio, lat: 65.75, lon: 24.55}
+  - {id: kainuu, label: Kainuu, lat: 64.20, lon: 28.45}
+  - {id: central_finland, label: Central Finland, lat: 62.70, lon: 26.45}
+  - {id: lapland, label: Lapland inland, lat: 67.55, lon: 25.05}

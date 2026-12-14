@@ -114,7 +114,10 @@ flowchart LR
 - **5.1 (2026-12-15):** parsers + `vahti registry build` fetch public XLSX files.
 - **5.2 (2026-12-15):** name + municipality + capacity matching (defaults in `config/registry.yaml`); stable `park_id` slugs; `registry_match.md` lists unmatched rows. Live run (register 2026-05-22): **203** EV wind rows, **337** UU farms → **394** parks (**81** matched, **122** ev-only, **191** uu-only). Coordinates still missing in the public UU sheet (V10).
 
-Implementation metrics (coverage vs Fingrid 268, clusters) stay open until tasks 5.3–5.4.
+- **5.3 (2026-12-15):** twelve stable clusters in `config/clusters.yaml`; parks geocoded via municipality centroids (`262`/`394` geocoded in live build); `clusters_map.svg` in each snapshot.
+- **5.4 (2026-12-15):** `registry_capacity.md` compares EV-primary MW to Fingrid **268** over store timestamps, lists cluster MW and commission-year additions, and flags coverage **&lt; 90 %**. Live build: **8572** MW EV-primary vs **9581** MW Fingrid (**89.5 %**); largest gaps are unmatched EV parks (e.g. Pjelax 380 MW).
+
+- **ECMWF / VM (2026-12-15):** cropped grid snapshots and cluster points are collected by `vahti ecmwf poll` on a **systemd timer** on the VM (`deploy/vm/vahti-ecmwf-poll.timer`, every 10 min, `Persistent=true`). Same public objects as the `ecmwf-opendata` client; we use the GCS mirror (`config/ecmwf.yaml`, V3). Partial runs resume on the next tick; cache capped in `config/ecmwf_grid.yaml`. Long spikes (e.g. V16 over 24 h) use `vahti-spike-v16-day.service` on the VM only — not a laptop left on overnight.
 
 ## Glossary
 
