@@ -1,0 +1,3 @@
+* text=auto eol=lf
+*.svg -diff linguist-generated=true
+*.parquet binary

@@ -4,10 +4,10 @@
 !.env.example
 
 # Data, caches and generated reports (never commit real data)
-data/
-cache/
-reports/
-spikes/output/
+/data/
+/cache/
+/reports/
+/spikes/output/
 
 # Python
 __pycache__/

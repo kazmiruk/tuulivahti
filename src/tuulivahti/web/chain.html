@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tuulivahti - wind chain</title><link rel="stylesheet" href="vendor/uplot/uPlot.min.css"><link rel="stylesheet" href="app.css"></head>
+<body><main>
+<h1>Wind chain: weather model, production, corrected wind</h1>
+<p class="lead">The ECMWF 100 m wind (background) is turned into production by a fleet power curve. The effective wind is
+the wind that would give the measured production through that curve. The Kalman filter shifts the background towards it;
+the shaded band is the filter's 10-90 % range. Where production is on a flat part of the curve the effective wind is
+undefined and is shown as a gap, not as zero.</p>
+<div class="controls">
+  <label>From (UTC date)<input type="date" id="start"></label>
+  <label>To (UTC date, inclusive)<input type="date" id="end"></label>
+  <button id="load">Load</button>
+</div>
+<div id="replay" class="banner hidden"></div>
+<div id="note" class="note"></div>
+<div id="wind"></div><div id="corr"></div><div id="prod"></div>
+<div class="grid2"><div id="curve"></div><div class="card"><b>Fleet power curve</b>
+<p class="note">Fitted on the preceding months only. The dashed lines mark the part of the curve where the effective wind is
+computed (10-85 % of the plateau).</p></div></div>
+
+<h2>Satellite winds (Meteosat AMV) on the map</h2>
+<p class="lead">Each dot is an accepted atmospheric motion vector; the line points where the wind blows and its length is
+proportional to speed. Blue: low layer (below the 850 hPa level), orange: mid layer (850-600 hPa), grey: other levels.
+Rectangles are the counting boxes.</p>
+<div class="controls">
+  <label>Time slot<input type="range" id="slot" min="0" max="0" value="0" style="width:340px"></label>
+  <span id="slotLabel"></span>
+  <label>Minimum quality index<input type="number" id="minqi" value="60" min="0" max="100" style="width:80px"></label>
+  <label><span><input type="checkbox" id="modelL" checked> ECMWF wind (black)</span><span><input type="checkbox" id="lowL" checked> low</span><span><input type="checkbox" id="midL" checked> mid</span><span><input type="checkbox" id="othL" checked> other</span></label>
+</div>
+<canvas class="map" id="map"></canvas>
+<div class="card" id="mapInfo">Select a period with satellite data.</div>
+<div id="amvcov"></div>
+<h2>Coverage gate</h2>
+<div id="gate"></div>
+<h2>Satellite departure from the model</h2>
+<p class="lead">Observation minus ECMWF at the vector's own position, pressure and time, using the model run that was
+available when the vectors were published. Bias is the mean speed difference; RMS is the root mean square of the vector
+difference. A box and layer with too few vectors in a slot has no value. The filter currently uses production only.</p>
+<div id="depbias"></div><div id="deprmse"></div>
+</main>
+<script src="vendor/uplot/uPlot.iife.min.js"></script><script src="common.js"></script>
+<script>
+initPage("chain.html");
+const $ = (id) => document.getElementById(id);
+let geo = null, current = null, slots = [], drawn = null;
+
+async function setDefaults() {
+  const nowcast = await getJson("/nowcast/range");
+  const end = nowcast.available ? Date.parse(nowcast.last_target_utc) : Date.now();
+  $("end").value = dayInput(end);
+  $("start").value = dayInput(end - 3 * 86400000);
+}
+
+async function loadChain() {
+  const start = inputToIso($("start").value, false), end = inputToIso($("end").value, true);
+  try {
+    const chain = await getJson("/wind/chain", { start, end });
+    $("note").textContent = chain.note || "";
+    replayBanner($("replay"), chain.contains_replay);
+    const c = chain.columns || {};
+    if (!c.target_start_utc) { for (const id of ["wind", "corr", "prod"]) $(id).replaceChildren(el("p", { class: "note" }, chain.note || "No data.")); }
+    else {
+      drawChart($("wind"), { title: "Wind at hub height (m/s): background, effective, corrected (15 min ahead)", unit: "m/s", x: c.target_start_utc,
+        series: [{ label: "corrected P10", values: c.w_lo, color: "transparent", width: 0 },
+                 { label: "corrected P90", values: c.w_hi, color: "transparent", width: 0, band: { to: 1, fill: "rgba(31,111,235,.18)" } },
+                 { label: "ECMWF background", values: c.w_bg, color: "#8a8f98" },
+                 { label: "effective wind (from production)", values: c.w_eff, color: "#067647", width: 1.2, points: true },
+                 { label: "corrected (Kalman)", values: c.w_hat, color: "#1f6feb", width: 2 }] });
+      drawChart($("corr"), { title: "Kalman correction of the background (m/s) with its 10-90 % range", unit: "m/s", x: c.target_start_utc,
+        series: [{ label: "P10", values: c.w_lo.map((v, i) => v === null ? null : v - c.w_bg[i]), color: "transparent", width: 0 },
+                 { label: "P90", values: c.w_hi.map((v, i) => v === null ? null : v - c.w_bg[i]), color: "transparent", width: 0, band: { to: 1, fill: "rgba(181,71,8,.18)" } },
+                 { label: "correction", values: c.r, color: "#b54708", width: 2 }], height: 200 });
+      drawChart($("prod"), { title: "Production of the wind fleet (MW): measured against the background curve and the nowcast", unit: "MW", x: c.target_start_utc,
+        series: [{ label: "nowcast P10", values: c.p10_mw, color: "transparent", width: 0 },
+                 { label: "nowcast P90", values: c.p90_mw, color: "transparent", width: 0, band: { to: 1, fill: "rgba(31,111,235,.15)" } },
+                 { label: "actual", values: c.actual_mw, color: "#111", width: 2 },
+                 { label: "background through curve", values: c.bg_curve_mw, color: "#c2410c", dash: [6, 4] },
+                 { label: "nowcast P50 (15 min ahead)", values: c.p50_mw, color: "#1f6feb" }] });
+    }
+  } catch (error) { for (const id of ["wind", "corr", "prod"]) showError($(id), error); }
+  try {
+    const cov = await getJson("/satellite/coverage", { start, end });
+    const keys = Object.keys(cov.series || {});
+    if (keys.length === 0) $("amvcov").replaceChildren(el("p", { class: "note" }, cov.note || "No satellite counts in this period."));
+    else {
+      const x = cov.series[keys[0]].t, colours = ["#1f6feb", "#c2410c", "#067647", "#7c3aed", "#b42318", "#0e7490"];
+      drawChart($("amvcov"), { title: `Accepted vectors per 30-minute slot (quality index >= ${cov.qi_min}), mean by hour`, x, unit: "vectors",
+        series: keys.map((k, n) => ({ label: k.replace("amv_count_", ""), color: colours[n % colours.length],
+          values: x.map((t) => { const s = cov.series[k]; const j = s.t.indexOf(t); return j < 0 ? null : s.mean_per_slot[j]; }) })), height: 220 });
+    }
+  } catch (error) { showError($("amvcov"), error); }
+  try { await loadDepartures(start, end); } catch (error) { showError($("depbias"), error); }
+  try { await loadSlots(start, end); } catch (error) { showError($("mapInfo"), error); }
+}
+
+async function loadCurve() {
+  const c = await getJson("/wind/curve");
+  if (!c.available) { $("curve").replaceChildren(el("p", { class: "note" }, "No fit yet.")); return; }
+  const lo = c.invertible_low * c.plateau, hi = c.invertible_high * c.plateau;
+  $("curve").replaceChildren();
+  const box = el("div", { class: "chart" }, el("h3", {}, `Fleet power curve, fitted for ${c.month}`));
+  const holder = el("div", {}); box.append(holder); $("curve").append(box);
+  new uPlot({ width: Math.max(320, holder.clientWidth || 420), height: 240,
+    scales: { x: { time: false } }, axes: [{ label: "wind (m/s)" }, { label: "share of capacity" }],
+    series: [{}, { label: "curve", stroke: "#1f6feb", width: 2 },
+      { label: "10 % of plateau", stroke: "#999", dash: [4, 4], width: 1 }, { label: "85 % of plateau", stroke: "#999", dash: [4, 4], width: 1 }] },
+    [c.wind_ms, c.share, c.wind_ms.map(() => lo), c.wind_ms.map(() => hi)], holder);
+}
+
+async function loadSlots(start, end) {
+  const body = await getJson("/satellite/slots", { start, end });
+  slots = body.slots_ms;
+  $("slot").max = Math.max(0, slots.length - 1);
+  $("slot").value = Math.max(0, slots.length - 1);
+  if (slots.length === 0) { $("slotLabel").textContent = "no satellite data in this period"; drawMap(null); $("mapInfo").textContent = "No stored vectors in this period."; return; }
+  await showSlot();
+}
+
+async function showSlot() {
+  const ms = slots[Number($("slot").value)];
+  $("slotLabel").textContent = fmtTime(ms) + " UTC";
+  try {
+    current = await getJson("/satellite/vectors", { slot: new Date(ms).toISOString(), min_qi: $("minqi").value });
+    drawMap(current);
+  } catch (error) { current = null; drawMap(null); showError($("mapInfo"), error); }
+}
+
+function layerOf(p, layers) { return p > layers[0] ? "low" : p > layers[1] ? "mid" : "oth"; }
+const LAYER_COLOURS = { low: "#1f6feb", mid: "#c2410c", oth: "#8a8f98" };
+
+function drawMap(data) {
+  const canvas = $("map"), ratio = window.devicePixelRatio || 1;
+  const width = canvas.clientWidth, height = canvas.clientHeight;
+  canvas.width = width * ratio; canvas.height = height * ratio;
+  const ctx = canvas.getContext("2d"); ctx.scale(ratio, ratio); ctx.clearRect(0, 0, width, height);
+  const lat0 = 49, lat1 = 73, lon0 = -12, lon1 = 42, k = Math.cos(61 * Math.PI / 180);
+  const scale = Math.min(width / ((lon1 - lon0) * k), height / (lat1 - lat0));
+  const ox = (width - (lon1 - lon0) * k * scale) / 2, oy = (height - (lat1 - lat0) * scale) / 2;
+  const px = (lon) => ox + (lon - lon0) * k * scale, py = (lat) => oy + (lat1 - lat) * scale;
+  ctx.strokeStyle = "#cfd8e3"; ctx.lineWidth = 0.5; ctx.fillStyle = "#7b8794"; ctx.font = "10px sans-serif";
+  for (let lat = 50; lat <= 72; lat += 2) { ctx.beginPath(); ctx.moveTo(px(lon0), py(lat)); ctx.lineTo(px(lon1), py(lat)); ctx.stroke(); ctx.fillText(lat + "N", px(lon0) + 2, py(lat) - 2); }
+  for (let lon = -10; lon <= 40; lon += 10) { ctx.beginPath(); ctx.moveTo(px(lon), py(lat0)); ctx.lineTo(px(lon), py(lat1)); ctx.stroke(); ctx.fillText(lon + "E", px(lon) + 2, py(lat0) - 3); }
+  if (geo) {
+    ctx.strokeStyle = "#5b6b7d"; ctx.lineWidth = 0.8; ctx.fillStyle = "#e4e9ef";
+    for (const f of geo.features) {
+      const polys = f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates;
+      for (const poly of polys) for (const ring of poly) {
+        ctx.beginPath(); ring.forEach(([lon, lat], i) => i ? ctx.lineTo(px(lon), py(lat)) : ctx.moveTo(px(lon), py(lat))); ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+    }
+  }
+  if (!data) return;
+  ctx.setLineDash([5, 4]); ctx.lineWidth = 1; ctx.strokeStyle = "#0b3d91"; ctx.fillStyle = "#0b3d91"; ctx.font = "11px sans-serif";
+  for (const [name, b] of Object.entries(data.boxes)) {
+    ctx.strokeRect(px(b.lon[0]), py(b.lat[1]), (b.lon[1] - b.lon[0]) * k * scale, (b.lat[1] - b.lat[0]) * scale);
+    ctx.fillText(name, px(b.lon[0]) + 3, py(b.lat[1]) + 12);
+  }
+  ctx.setLineDash([]);
+  const v = data.vectors, show = { low: $("lowL").checked, mid: $("midL").checked, oth: $("othL").checked };
+  const counts = { low: 0, mid: 0, oth: 0 };
+  const inBox = {};
+  for (let i = 0; i < v.lat.length; i++) {
+    const layer = layerOf(v.pressure_hpa[i], data.layers_hpa);
+    counts[layer]++;
+    for (const [name, b] of Object.entries(data.boxes)) if (v.lat[i] >= b.lat[0] && v.lat[i] <= b.lat[1] && v.lon[i] >= b.lon[0] && v.lon[i] <= b.lon[1] && layer !== "oth") {
+      inBox[name + " " + layer] = (inBox[name + " " + layer] || 0) + 1;
+    }
+    if (!show[layer]) continue;
+    const x = px(v.lon[i]), y = py(v.lat[i]);
+    ctx.strokeStyle = ctx.fillStyle = LAYER_COLOURS[layer];
+    ctx.globalAlpha = 0.45 + 0.5 * Math.min(1, Math.max(0, (v.qi1[i] - 60) / 40));
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + v.u[i] * 0.6, y - v.v[i] * 0.6); ctx.stroke();
+    ctx.fillRect(x - 1, y - 1, 2, 2);
+    if ($("modelL").checked && v.model_u[i] !== null) {
+      ctx.strokeStyle = "#000"; ctx.globalAlpha = 0.8; ctx.lineWidth = 0.8;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + v.model_u[i] * 0.6, y - v.model_v[i] * 0.6); ctx.stroke(); ctx.lineWidth = 1;
+    }
+  }
+  ctx.globalAlpha = 1;
+  const r = data.rejected;
+  $("mapInfo").replaceChildren(
+    el("div", {}, `Slot ${fmtIso(data.slot_utc)} UTC, received ${fmtIso(data.ingested_utc)} UTC. ${data.total.toLocaleString("en-US")} vectors in the window; `,
+      el("b", {}, data.accepted.toLocaleString("en-US") + " accepted"), ` (quality index >= ${data.min_qi}). Rejected: ${r.low_quality_index} low quality, ${r.missing_pressure_or_wind} missing pressure or wind, ${r.implausible_speed} implausible speed.`),
+    el("div", {}, `Accepted by layer: low ${counts.low}, mid ${counts.mid}, other ${counts.oth}. Inside the boxes: ` +
+      (Object.entries(inBox).map(([k2, n]) => `${k2} ${n}`).join(", ") || "none")),
+    el("div", {}, data.model_run_utc
+      ? `ECMWF run ${fmtIso(data.model_run_utc)} UTC (newest available when the vectors were published); ${data.compared} vectors compared at their own pressure (500-925 hPa).`
+      : "No ECMWF pressure-level run stored for this slot, so no comparison."),
+    el("div", {}, "Departure (observation minus model): ", data.departure.length
+      ? data.departure.map((d) => `${d.box} ${d.layer}: ${d.n} vectors, speed bias ${d.bias_ms.toFixed(1)} m/s, RMS vector difference ${d.rmse_ms.toFixed(1)} m/s`).join("; ")
+      : `no box and layer has the ${data.departure_min_vectors} vectors needed in this slot.`));
+}
+
+async function loadDepartures(start, end) {
+  const dep = await getJson("/satellite/departures", { start, end });
+  const keys = Object.keys(dep.series || {});
+  if (keys.length === 0) { for (const id of ["depbias", "deprmse"]) $(id).replaceChildren(el("p", { class: "note" }, dep.note || "No departures in this period.")); return; }
+  const all = [...new Set(keys.flatMap((k) => dep.series[k].t))].sort((a, b) => a - b);
+  const colours = ["#1f6feb", "#c2410c", "#067647", "#7c3aed", "#b42318", "#0e7490"];
+  for (const [kind, id, title] of [["bias", "depbias", "Mean speed difference, AMV minus ECMWF (m/s)"], ["rmse", "deprmse", "RMS vector difference, AMV vs ECMWF (m/s)"]]) {
+    const chosen = keys.filter((k) => k.startsWith(kind + "_"));
+    drawChart($(id), { title, unit: "m/s", x: all, height: 220,
+      series: chosen.map((k, n) => ({ label: k.slice(kind.length + 1).replace(":", " "), color: colours[n % colours.length], points: true,
+        values: all.map((t) => { const s = dep.series[k]; const j = s.t.indexOf(t); return j < 0 ? null : s.mean[j]; }) })) });
+  }
+}
+
+$("load").onclick = loadChain;
+$("slot").oninput = () => { $("slotLabel").textContent = fmtTime(slots[Number($("slot").value)]) + " UTC"; };
+$("slot").onchange = showSlot; $("minqi").onchange = showSlot;
+for (const id of ["modelL", "lowL", "midL", "othL"]) $(id).onchange = () => drawMap(current);
+window.addEventListener("resize", () => drawMap(current));
+async function loadGate() {
+  try {
+    const g = await getJson("/satellite/gate");
+    if (!g.stored_slots) { $("gate").replaceChildren(el("p", { class: "note" }, g.note || "No satellite counts stored.")); return; }
+    const pct = (x) => x === null || x === undefined ? "-" : fmtNum(100 * x, 0) + " %";
+    const rows = [...Object.entries(g.boxes).map(([name, b]) => [name, b]), ["decision: " + g.decision_boxes.join(" + "), g.decision]]
+      .map(([name, b]) => el("tr", {}, el("td", {}, name), el("td", { class: "num" }, String(b.slots)), el("td", { class: "num" }, pct(b.share)),
+        el("td", { class: "num" }, pct(b.share_day)), el("td", { class: "num" }, pct(b.share_other)), el("td", { class: "num" }, fmtNum(b.median_vectors, 0))));
+    $("gate").replaceChildren(
+      el("p", { class: "lead" }, `Verdict: ${g.go ? "GO" : "NO-GO"}. ${g.rule}. Stored slots ${g.stored_slots}, slots without a product ${g.missing_slots}.`),
+      table(["Area", "Slots", "Covered", `Covered ${g.day_hours_utc[0]}-${g.day_hours_utc[1]} UTC`, "Covered other hours", "Median vectors"], rows));
+  } catch (error) { showError($("gate"), error); }
+}
+
+(async () => {
+  loadGate();
+  try { geo = await (await fetch("vendor/nordics.geojson")).json(); } catch (e) { geo = null; }
+  await setDefaults(); await loadCurve().catch((e) => showError($("curve"), e)); await loadChain();
+})();
+</script></body></html>

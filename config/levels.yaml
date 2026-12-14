@@ -1,0 +1,20 @@
+# ECMWF pressure-level winds, kept as a coarse regional crop for the satellite departures.
+# Facts: docs/sources.md (ECMWF Open Data); logic: openspec/changes/m6-demo-prototype/design.md (D10).
+#
+# levels_hpa    pressure levels fetched (highest pressure first); AMV pressures between two
+#               levels are interpolated in log-pressure, pressures outside the range are not compared
+# run_hours     model runs used (the archive has 00 and 12 UTC only)
+# steps_h       forecast steps kept: a run is the newest available one for about 12 h, starting
+#               about 7.5 h after initialisation, so valid times of 7 to 20 h cover the AMV slots
+# box           region kept, decimal degrees (the AMV window)
+# stride        keep every n-th 0.25 degree grid point (4 = 1 degree)
+# min_vectors   boxes with fewer accepted vectors in a slot get no departure value
+# max_speed_ms  vectors faster than this are retrieval errors and are not compared
+version: 1
+levels_hpa: [925, 850, 700, 600, 500]
+run_hours: [0, 12]
+steps_h: [6, 9, 12, 15, 18, 21, 24]
+box: {lat: [49, 73], lon: [-12, 42]}
+stride: 4
+min_vectors: 20
+max_speed_ms: 100

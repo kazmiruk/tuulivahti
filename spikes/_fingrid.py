@@ -3,7 +3,7 @@
 Purpose: one place for the x-api-key header, a rate limiter that is shared by
 every spike process on this machine, and retries with backoff.
 Inputs: FINGRID_API_KEY from the environment or the repository's `.env`.
-Outputs: parsed JSON responses; request counter in `spikes/output/`.
+Outputs: parsed JSON responses; the request counter lives in `<data dir>/state/`.
 Reference: docs/verification.md (V1, V2) and docs/sources.md (Fingrid limits:
 1 request per 2 s, 10 000 per 24 h per key). Spike code only; M0 task 3.1
 replaces this with the real client.
@@ -11,8 +11,6 @@ replaces this with the real client.
 
 from __future__ import annotations
 
-import fcntl
-import json
 import os
 import time
 from pathlib import Path
@@ -23,17 +21,15 @@ ROOT = Path(__file__).resolve().parent.parent
 OUTPUT = ROOT / "spikes" / "output"
 API_BASE = "https://data.fingrid.fi/api"
 
-MIN_INTERVAL_S = 2.0  # published limit: one request every two seconds
-DAILY_LIMIT = 10_000  # published limit per 24 h
-DAILY_STOP = int(DAILY_LIMIT * 0.95)  # stop at 95 % of the budget (design D5)
 MAX_ATTEMPTS = 5
 
-_STATE = OUTPUT / "fingrid_ratelimit.json"
-_LOCK = OUTPUT / "fingrid_ratelimit.lock"
+# The rate limiter is shared with `vahti update`/`backfill` (one counter, one lock per machine),
+# so spikes and the collector together respect 1 request / 2 s and 95 % of 10 000 per 24 h.
+from tuulivahti.config import resolve_paths  # noqa: E402
+from tuulivahti.sources.base import BudgetExhausted  # noqa: E402,F401
+from tuulivahti.sources.fingrid import fingrid_limiter  # noqa: E402
 
-
-class BudgetExhausted(RuntimeError):
-    """Raised when the persisted 24 h request counter reaches 95 % of the limit."""
+_LIMITER = fingrid_limiter(resolve_paths(ROOT).data_dir / "state")
 
 
 def load_api_key() -> str:
@@ -51,30 +47,13 @@ def load_api_key() -> str:
 
 
 def _wait_for_slot() -> None:
-    """Block until a request is allowed; record it. Safe across processes (flock)."""
-    OUTPUT.mkdir(parents=True, exist_ok=True)
-    with open(_LOCK, "w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        now = time.time()
-        stamps: list[float] = []
-        if _STATE.exists():
-            stamps = [t for t in json.loads(_STATE.read_text()) if now - t < 86_400]
-        if len(stamps) >= DAILY_STOP:
-            raise BudgetExhausted(f"{len(stamps)} requests in the last 24 h (stop at {DAILY_STOP})")
-        if stamps:
-            wait = MIN_INTERVAL_S - (now - stamps[-1])
-            if wait > 0:
-                time.sleep(wait)
-        stamps.append(time.time())
-        _STATE.write_text(json.dumps(stamps))
+    """Block until a request is allowed; record it (shared with the collector)."""
+    _LIMITER.acquire()
 
 
 def requests_last_24h() -> int:
-    """Number of requests recorded in the last 24 h by any spike on this machine."""
-    if not _STATE.exists():
-        return 0
-    now = time.time()
-    return sum(1 for t in json.loads(_STATE.read_text()) if now - t < 86_400)
+    """Number of requests recorded in the last 24 h by any process on this machine."""
+    return _LIMITER.used_last_24h()
 
 
 def get(path: str, params: dict | None = None) -> httpx.Response:

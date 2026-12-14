@@ -57,7 +57,9 @@ flowchart LR
 ## Storage
 
 ```
-data/raw/series/        # long-format time series (Parquet, key/month partitions)
+data/raw/series/        # long-format time series (Parquet, key=<key>/month=<YYYY-MM>/part.parquet)
+data/raw/resolution_changes.parquet   # key, entity, time, old and new resolution
+data/state/             # rate-limit counters and backfill checkpoints (small JSON files)
 data/raw/nwp/           # extracted NWP fields with issued_at
 data/raw/amv/           # AMV vectors
 data/raw/events/        # UMM, unavailability (message versions)
@@ -71,7 +73,7 @@ reports/                # quality, benchmark, showcase
 ## CLI
 
 ```
-vahti init | backfill | update | registry | quality | attribution
+vahti init | catalog | backfill | update | registry | quality | attribution
 vahti nowcast run | serve
 vahti replay --from … --to … [--variant tv-full|tv-amv|tv-ns]
 vahti settle --from … --to … --variants …

@@ -1,0 +1,15 @@
+#cloud-config
+# First-boot setup for the Tuulivahti VM (Ubuntu 24.04): system packages, the application
+# directory and automatic security updates. No secrets here: `.env` is copied by deploy.sh.
+package_update: true
+package_upgrade: true
+packages:
+  - python3
+  - python3-venv
+  - python3-pip
+  - rsync
+  - unattended-upgrades
+timezone: UTC
+runcmd:
+  - install -d -o vahti -g vahti -m 0750 /opt/tuulivahti
+  - systemctl enable --now unattended-upgrades

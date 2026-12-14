@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tuulivahti - method and limits</title><link rel="stylesheet" href="vendor/uplot/uPlot.min.css"><link rel="stylesheet" href="app.css"></head>
+<body><main>
+<h1>Method and limits</h1>
+<p class="lead">Tuulivahti is a research prototype that asks one question: can a short-term correction of the wind forecast,
+built from open data, beat Fingrid's own forecasts early enough to matter on the balancing market? This page explains the
+chain in plain language and lists what the prototype does not do.</p>
+
+<h2>The chain</h2>
+<ol>
+  <li><b>Weather model.</b> ECMWF open data give the 100 m wind at the wind farm locations every 6 hours (new runs appear a
+  few hours after the model start). Between the 3-hourly model times the wind is interpolated linearly. Each forecast
+  value is used only from the time it was published.</li>
+  <li><b>Fleet wind and power curve.</b> The farm winds are weighted by capacity into one fleet wind. A monotone power curve,
+  fitted each month on the preceding month only (above the winds that month contains it follows a curve fitted on the
+  preceding twelve months), turns wind into production share of capacity. This is the <i>background</i>.</li>
+  <li><b>Effective wind.</b> Measured production (Fingrid, 3-minute data averaged to 15 minutes, available with a small delay)
+  is converted back to a wind with the same curve. This only gives a number on the steep part of the curve. On the flat parts it is still a bound: production on
+  the plateau means the wind is at least that of the plateau's edge, production near zero that it is at most that of the lower
+  edge, and the filter uses that bound only when its current estimate is on the wrong side of it.</li>
+  <li><b>Kalman filter.</b> A one-dimensional filter tracks the difference between effective wind and background. The
+  difference is trusted for a while (the decay time was tuned on earlier data) and then falls back towards zero, because the
+  model is right on average. The result is the corrected wind, with an uncertainty band, and through the power curve a
+  production forecast with P10, P50 and P90 for 15 minutes to 6 hours ahead.</li>
+  <li><b>Comparison.</b> The forecast is scored against actual production and against Fingrid's day-ahead forecast, the
+  background curve and persistence (the last measured production held constant) on the same intervals. Persistence is
+  the bar to clear: in this replay the filter is behind it at 15 and 60 minutes ahead and ahead of it from about two hours.</li>
+  <li><b>Savings.</b> A hypothetical portfolio starts from Fingrid's day-ahead forecast, trades the nowcast correction a
+  fixed time before delivery at the day-ahead price plus a spread, and settles the rest at the imbalance price with a fee.</li>
+</ol>
+
+<h2>Satellite observation</h2>
+<p><b>Is the satellite observation used in the published forecast?</b> No. The Kalman filter uses production only.
+Meteosat atmospheric motion vectors are collected and shown on the wind chain page together with their quality and counts.
+They were tested as a second observation and are not used: the coverage test passes only through the box upwind of Finland
+(over Finland itself the vectors are present in about half of the slots and almost none in December), and the departures
+from the model carry no usable information about the fleet's wind correction or about the nowcast error on two months of autumn
+data (verification V18, details in the design notes). The prototype therefore does not claim a satellite benefit. The satellite departure from the model (observation minus ECMWF at
+the vector's own position and pressure, with the model run that was available at the time) is computed and shown.</p>
+
+<h2>What is not included</h2>
+<ul>
+  <li><b>Fingrid's rolling forecast.</b> The comparison with the forecast that Fingrid updates during the day is not part of
+  this prototype; the comparison is with the day-ahead forecast (FG-DA) and simple baselines.</li>
+  <li><b>Real intraday prices.</b> They are not open data. Corrections are valued at the day-ahead price plus or minus a
+  stated spread, so the savings are a model, not a market result.</li>
+  <li><b>Satellite imagery analysis.</b> Only the derived wind vectors are used, not cloud imagery or motion fields from images.</li>
+  <li><b>Live operation.</b> Results shown as replay were computed over the archive with parameters fitted only on earlier
+  data. They are not live trading results and do not account for market impact or reserve activation rules.</li>
+  <li><b>Publication.</b> This is a local prototype with no authentication. The data are used under their open licences for
+  internal testing and are not for redistribution.</li>
+</ul>
+
+<h2>How the numbers are kept honest</h2>
+<ul>
+  <li>Every forecast-like row carries the time it became available; nothing from after a forecast's issue time is used.</li>
+  <li>The power curve and filter parameters for a month are fitted before that month starts; the last months are a hold-out
+  that is never used for tuning.</li>
+  <li>Variants are compared on identical intervals; intervals with a missing input are excluded for all variants and counted.</li>
+  <li>Negative results are shown. If a variant costs more than the baseline, the page says so.</li>
+</ul>
+
+<h2>Interfaces</h2>
+<p>The API description is at <a href="/api/v1/docs">/api/v1/docs</a>. Data sources and their licences are listed at the
+bottom of every page.</p>
+</main>
+<script src="vendor/uplot/uPlot.iife.min.js"></script><script src="common.js"></script>
+<script>initPage("method.html");</script></body></html>

@@ -29,7 +29,7 @@ openspec/
   specs/                     source of truth (filled as milestones are archived)
   changes/m0 … m5            one change per milestone, applied in order
 docs/
-  vision, architecture, sources, engine, benchmark, verification, roadmap
+  vision, architecture, sources, engine, benchmark, verification, roadmap, operations
   explainers/                published explainers of finished milestones
 spikes/                      verification scripts (docs/verification.md)
 .github/                     CI (data guard, OpenSpec validation, lint/tests) and PR template
@@ -52,6 +52,25 @@ Full step-by-step setup, including the first prompts for the coding agent: [`SET
 4. **Push.** CI checks that no data or secrets are tracked and validates all OpenSpec changes.
 5. **Start the urgent spike today:** V2 — record Fingrid's rolling wind forecast every 15 minutes (`docs/verification.md`, `spikes/README.md`). Its history cannot be recovered later.
 6. **Launch the coding agent on M0.** Claude Code: `/openspec-apply-change m0-markets-core`; other tools: ask "openspec apply m0-markets-core". The agent follows `AGENTS.md`: verification spikes first, tests and explainer updates with each task group, no archive without your approval.
+
+## Running continuously
+
+`vahti update` (every 5 minutes) keeps the store current and records Fingrid's rolling forecast as snapshots; `vahti backfill --from 2024-01-01` fills history and resumes after a stop. Cron, systemd and launchd examples, exit codes and the request budget are in [`docs/operations.md`](docs/operations.md). `vahti settle --from 2025-01-01 --to 2026-01-01 --variants fg-da,fg-da+fg-rt [--portfolio park:100] [--spread 5]` values forecast variants in euros ([`docs/benchmark.md`](docs/benchmark.md), "Settlement"); it needs the day-ahead price from ENTSO-E.
+
+## Local demo (M6)
+
+The VM only collects data; analysis, API and UI run on the laptop, on a copy of the store. The demo has no authentication and listens on `127.0.0.1` only.
+
+```bash
+bash deploy/vm/pull-data.sh <vm-ip>          # copy the store (read-only on the VM)
+vahti levels --from 2026-09-01               # ECMWF pressure-level crops for the satellite comparison (slow, resumable)
+vahti departures --from 2026-09-01           # AMV minus ECMWF per slot, box and layer
+vahti nowcast --replay                       # hub-wind nowcast over the archive (replay rows are labelled)
+vahti coverage                               # satellite coverage gate -> data/nowcast/amv_gate.json
+vahti serve                                  # API at http://127.0.0.1:8765/api/v1 (docs at /api/v1/docs), UI at /
+```
+
+The pages: data availability (`/`), wind chain with the satellite map and the coverage gate (`/chain.html`), forecast against actual (`/forecast.html`), balancing savings (`/savings.html`), method and limits (`/method.html`). Replay results are labelled as such; the page "Method and limits" lists what the demo does not claim.
 
 ## Explainers
 

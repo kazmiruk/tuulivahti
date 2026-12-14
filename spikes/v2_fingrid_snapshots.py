@@ -16,9 +16,10 @@ Reference: docs/verification.md#v2-does-fingrid-245-overwrite-history-is-246-eve
 openspec/changes/m0-markets-core/design.md (D4 issued-at semantics).
 
 Run once:      uv run spikes/v2_fingrid_snapshots.py
-Run every 15 minutes (cron, always-on machine):
-  */15 * * * * cd /path/to/tuulivahti && /path/to/uv run spikes/v2_fingrid_snapshots.py >> spikes/output/v2.log 2>&1
-The cron host's clock must be correct (NTP); the fetch time in the file name is the
+Run every 15 minutes (cron, always-on machine; macOS: a LaunchAgent with StartInterval 900):
+  */15 * * * * cd /path/to/tuulivahti && /path/to/uv run spikes/v2_fingrid_snapshots.py \
+    >> spikes/output/v2.log 2>&1
+The scheduler host's clock must be correct (NTP); the fetch time in the file name is the
 `issued_at_utc` of the snapshot.
 """
 
@@ -43,7 +44,12 @@ def iso(t: datetime) -> str:
 
 def fetch_pages(dataset: int, start: datetime, end: datetime) -> list[dict]:
     """Fetch all pages (V1: page 1 carries `lastPage`; later pages do not carry `nextPage`)."""
-    params: dict = {"startTime": iso(start), "endTime": iso(end), "format": "json", "pageSize": 20000}
+    params: dict = {
+        "startTime": iso(start),
+        "endTime": iso(end),
+        "format": "json",
+        "pageSize": 20000,
+    }
     r = fg.get(f"/datasets/{dataset}/data", params)
     r.raise_for_status()
     pages = [r.json()]

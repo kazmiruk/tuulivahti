@@ -1,0 +1,17 @@
+[Unit]
+Description=Tuulivahti update (fetch due series and snapshot forecasts)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=vahti
+WorkingDirectory=/opt/tuulivahti
+ExecStart=/opt/tuulivahti/.venv/bin/vahti update
+# exit code 1 (one series failed) and 3 (budget) are reported by the unit state; the next run retries
+TimeoutStartSec=240
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/tuulivahti/data /opt/tuulivahti/cache /opt/tuulivahti/reports

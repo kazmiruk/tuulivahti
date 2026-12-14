@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tuulivahti - savings</title><link rel="stylesheet" href="vendor/uplot/uPlot.min.css"><link rel="stylesheet" href="app.css"></head>
+<body><main>
+<h1>Potential savings on balancing</h1>
+<p class="lead">Hypothetical settlement of one wind portfolio: each variant starts from Fingrid's day-ahead forecast (FG-DA)
+and may trade a correction at the day-ahead price plus or minus a spread, a given time before delivery. What is left is
+settled at the imbalance price with a fee. The saving is the baseline cost minus the variant cost; negative savings are
+shown as they are. "Persistence" is the simplest correction (the newest measured production held constant); a model is
+worth its effort only where it does better than that, which in the replay is from a lead time of about three hours.</p>
+<div class="controls">
+  <label>From (UTC date)<input type="date" id="start"></label>
+  <label>To (UTC date, inclusive)<input type="date" id="end"></label>
+  <label>Lead time (minutes before delivery)<input type="number" id="lead" value="60" min="0" max="1440" style="width:90px"></label>
+  <label>Portfolio<input id="portfolio" value="national" style="width:110px" title="national or park:&lt;MW&gt;"></label>
+  <label>Spreads (EUR/MWh)<span><input type="checkbox" class="spread" value="0" checked> 0 <input type="checkbox" class="spread" value="5" checked> 5 <input type="checkbox" class="spread" value="10" checked> 10</span></label>
+  <label>Regime threshold (EUR/MWh)<input type="number" id="regime" value="10" min="0" style="width:90px"></label>
+  <button id="load">Calculate</button>
+</div>
+<div class="card" id="assume">Assumptions appear here.</div>
+<div id="missing" class="banner hidden"></div>
+<div id="replay" class="banner hidden"></div>
+<div id="summary"></div>
+<div id="cumulative"></div>
+<h2>By month</h2><div id="monthly"></div>
+<h2>By market regime</h2>
+<p class="note">Regime of an interval: imbalance price compared with the day-ahead price, threshold as set above.</p>
+<div id="regimes"></div>
+</main>
+<script src="vendor/uplot/uPlot.iife.min.js"></script><script src="common.js"></script>
+<script>
+initPage("savings.html");
+const $ = (id) => document.getElementById(id);
+const LABEL = { "fg-da": "FG-DA only (baseline)", "fg-da+bg-curve": "FG-DA + background curve", "fg-da+persistence": "FG-DA + persistence", "fg-da+tv-kf": "FG-DA + TV-KF", perfect: "perfect forecast (upper bound)" };
+const COLOURS = { "fg-da+bg-curve": "#c2410c", "fg-da+persistence": "#067647", "fg-da+tv-kf": "#1f6feb", perfect: "#6b7280" };
+const money = (x) => x === null || x === undefined ? "-" : (x < 0 ? "-" : "") + Math.abs(x).toLocaleString("en-US", { maximumFractionDigits: 0 }) + " EUR";
+const signed = (x) => el("span", { class: x < 0 ? "neg" : "pos" }, x === null ? "-" : (x < 0 ? "-" : "+") + Math.abs(x).toLocaleString("en-US", { maximumFractionDigits: 0 }) + " EUR");
+const pct = (x) => x === null || !isFinite(x) ? "-" : x.toFixed(1) + " %";
+
+async function setDefaults() {
+  const nowcast = await getJson("/nowcast/range");
+  const end = nowcast.available ? Date.parse(nowcast.last_target_utc) : Date.now();
+  $("end").value = dayInput(end);
+  $("start").value = nowcast.available ? dayInput(Date.parse(nowcast.first_target_utc)) : dayInput(end - 90 * 86400000);
+}
+
+async function load() {
+  $("summary").replaceChildren("Calculating...");
+  try {
+    const spreads = [...document.querySelectorAll(".spread:checked")].map((c) => c.value);
+    const body = await getJson("/savings", { start: inputToIso($("start").value, false), end: inputToIso($("end").value, true),
+      spread: spreads.length ? spreads : [0], lead_minutes: $("lead").value, portfolio: $("portfolio").value, regime_threshold: $("regime").value });
+    const a = body.assumptions;
+    $("assume").replaceChildren(el("b", {}, "Assumptions: "),
+      `fee ${a.fee_eur_per_mwh} EUR/MWh on imbalance volume; correction traded ${a.lead_time_minutes} minutes before delivery at day-ahead price plus the spread (${a.spreads_eur_per_mwh.join(", ")} EUR/MWh) per MWh traded; portfolio ${a.portfolio}. `,
+      el("span", { class: "note" }, a.note));
+    $("missing").classList.toggle("hidden", body.missing_inputs.length === 0);
+    $("missing").textContent = body.missing_inputs.length ? "Missing inputs, so no cost can be computed: " + body.missing_inputs.join(", ") : "";
+    $("replay").classList.remove("hidden"); $("replay").textContent = "Replay: " + body.replay_note;
+    const excluded = Object.entries(body.excluded).map(([k, n]) => `${n} ${k.replaceAll("_", " ")}`).join(", ");
+    const out = [el("p", { class: "note" }, `${body.intervals_total.toLocaleString("en-US")} intervals in the period; excluded for all variants: ${excluded || "none"}.`)];
+    for (const block of body.by_spread) {
+      const base = block.summary.find((r) => r.variant === "fg-da");
+      const rows = block.summary.map((r) => {
+        const saving = base && r.cost_eur !== null && base.cost_eur !== null ? base.cost_eur - r.cost_eur : null;
+        const share = base && base.cost_eur ? 100 * saving / base.cost_eur : null;
+        return el("tr", {}, el("td", {}, LABEL[r.variant] || r.variant),
+          el("td", { class: "num" }, r.intervals.toLocaleString("en-US")), el("td", { class: "num" }, fmtNum(r.imbalance_mwh, 0)),
+          el("td", { class: "num" }, money(r.cost_eur)), el("td", { class: "num" }, r.variant === "fg-da" ? "-" : signed(saving)),
+          el("td", { class: "num" }, r.variant === "fg-da" ? "-" : pct(share)), el("td", { class: "num" }, money(r.cost_per_mw_year)));
+      });
+      out.push(el("h2", {}, `Spread ${block.spread_eur_per_mwh} EUR/MWh`),
+        table(["Variant", "Intervals", "Imbalance volume (MWh)", "Cost", "Saving vs baseline", "Saving, % of baseline cost", "Cost per MW and year"], rows));
+    }
+    $("summary").replaceChildren(...out);
+    const days = body.daily["fg-da"];
+    if (days) {
+      const keys = Object.keys(body.daily).filter((k) => k !== "fg-da");
+      drawChart($("cumulative"), { title: `Cumulative saving against FG-DA only (EUR), spread ${body.by_spread[0].spread_eur_per_mwh} EUR/MWh`, unit: "EUR", x: days.day,
+        series: keys.map((k) => ({ label: LABEL[k] || k, color: COLOURS[k] || "#333", values: body.daily[k].cumulative_cost_eur.map((c, i) => days.cumulative_cost_eur[i] - c) })) });
+    } else $("cumulative").replaceChildren();
+    const months = [...new Set(body.monthly.map((m) => m.month))];
+    const cost = (m, v) => (body.monthly.find((x) => x.month === m && x.variant === v) || {}).cost_eur;
+    const variants = [...new Set(body.monthly.map((m) => m.variant))];
+    $("monthly").replaceChildren(table(["Month", ...variants.map((v) => (LABEL[v] || v) + " (cost / saving)")],
+      months.map((m) => el("tr", {}, el("td", {}, m), ...variants.map((v) => {
+        const c = cost(m, v), b = cost(m, "fg-da");
+        return el("td", { class: "num" }, money(c), v === "fg-da" || c === undefined ? "" : [" / ", signed(b - c)]);
+      })))));
+    const regimes = [...new Set(body.by_regime.map((r) => r.regime))];
+    const rc = (g, v) => body.by_regime.find((x) => x.regime === g && x.variant === v);
+    $("regimes").replaceChildren(table(["Regime", "Intervals", ...variants.map((v) => (LABEL[v] || v) + " (cost / saving)")],
+      regimes.map((g) => el("tr", {}, el("td", {}, g), el("td", { class: "num" }, ((rc(g, "fg-da") || {}).intervals || 0).toLocaleString("en-US")),
+        ...variants.map((v) => { const c = rc(g, v), b = rc(g, "fg-da"); return el("td", { class: "num" }, c ? money(c.cost_eur) : "-", v === "fg-da" || !c || !b ? "" : [" / ", signed(b.cost_eur - c.cost_eur)]); })))));
+  } catch (error) { showError($("summary"), error); }
+}
+$("load").onclick = load;
+(async () => { await setDefaults(); await load(); })();
+</script></body></html>

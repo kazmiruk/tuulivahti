@@ -40,7 +40,10 @@ def probe(label: str, dataset: int, start: datetime, end: datetime, **extra) -> 
     params = {"startTime": iso(start), "endTime": iso(end), "format": "json", **extra}
     r = fg.get(f"/datasets/{dataset}/data", params)
     print(f"\n== {label}: dataset {dataset}, params {params}")
-    print(f"HTTP {r.status_code}, {len(r.content)} bytes, content-type {r.headers.get('content-type')}")
+    print(
+        f"HTTP {r.status_code}, {len(r.content)} bytes, "
+        f"content-type {r.headers.get('content-type')}"
+    )
     interesting = {
         k: v
         for k, v in r.headers.items()
@@ -61,14 +64,24 @@ def main() -> None:
     now = datetime.now(UTC).replace(minute=0, second=0, microsecond=0)
 
     # 1. The request from verification.md: 3-minute wind actual over 6 hours.
-    body = probe("181_6h", 181, now - timedelta(hours=30), now - timedelta(hours=24), pageSize=20000)
+    body = probe(
+        "181_6h", 181, now - timedelta(hours=30), now - timedelta(hours=24), pageSize=20000
+    )
 
     # 2. Pagination: ask for tiny pages and see which fields describe the next one.
     probe("181_page_size_5", 181, now - timedelta(hours=30), now - timedelta(hours=24), pageSize=5)
-    probe("181_page_2", 181, now - timedelta(hours=30), now - timedelta(hours=24), pageSize=5, page=2)
+    probe(
+        "181_page_2", 181, now - timedelta(hours=30), now - timedelta(hours=24), pageSize=5, page=2
+    )
 
     # 3. Largest page size the server accepts (does it clamp or reject?).
-    probe("181_page_size_100000", 181, now - timedelta(hours=30), now - timedelta(hours=24), pageSize=100000)
+    probe(
+        "181_page_size_100000",
+        181,
+        now - timedelta(hours=30),
+        now - timedelta(hours=24),
+        pageSize=100000,
+    )
 
     # 4. Rolling forecast 245: do rows carry a publication time? How far ahead do they reach?
     fc = probe("245_next_6h", 245, now, now + timedelta(hours=6), pageSize=20000)

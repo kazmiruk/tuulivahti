@@ -18,7 +18,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
-from matplotlib.patches import Polygon, Rectangle, Wedge  # noqa: E402
+from matplotlib.patches import Polygon, Rectangle  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parent
@@ -623,7 +623,6 @@ def flow_block_matching():
     rows = np.array(rows)
     texture = rows[:, 4]
     ok = texture >= 1.5  # flat blocks give no reliable motion (confidence threshold, assumption)
-    spd_est = np.hypot(rows[:, 2], rows[:, 3]) * px_km * 1000 / DT
     err = np.hypot(rows[ok, 2] * px_km * 1000 / DT - U, rows[ok, 3] * px_km * 1000 / DT - V)
     rms = float(np.sqrt(np.mean(err ** 2)))
 

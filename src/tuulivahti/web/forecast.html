@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tuulivahti - forecast vs actual</title><link rel="stylesheet" href="vendor/uplot/uPlot.min.css"><link rel="stylesheet" href="app.css"></head>
+<body><main>
+<h1>Forecast against actual production</h1>
+<p class="lead">TV-KF (the Kalman-corrected nowcast) against actual production, Fingrid's day-ahead forecast (FG-DA) and two
+baselines: the ECMWF background through the power curve, and persistence (the last measured production). Every point uses
+only information that existed when the forecast was issued.</p>
+<div class="controls">
+  <label>From (UTC date)<input type="date" id="start"></label>
+  <label>To (UTC date, inclusive)<input type="date" id="end"></label>
+  <label>Lead (minutes ahead)<select id="lead"></select></label>
+  <label>As of (UTC, optional)<input type="datetime-local" id="asof"></label>
+  <button id="load">Load</button>
+</div>
+<div id="replay" class="banner hidden"></div>
+<div id="chart"></div>
+<h2>Error by lead</h2>
+<div class="controls">
+  <label>Period<select id="period"><option value="holdout">holdout (never tuned on)</option><option value="all">all replay months</option></select></label>
+  <label>Measure<select id="measure"><option value="mae_mw">MAE (MW)</option><option value="rmse_mw">RMSE (MW)</option><option value="bias_mw">bias (MW)</option></select></label>
+</div>
+<div id="metricsNote" class="banner hidden"></div>
+<div id="leadchart"></div><div id="metrics"></div>
+<p class="note" id="metricsInfo"></p>
+</main>
+<script src="vendor/uplot/uPlot.iife.min.js"></script><script src="common.js"></script>
+<script>
+initPage("forecast.html");
+const $ = (id) => document.getElementById(id);
+const VARIANTS = [["tv-kf", "TV-KF (P50)", "#1f6feb"], ["bg-curve", "background through curve", "#c2410c"], ["persistence", "persistence", "#067647"], ["fg-da", "FG-DA (Fingrid day-ahead)", "#6b7280"]];
+for (let m = 15; m <= 360; m += 15) $("lead").append(el("option", { value: m }, m < 60 ? m + " min" : Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : "")));
+$("lead").value = 60;
+let metrics = null;
+
+async function setDefaults() {
+  const nowcast = await getJson("/nowcast/range");
+  const end = nowcast.available ? Date.parse(nowcast.last_target_utc) : Date.now();
+  $("end").value = dayInput(end); $("start").value = dayInput(end - 3 * 86400000);
+}
+
+async function loadCompare() {
+  try {
+    const asof = $("asof").value ? new Date($("asof").value + "Z").toISOString() : null;
+    const body = await getJson("/nowcast/compare", { start: inputToIso($("start").value, false), end: inputToIso($("end").value, true), lead_min: $("lead").value, as_of: asof });
+    replayBanner($("replay"), body.contains_replay);
+    const c = body.columns || {};
+    if (!c.target_start_utc) { $("chart").replaceChildren(el("p", { class: "note" }, body.note || "No forecasts in this period.")); return; }
+    drawChart($("chart"), { title: `Production (MW), forecasts issued ${$("lead").value} minutes before each interval`, unit: "MW", x: c.target_start_utc, height: 340,
+      series: [{ label: "TV-KF P10", values: c.p10_mw, color: "transparent", width: 0 },
+               { label: "TV-KF P90", values: c.p90_mw, color: "transparent", width: 0, band: { to: 1, fill: "rgba(31,111,235,.15)" } },
+               { label: "actual", values: c.actual_mw, color: "#111", width: 2 },
+               { label: "FG-DA", values: c.fg_da_mw, color: "#6b7280", width: 1.4 },
+               { label: "TV-KF P50", values: c.p50_mw, color: "#1f6feb", width: 1.8 },
+               { label: "background through curve", values: c.bg_curve_mw, color: "#c2410c", dash: [6, 4], width: 1.2 },
+               { label: "persistence", values: c.persistence_mw, color: "#067647", dash: [2, 3], width: 1.2 }] });
+  } catch (error) { showError($("chart"), error); }
+}
+
+function renderMetrics() {
+  if (!metrics || !metrics.available) { $("metrics").replaceChildren(el("p", { class: "note" }, (metrics && metrics.note) || "No metrics yet.")); return; }
+  const period = $("period").value, measure = $("measure").value;
+  const rows = metrics.rows.filter((r) => r.period === period);
+  const leads = [...new Set(rows.map((r) => r.lead_min))].sort((a, b) => a - b);
+  if (leads.length === 0) { $("metrics").replaceChildren(el("p", { class: "note" }, "No scored intervals for this period.")); $("leadchart").replaceChildren(); return; }
+  const value = (variant, lead) => { const r = rows.find((x) => x.variant === variant && x.lead_min === lead); return r ? r[measure] : null; };
+  drawChart($("leadchart"), { title: ({ mae_mw: "Mean absolute error", rmse_mw: "Root mean square error", bias_mw: "Bias (forecast minus actual)" })[measure] + " by lead (MW), common sample of intervals",
+    unit: "MW", x: leads, xLabel: "lead (minutes)", height: 260,
+    series: VARIANTS.map(([v, label, color]) => ({ label, color, values: leads.map((l) => value(v, l)), points: true })) });
+  const head = el("tr", {}, el("th", {}, "Lead"), ...VARIANTS.map(([, label]) => el("th", { class: "num" }, label)), el("th", { class: "num" }, "intervals"), el("th", { class: "num" }, "P10-P90 coverage"));
+  const body = leads.map((l) => {
+    const vals = VARIANTS.map(([v]) => value(v, l)), best = measure === "bias_mw" ? null : Math.min(...vals.filter((x) => x !== null));
+    const n = (rows.find((r) => r.lead_min === l && r.variant === "tv-kf") || {}).n;
+    const cov = (rows.find((r) => r.lead_min === l && r.variant === "tv-kf band") || {}).coverage_p10_p90;
+    return el("tr", {}, el("td", {}, l + " min"),
+      ...vals.map((x) => el("td", { class: "num" + (x !== null && x === best ? " pos" : "") }, x === null ? "-" : fmtNum(x, 0))),
+      el("td", { class: "num" }, n === undefined ? "-" : n.toLocaleString("en-US")), el("td", { class: "num" }, cov === undefined || cov === null ? "-" : (100 * cov).toFixed(0) + " %"));
+  });
+  $("metrics").replaceChildren(el("table", {}, el("thead", {}, head), el("tbody", {}, body)));
+}
+
+async function loadMetrics() {
+  try {
+    metrics = await getJson("/nowcast/metrics");
+    $("metricsNote").classList.remove("hidden");
+    $("metricsNote").textContent = "Replay scoring: the filter was run over the archive with parameters fitted only on earlier data. Green marks the lowest error per lead.";
+    $("metricsInfo").textContent = metrics.note || "";
+    renderMetrics();
+  } catch (error) { showError($("metrics"), error); }
+}
+$("load").onclick = loadCompare; $("period").onchange = renderMetrics; $("measure").onchange = renderMetrics;
+(async () => { await setDefaults(); await loadCompare(); await loadMetrics(); })();
+</script></body></html>
