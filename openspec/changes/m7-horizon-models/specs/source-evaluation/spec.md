@@ -38,8 +38,22 @@ The evaluation SHALL report, per lead, the error of the combination without each
 - **WHEN** the ablation runs
 - **THEN** each row shows the gain of the full combination and of the combination without TV-KF, without the background curve and without FG-DA, each fitted with the same protocol
 
-### Requirement: Success criterion and negative results
-A lead SHALL be reported as met only when all of the following hold: on the test months and separately on the hold-out, the combination has a lower mean absolute error than the best open forecast, and on the test months and separately on the hold-out, the combination saves more in euros than the better open forecast in euros at the criterion spread (`criterion_spread_eur_per_mwh` in `config/blend.yaml`, 5 EUR/MWh); on the test months the 95 % interval of the daily difference in absolute error lies below zero; and on the test months the 95 % interval of the daily euro gap (combination minus the better open forecast in euros, resampling whole days) lies above zero. The better open forecast in euros is the larger of zero (FG-DA alone) and the saving of FG-DA with the persistence correction. For a lead that is not met the system MUST publish the best open forecast (by mean absolute error) as that lead's recommendation and say why.
+### Requirement: Success criterion in megawatts
+On the test months and separately on the hold-out, a lead SHALL count the MW part as met only when the combination has a lower mean absolute error than the best open forecast. On the test months the 95 % bootstrap interval of the daily difference in absolute error (combination minus best open) SHALL lie below zero.
+
+#### Scenario: Interval includes zero for MW
+- **WHEN** the daily MW difference interval of a lead includes zero on the test months
+- **THEN** the MW part of the success criterion is not met for that lead
+
+### Requirement: Success criterion in euros
+On the test months and separately on the hold-out, a lead SHALL count the euro part as met only when the combination saves more than the better open forecast in euros at `criterion_spread_eur_per_mwh` in `config/blend.yaml`. On the test months the 95 % bootstrap interval of the daily euro gap (combination minus better open, whole days) SHALL lie above zero. The better open forecast in euros is the larger of zero (FG-DA alone) and the euro saving of FG-DA with the persistence correction.
+
+#### Scenario: Euro interval includes zero
+- **WHEN** the euro gap at 4 hours is +2.0 points on the test months but its 95 % day interval runs from −10 to +11 points
+- **THEN** the euro part is not met, the lead is not met overall, and the page states the gap and its interval
+
+### Requirement: Recommendation when the criterion is not met
+A lead is met only when every MW and euro condition holds. For a lead that is not met the system MUST publish the best open forecast by mean absolute error as that lead's recommendation and state the measured errors and euro savings.
 
 #### Scenario: Not met at a lead
 - **WHEN** the hold-out error of the combination is higher than that of FG-DA at 6 hours
@@ -48,10 +62,6 @@ A lead SHALL be reported as met only when all of the following hold: on the test
 #### Scenario: Lower error but higher cost
 - **WHEN** the combination has the lower mean absolute error on the test months and on the hold-out at 60 minutes, but its euro saving at 5 EUR/MWh is below that of the persistence correction on the hold-out
 - **THEN** the lead is not met, the recommendation is the best open forecast by error, and the page states the error and the euro saving of both in the same table
-
-#### Scenario: Euro interval includes zero
-- **WHEN** the euro gap at 4 hours is +2.0 points on the test months but its 95 % day interval runs from −10 to +11 points
-- **THEN** the lead is not met, the recommendation is the best open forecast by error, and the page states the gap and its interval
 
 #### Scenario: Met at a lead
 - **WHEN** every condition holds at a lead, including the euro interval above zero
