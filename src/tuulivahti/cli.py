@@ -353,9 +353,14 @@ def blend(
     cfg = load_blend_config(paths.config_dir / "blend.yaml")
     directory = paths.data_dir / "nowcast"
     if evaluate:
+        import polars as pl
+
         settle_cfg = load_settle_config(paths.config_dir / "settle.yaml")
         euro = evaluation_euro(store, cfg, settle_cfg)
-        table, ablation = source_eval.compare(_inputs(store, directory, cfg), cfg, euro)
+        inputs = _inputs(store, directory, cfg)
+        if "replay" in inputs.columns:
+            inputs = inputs.filter(pl.col("replay"))
+        table, ablation = source_eval.compare(inputs, cfg, euro)
         rec = source_eval.recommendation(table)
         out = paths.root / "reports" / "blend_evaluation.md"
         out.parent.mkdir(parents=True, exist_ok=True)
