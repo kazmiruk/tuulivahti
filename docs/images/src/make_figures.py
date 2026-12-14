@@ -648,10 +648,73 @@ def flow_block_matching():
     save(fig, "flow-block-matching")
 
 
+def showcase_top_days():
+    """Bar chart of the five costliest Helsinki days (from vahti report --showcase fg-da)."""
+    metrics = HERE.parent.parent.parent / "reports" / "showcase_fg_da_metrics.json"
+    if not metrics.is_file():
+        print("skip showcase_top_days (run: vahti report --showcase fg-da)")
+        return
+    data = json.loads(metrics.read_text())
+    days = data.get("top_days") or []
+    if not days:
+        print("skip showcase_top_days (empty top_days)")
+        return
+    labels = [d["day_helsinki"] for d in days]
+    costs = [d["cost_eur"] / 1e6 for d in days]
+    fig, ax = plt.subplots(figsize=(7.2, 4))
+    ax.barh(labels[::-1], costs[::-1], color=C["fg"])
+    ax.set_xlabel("Imbalance cost, M€ (FG-DA, national, hypothetical)")
+    ax.set_title("Five most expensive days (stored Finnish prices and production)")
+    fig.text(
+        0.5,
+        -0.06,
+        f"Intraday spread {data.get('spread_eur_per_mwh', 5)} €/MWh; "
+        f"aFRR energy from {data.get('markers', {}).get('afrr_energy', '2024-06-12')}; "
+        f"mFRR activation from {data.get('markers', {}).get('mfrr_energy', '2025-03-04')}.",
+        ha="center",
+        fontsize=8,
+        color="#555",
+    )
+    save(fig, "showcase-top-days")
+
+
+def showcase_monthly():
+    """Monthly FG-DA MAE and cost (from vahti report --showcase fg-da)."""
+    metrics = HERE.parent.parent.parent / "reports" / "showcase_fg_da_metrics.json"
+    if not metrics.is_file():
+        print("skip showcase_monthly (run: vahti report --showcase fg-da)")
+        return
+    data = json.loads(metrics.read_text())
+    rows = data.get("monthly") or []
+    if not rows:
+        print("skip showcase_monthly (empty monthly)")
+        return
+    months = [r["month"] for r in rows]
+    mae = [r["mae_mw"] for r in rows]
+    cost = [r["cost_eur"] / 1e6 for r in rows]
+    x = np.arange(len(months))
+    fig, ax1 = plt.subplots(figsize=(10, 4.2))
+    ax1.bar(x, mae, color=C["fg"], alpha=0.85, label="MAE (MW)")
+    ax1.set_ylabel("MAE (MW)")
+    ax1.set_xticks(x)
+    ax1.set_xticklabels(months, rotation=45, ha="right")
+    ax2 = ax1.twinx()
+    ax2.plot(x, cost, color=C["td"], marker="o", label="Cost (M€)")
+    ax2.set_ylabel("Imbalance cost (M€)")
+    for date_s, label in (("2024-06", "aFRR"), ("2025-03", "mFRR")):
+        if date_s in months:
+            ax1.axvline(months.index(date_s), color="#888", ls="--", lw=1)
+            ax1.text(months.index(date_s), ax1.get_ylim()[1] * 0.95, label, fontsize=8, color="#555")
+    ax1.set_title("FG-DA error and imbalance cost by month (Helsinki)")
+    fig.tight_layout()
+    save(fig, "showcase-monthly")
+
+
 FIGURES = [information_freshness, lead_time_concept, region_map, viewing_zenith_map, asof_snapshots, settlement_example,
            nwp_availability, anticyclone_comparison, weights_vs_distance, kalman_example, optical_flow_window,
            wind_profile, power_curve, nowcast_deviation, rolling_origin, bootstrap_by_day,
-           wind_vectors_hub_height, superobs_components, superposition_over_finland, flow_block_matching]
+           wind_vectors_hub_height, superobs_components, superposition_over_finland, flow_block_matching,
+           showcase_top_days, showcase_monthly]
 
 if __name__ == "__main__":
     import sys

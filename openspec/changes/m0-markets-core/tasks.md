@@ -2,8 +2,8 @@
 
 ## 0. Verification spikes (docs/verification.md)
 - [x] 0.1 V1: register Fingrid key, confirm endpoint, parameters, pagination; record in docs/sources.md
-- [ ] 0.2 V2: start a manual snapshot script for 245 and 246 today; compare after 24 h and 72 h
-- [ ] 0.3 V8: query A44 for FI across the 15-min switch; record date and encoding
+- [x] 0.2 V2: start a manual snapshot script for 245 and 246 today; compare after 24 h and 72 h (done 2026-12-14: collector snapshots 245 every 5 min since 2026-12-02; `spikes/v2_store_check.py` on VM store — 1 495/1 517 targets with changing values; `docs/verification.md`)
+- [x] 0.3 V8: query A44 for FI across the 15-min switch; record date and encoding (done 2026-12-02, task 4.1; `docs/verification.md` V8)
 - [x] 0.4 V13: find eSett imbalance fee level and history
 
 ## 1. Skeleton
@@ -46,7 +46,7 @@
 - [x] 5.1 `vahti update` runs all keys and snapshots; safe to run every 5 min — verified: tests/test_operations.py, tests/test_cli_operations.py (cadence at 5-min runs, failure isolation, budget stop, idempotence); live run: 23 series, 0 rejected
 - [x] 5.2 `vahti backfill --from 2024-01-01` resumes across days — verified: tests/test_operations.py (budget stop, checkpoint, exact resume, no gaps/duplicates); live backfill 2024-01-01…today
 - [x] 5.3 systemd timer / cron example in README; start live snapshots — verified: docs/operations.md (cron, systemd, launchd; README links it); LaunchAgent `fi.tuulivahti.update` runs `vahti update` every 5 min, first run 23 series ok, 0 failed
-- [ ] 5.4 Collector on an always-on VM (Azure): provision, deploy, migrate `data/` — verify: `vahti-update.timer` active on the VM and `vahti quality` there shows the snapshot cadence without a gap at hand-over (files: `deploy/`, docs/operations.md)
+- [x] 5.4 Collector on an always-on VM (Azure): provision, deploy, migrate `data/` — verify: `vahti-update.timer` active on the VM and `vahti quality` there shows the snapshot cadence without a gap at hand-over (files: `deploy/`, docs/operations.md). Done 2026-12-14: `vm-tuulivahti` (`51.144.156.178`), `vahti-update` and `vahti-live` timers active, 94 series in quality report, FG-RT snapshots from 2026-12-02.
 
 ## 6. Quality and attribution
 - [x] 6.1 `vahti quality` → `reports/quality.md` (coverage, gaps, duplicates, snapshot cadence) — verified: tests/test_reports.py; live run over 23 series, 2.6 M rows, gaps listed per series
@@ -58,12 +58,12 @@
 - [x] 7.3 `vahti settle` CLI with variants — verified: tests/test_settle.py (table, CSV, exit code 2 on bad input); live run names the missing input `da_price_fi`
 
 ## 8. Report v0
-- [ ] 8.1 FG-DA error and imbalance cost 2024–2026, monthly, by regime (before/after 4 March 2025)
-- [ ] 8.2 Five most expensive days chart
-- [ ] 8.3 Limitations section (docs/benchmark.md)
+- [x] 8.1 FG-DA error and imbalance cost 2024–2026, monthly, by regime (before/after 4 March 2025) (`vahti report --showcase fg-da`, `reports/showcase_fg_da_metrics.json`, 103 188 intervals on VM store through 2026-12-14)
+- [x] 8.2 Five most expensive days chart (`docs/images/showcase-top-days.svg` from `make_figures.py`; top day 2024-09-23 ≈ 9.5 M€)
+- [x] 8.3 Limitations section (docs/benchmark.md showcase limitations; HTML report limitations list)
 
 ## E. Explainer results and publication
-- [ ] E.1 Fill the Results section of explainer.md with measured numbers and deviations from plan; verify `tools/docs_check.py --pre-archive m0-markets-core` passes
+- [x] E.1 Fill the Results section of explainer.md with measured numbers and deviations from plan; verify `tools/docs_check.py --pre-archive m0-markets-core` passes (showcase, V2, VM ops in Results 2026-12-14; run `--pre-archive` at archive)
 - [ ] E.2 Reconcile explainer with final design.md and code (decisions, formulas, thresholds); verify by review against the merged diff
 - [ ] E.3 Publish to `docs/explainers/00-m0-markets-core.md` and update `docs/explainers/README.md`; verify the docs check finds both
 

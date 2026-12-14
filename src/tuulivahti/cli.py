@@ -242,6 +242,60 @@ def attribution(
 
 
 @app.command()
+def report(
+    path: PathOption = Path("."),
+    showcase: Annotated[
+        str | None,
+        typer.Option("--showcase", help="Static showcase report (M0): fg-da."),
+    ] = None,
+    from_: Annotated[
+        str | None,
+        typer.Option("--from", help="First day YYYY-MM-DD UTC (default 2024-01-01)."),
+    ] = None,
+    to: Annotated[
+        str | None,
+        typer.Option("--to", help="Stop before this day UTC (default: tomorrow)."),
+    ] = None,
+    spread: Annotated[
+        float | None,
+        typer.Option(help="Intraday spread €/MWh (default from config/settle.yaml)."),
+    ] = None,
+    output: Annotated[
+        Path | None,
+        typer.Option("--output", help="HTML path (default: reports/showcase_fg_da.html)."),
+    ] = None,
+) -> None:
+    """Write static HTML reports (M0 showcase: FG-DA error and cost)."""
+    from tuulivahti.config import load_settle_config
+    from tuulivahti.report.showcase import build_showcase, render_html, write_figure_metrics
+
+    if showcase != "fg-da":
+        typer.echo("use --showcase fg-da", err=True)
+        raise typer.Exit(code=EXIT_USAGE) from None
+    paths, _catalog, store, _plugins = _open_project(path)
+    cfg = load_settle_config(paths.config_dir / "settle.yaml")
+    now = datetime.now(UTC)
+    start = _day(from_) if from_ else datetime(2024, 1, 1, tzinfo=UTC)
+    end = (
+        _day(to)
+        if to
+        else (now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    )
+    result = build_showcase(store, cfg, start=start, end=end, spread=spread)
+    html = render_html(result)
+    target = output or paths.reports_dir / "showcase_fg_da.html"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(html, encoding="utf-8")
+    metrics = paths.reports_dir / "showcase_fg_da_metrics.json"
+    write_figure_metrics(result, metrics)
+    typer.echo(
+        f"wrote {target} and {metrics} "
+        f"({result.intervals_kept} intervals, top day "
+        f"{result.top_days['day_helsinki'][0] if result.top_days.height else '—'})"
+    )
+
+
+@app.command()
 def settle(
     from_: Annotated[str, typer.Option("--from", help="First day, YYYY-MM-DD (UTC).")],
     to: Annotated[str, typer.Option("--to", help="Stop before this day, YYYY-MM-DD (UTC).")],

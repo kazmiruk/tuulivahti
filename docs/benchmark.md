@@ -62,6 +62,15 @@ Rolling origin; untouched final hold-out; strata (season, daylight/dark, clear/c
 - FG-RT: from first snapshot (start day 1).
 - TV-* replay: as far back as AMV/FCI archives and an as-of background allow; live evaluation is the reference.
 
+## M0 showcase limitations (report v0)
+
+The static showcase (`vahti report --showcase fg-da`, `reports/showcase_fg_da.html`) values **FG-DA only**
+(no intraday correction): costs are **hypothetical** on the national fleet; park-level portfolios would see
+larger errors. Intraday trades use day-ahead ± spread, not continuous intraday prices. FG-RT enters the
+benchmark only from the first snapshot; FG-DA revisions are monitored via V2. Figures
+`/docs/images/showcase-monthly.svg` and `/docs/images/showcase-top-days.svg` come from stored data when
+`reports/showcase_fg_da_metrics.json` exists (regenerate after `vahti report` and `make_figures.py`).
+
 ## Report layout
 
 1. Headline: median lead-time gain, share of ramps detected earlier, skill vs FG-RT by horizon, euros per MW per year.

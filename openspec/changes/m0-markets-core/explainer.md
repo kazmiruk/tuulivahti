@@ -118,7 +118,15 @@ flowchart LR
 
 ## Results
 
-To be filled after implementation.
+Measured on the VM store copied to the laptop on 2026-12-14 (`deploy/vm/pull-data.sh`). Settlement and showcase use the national fleet, spread 5 €/MWh, fee 1.15 €/MWh (V13).
+
+**Showcase (task 8, `vahti report --showcase fg-da`).** 103 188 quarter-hours from 2024-01-01 through 2026-12-14 with day-ahead price, imbalance price, actual production and FG-DA. Monthly mean absolute error of FG-DA (MW) and hypothetical imbalance cost (€); regime label splits at the mFRR energy activation market (4 March 2025); aFRR energy from 12 June 2024 marked on the chart. Illustrative months: 2024-01 MAE 523 MW, cost 15.2 M€; 2024-09 9.5 M€ on 23 September alone (top day); 2025-04-11 8.9 M€ (second). Five costliest Helsinki days: 2024-09-23, 2025-04-11, 2024-12-19, 2025-10-13, 2024-12-20 (`docs/images/showcase-top-days.svg`). Figures and JSON: `reports/showcase_fg_da_metrics.json`, regenerate with `make_figures.py`.
+
+**V2 (task 0.2).** From 2026-12-02 the VM keeps FG-RT snapshots every five minutes. On the store: 1 495 of 1 517 target intervals have more than one forecast value across issue times (up to 280 snapshots per target). FG-DA backfill rows show no revised values per target under the noon issue rule. Snapshots are mandatory; API history alone would not be safe for FG-RT.
+
+**Operations (task 5.4).** Azure VM `vm-tuulivahti`: `vahti-update.timer` and `vahti-live.timer` active; quality report lists 94 series with data (26 flagged gaps or retired keys).
+
+**Still open for M0.** ENTSO-E wind forecast series (tasks 4.2–4.3, V9). Archive tasks E.2–E.3 when the human approves archiving `m0-markets-core`.
 
 ## Glossary
 

@@ -118,4 +118,13 @@ An always-on machine matters because snapshots of the rolling forecast cannot be
 
 Order: `az login` → `deploy/azure/provision.sh --apply` → `deploy/vm/deploy.sh <ip>` → `deploy/vm/migrate-data.sh <ip>`. Afterwards the VM is the only collector; analysis happens locally on a copy made with `deploy/vm/pull-data.sh <ip>`. Logs: `journalctl -u vahti-update`.
 
+**Analysis on a laptop copy** (after `bash deploy/vm/pull-data.sh <ip>`):
+
+| Step | Command |
+|---|---|
+| Data quality | `vahti quality` → `reports/quality.md` |
+| M0 showcase (FG-DA cost) | `vahti report --showcase fg-da` → `reports/showcase_fg_da.html`; then `python docs/images/src/make_figures.py showcase_monthly showcase_top_days` |
+| M7 live combination MAE | `vahti blend --evaluate-live` (needs live rows with known `actual_mw`; replay stays in `--evaluate`) |
+| Horizon replay evaluation | `vahti blend --evaluate` (replay rows only) |
+
 Sizing: the collector is light. The VM in use is `Standard_B2als_v2` (2 vCPU, 4 GB) with a 64 GB disk; the Fingrid history is about 30 MB. The reference machine of `docs/architecture.md` (8 cores, 32 GB, about 500 GB) is for the satellite and weather stages (M2-M3); resize the VM and grow the disk then, the data stay. Backups: use Azure Backup for the VM or a daily copy of `data/` to separate storage; decide before M1.
