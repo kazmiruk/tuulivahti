@@ -194,6 +194,10 @@ class FmiClient:
             else:
                 if response.status_code == 200:
                     return response.text
+                if response.status_code == 400 and (
+                    exc := _wfs_exception(response.text)
+                ) and "fmisid" in exc.lower():
+                    raise SourceError(f"FMI WFS: {exc}")
                 reason = f"HTTP {response.status_code}"
             if attempt == 5:
                 raise SourceUnavailable(f"FMI WFS: {reason}")
@@ -241,14 +245,25 @@ class FmiPlugin:
     ) -> list[dict]:
         rows: list[dict[str, object]] = []
         for station in self.cfg.stations:
-            xml = self.client.get_feature(
-                OBS_QUERY,
-                fmisid=str(station.fmisid),
-                starttime=self._iso(start),
-                endtime=self._iso(end),
-                parameters=self.cfg.observation_parameters,
-                timestep="10",
-            )
+            try:
+                xml = self.client.get_feature(
+                    OBS_QUERY,
+                    fmisid=str(station.fmisid),
+                    starttime=self._iso(start),
+                    endtime=self._iso(end),
+                    parameters=self.cfg.observation_parameters,
+                    timestep="10",
+                )
+            except SourceError as exc:
+                if "fmisid" in str(exc).lower():
+                    log.warning(
+                        "FMI skip station %s (fmisid=%d): %s",
+                        station.id,
+                        station.fmisid,
+                        exc,
+                    )
+                    continue
+                raise
             rows.extend(
                 parse_weather_timevaluepair(
                     xml, allowed_fmisids=self._allowed, ingested_at=ingested_at
