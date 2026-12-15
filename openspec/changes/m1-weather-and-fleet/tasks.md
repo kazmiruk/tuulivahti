@@ -21,7 +21,7 @@
 ## 3. Markets extras
 - [x] 3.1 eSett Open Data (imbalance volumes, production, fees) with preliminary/final flag
 - [x] 3.3 ENTSO-E unavailability; per-unit wind generation if available (V7: no A73 wind units — not ingested)
-- [ ] 3.2 Nord Pool UMM (FI units), message versions — **last in M1** (after registry, eSett, FMI; outage-aware M4)
+- [ ] 3.2 Nord Pool UMM (FI units), message versions — **deferred (V9)**; not in M1; enable for M4 outage-aware capacity
 
 ## 4. ERA5
 - [x] 4.1 CDS plugin for 10 m and 100 m wind at park locations since 2018, flagged `not_as_of`
@@ -33,9 +33,9 @@
 - [x] 5.4 Capacity per cluster over time vs Fingrid 268
 
 ## E. Explainer results and publication
-- [ ] E.1 Fill the Results section of explainer.md with measured numbers and deviations from plan; verify `tools/docs_check.py --pre-archive m1-weather-and-fleet` passes
-- [ ] E.2 Reconcile explainer with final design.md and code (decisions, formulas, thresholds); verify by review against the merged diff
-- [ ] E.3 Publish to `docs/explainers/01-m1-weather-and-fleet.md` and update `docs/explainers/README.md`; verify the docs check finds both
+- [x] E.1 Fill the Results section of explainer.md with measured numbers and deviations from plan; verify `tools/docs_check.py --pre-archive m1-weather-and-fleet` passes
+- [x] E.2 Reconcile explainer with final design.md and code (decisions, formulas, thresholds); verify by review against the merged diff
+- [x] E.3 Publish to `docs/explainers/01-m1-weather-and-fleet.md` and update `docs/explainers/README.md`; verify the docs check finds both
 
 ## Workflow follow-up
 - Archive the change after review; verify `openspec validate --specs --strict` passes on the merged specs.

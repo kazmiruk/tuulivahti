@@ -2,7 +2,7 @@
 
 ## Summary
 
-M1 adds what the engine needs to reason about the atmosphere and about where turbines are: weather-model forecasts (ECMWF, and FMI's MEPS near the surface), measured wind at weather stations and from weather balloons, a registry of Finnish wind parks grouped into clusters, and market context (eSett settlement data and outage messages). All of it is stored as-of, so later experiments know exactly what was available when.
+M1 adds what the engine needs to reason about the atmosphere and about where turbines are: weather-model forecasts (ECMWF, and FMI's MEPS near the surface), measured wind at weather stations and from weather balloons, a registry of Finnish wind parks grouped into clusters, and market context (eSett settlement data and ENTSO-E unavailability events). Nord Pool REMIT UMM outage messages are deferred to when M4 needs park-level outages (V9). Everything ingested for modelling is stored as-of so later experiments know exactly what was available when; ERA5 is flagged `not_as_of` for pretraining only.
 
 ## The problem
 
@@ -126,6 +126,12 @@ flowchart LR
 - **ENTSO-E unavailability (2026-12-15):** `entsoe_unavail_a77` / `entsoe_unavail_a80` in the **events** store (`data/raw/events/`): each XML revision keeps `message_id`, `document_version`, and `published_at_utc`; value = minimum **available** MW in the document’s curve. API uses `biddingZone_Domain` (not `in_Domain`) and returns a ZIP (V20). Updates poll `periodStartUpdate` after the first backfill. **A73 per-unit wind actuals:** still absent for FI (V7) — not catalogued.
 
 - **ERA5 (2026-12-15):** `cds` plugin (`cdsapi`, `CDSAPI_KEY`): keys `era5_wind10` / `era5_wind100`, hourly wind speed at each geocoded `park_id` from the latest registry snapshot, Finland box in `config/era5.yaml`, `not_as_of: true`. `vahti update` skips `not_as_of` series; history via `vahti backfill` from 2018-01-01 (monthly CDS chunks, GRIB cached under `cache/era5/`).
+
+- **Nord Pool UMM (task 3.2, 2026-12-15):** **not implemented in M1.** V9: internal storage and analysis are allowed; republication needs Nord Pool consent. Revisit when M4 stage B needs UMM for outage-aware capacity (ENTSO-E unavailability events are ingested instead for system-level outages).
+
+### M1 closure (2026-12-15)
+
+Shipped on branch `change/m1-weather-and-fleet`: ECMWF grid poll on VM, FMI AWS/soundings/MEPS, registry and clusters (~**89.5 %** EV capacity vs Fingrid 268), eSett, ENTSO-E unavailability events, ERA5 at parks. **Out of scope for this milestone:** Nord Pool UMM collector (3.2). VM runs `vahti-update` and ECMWF poll; long backfills (ERA5 from 2018, ENTSO-E unavailability from 2024) are manual/background jobs with CDS and ENTSO-E rate limits.
 
 ## Glossary
 
