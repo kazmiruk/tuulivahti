@@ -121,6 +121,8 @@ flowchart LR
 
 - **FMI (2026-12-15):** `fmi` source plugin via WFS (`httpx`, no GPL client): **12** AWS in `config/fmi.yaml`, keys `fmi_ws_10m` … `fmi_t2m` on `vahti update`; soundings in ≤48 h chunks (`fmi_sounding_*`, 100–200 m); MEPS Harmonie surface snapshot `fmi_meps_ws_10m` at ECMWF cluster points.
 
+- **eSett (2026-12-15):** `esett` plugin (no key) pulls EXP13 imbalance volumes, EXP16 aggregated production (wind and total), and EXP05 fee steps for FI (`config/esett.yaml`, MBA `10YFI_1________U`). Catalogue keys use `forecast: true` and `issue_rule: source_issue_time` so each revision has its own `issued_at_utc`; `apply_esett_versions` stamps the first value as `quality_flag=preliminary` and keeps a separate row when a later fetch changes the number (`final`). Picked up automatically by `vahti update` (24 h overlap catches late revisions).
+
 ## Glossary
 
 - **Base time / step** — model start time / forecast hour from it.

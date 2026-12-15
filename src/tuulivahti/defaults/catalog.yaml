@@ -294,6 +294,47 @@ series:
     issue_rule: source_issue_time
     description: "ECMWF IFS 0.25 deg, air temperature at 2 m (recent runs only)"
 
+  # --- eSett Open Data (M1): imbalance, aggregated production, settlement fees (15 min FI) ----
+  - key: esett_imbalance_mwh
+    source: esett
+    source_id: "EXP13:imbalance"
+    unit: MWh
+    resolution_s: 900
+    backfill_start: 2023-05-22
+    forecast: true
+    issue_rule: source_issue_time
+    description: "eSett net imbalance volume per 15 min (single balance FI MBA)"
+
+  - key: esett_production_wind_mwh
+    source: esett
+    source_id: "EXP16:wind"
+    unit: MWh
+    resolution_s: 900
+    backfill_start: 2023-05-22
+    forecast: true
+    issue_rule: source_issue_time
+    description: "eSett aggregated onshore wind production per 15 min"
+
+  - key: esett_production_total_mwh
+    source: esett
+    source_id: "EXP16:total"
+    unit: MWh
+    resolution_s: 900
+    backfill_start: 2023-05-22
+    forecast: true
+    issue_rule: source_issue_time
+    description: "eSett aggregated total production per 15 min"
+
+  - key: esett_fee_imbalance
+    source: esett
+    source_id: "EXP05:IMBALANCE_FEE"
+    unit: EUR/MWh
+    resolution_s: 900
+    backfill_start: 2023-05-22
+    forecast: true
+    issue_rule: source_issue_time
+    description: "eSett Imbalance Fee level (step function expanded to 15 min slots)"
+
   # --- FMI Open Data (M1): station weather, soundings (hub band), MEPS surface snapshot --------
   - key: fmi_ws_10m
     source: fmi

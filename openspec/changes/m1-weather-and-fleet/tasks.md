@@ -19,7 +19,7 @@
 - [x] 2.3 MEPS surface snapshots
 
 ## 3. Markets extras
-- [ ] 3.1 eSett Open Data (imbalance volumes, production, fees) with preliminary/final flag
+- [x] 3.1 eSett Open Data (imbalance volumes, production, fees) with preliminary/final flag
 - [ ] 3.3 ENTSO-E unavailability; per-unit wind generation if available
 - [ ] 3.2 Nord Pool UMM (FI units), message versions — **last in M1** (after registry, eSett, FMI; outage-aware M4)
 

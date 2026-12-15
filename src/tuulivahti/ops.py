@@ -139,7 +139,18 @@ def _select(catalog: Catalog, keys: Iterable[str] | None) -> list[CatalogEntry]:
     return [catalog.get(k) for k in wanted]  # raises KeyError naming unknown keys
 
 
-def _ingest(store: Store, frame, outcome: Outcome) -> None:
+def _ingest(
+    store: Store,
+    frame,
+    outcome: Outcome,
+    *,
+    entry: CatalogEntry | None = None,
+    now: datetime | None = None,
+) -> None:
+    if entry is not None and entry.source == "esett":
+        from tuulivahti.sources.esett import apply_esett_versions
+
+        frame = apply_esett_versions(store, frame, now or datetime.now(UTC))
     result = store.upsert(frame)
     outcome.rows, outcome.inserted, outcome.rejected = (
         result.rows_in,
@@ -185,7 +196,7 @@ def run_update(
                 start = base - timedelta(hours=cfg.update_overlap_hours)
                 start = max(start, _as_utc_midnight(entry.backfill_start))
                 frame = plugin.fetch(entry.key, start, now + timedelta(hours=cfg.future_hours))
-            _ingest(store, frame, outcome)
+            _ingest(store, frame, outcome, entry=entry, now=now)
             state.mark(entry.key, now)
             if outcome.rejected:
                 outcome.detail = f"{outcome.rejected} row(s) rejected, see log"
@@ -262,7 +273,7 @@ def run_backfill(
             for window_start, window_end in chunk_windows(entry, begin, stop_time):
                 frame = plugin.fetch(entry.key, window_start, window_end)
                 chunk = Outcome(entry.key, "ok")
-                _ingest(store, frame, chunk)
+                _ingest(store, frame, chunk, entry=entry, now=now)
                 outcome.rows += chunk.rows
                 outcome.inserted += chunk.inserted
                 outcome.rejected += chunk.rejected

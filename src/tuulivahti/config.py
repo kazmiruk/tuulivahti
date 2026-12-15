@@ -193,6 +193,29 @@ def load_fmi_config(path: Path) -> FmiConfig:
     return FmiConfig.model_validate(yaml.safe_load(Path(path).read_text("utf-8")) or {})
 
 
+class EsettConfig(BaseModel):
+    """Settings from ``config/esett.yaml`` (Finnish MBA and fee codes)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    version: int = 1
+    mba: str = "10YFI_1________U"
+    entity_id: str = "FI"
+    min_interval_s: float = Field(default=0.5, gt=0)
+    fees: dict[str, str] = Field(
+        default_factory=lambda: {
+            "imbalance": "IMBALANCE_FEE",
+            "regulation": "REGULATION_IMBALANCE_FEE",
+        }
+    )
+
+
+def load_esett_config(path: Path) -> EsettConfig:
+    if not Path(path).is_file():
+        return EsettConfig()
+    return EsettConfig.model_validate(yaml.safe_load(Path(path).read_text("utf-8")) or {})
+
+
 class AmvGate(BaseModel):
     """Coverage gate for using satellite winds as a second observation (design D10)."""
 

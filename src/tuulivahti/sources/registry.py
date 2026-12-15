@@ -14,12 +14,24 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from tuulivahti.config import ProjectPaths, load_amv_config, load_ecmwf_config, load_fmi_config
+from tuulivahti.config import (
+    ProjectPaths,
+    load_amv_config,
+    load_ecmwf_config,
+    load_esett_config,
+    load_fmi_config,
+)
 from tuulivahti.data.catalog import Catalog
 from tuulivahti.data.vectors import VectorStore
 from tuulivahti.sources.base import LicenceInfo, SourcePlugin
 from tuulivahti.sources.ecmwf import ECMWF_LICENCE, EcmwfClient, EcmwfPlugin, ecmwf_limiter
 from tuulivahti.sources.entsoe import ENTSOE_LICENCE, EntsoeClient, EntsoePlugin
+from tuulivahti.sources.esett import (
+    ESETT_LICENCE,
+    EsettClient,
+    EsettPlugin,
+    esett_limiter,
+)
 from tuulivahti.sources.eumetsat import EUMETSAT_LICENCE, EumdacClient, EumetsatPlugin
 from tuulivahti.sources.fingrid import FINGRID_LICENCE, FingridClient, FingridPlugin
 from tuulivahti.sources.fmi import FMI_LICENCE, FmiClient, FmiPlugin, fmi_limiter
@@ -78,6 +90,18 @@ def _fmi(
     )
 
 
+def _esett(
+    catalog: Catalog, env: Mapping[str, str], state_dir: Path, paths: ProjectPaths | None
+) -> SourcePlugin:
+    if paths is None:
+        raise LookupError("project paths are unknown (esett needs config/)")
+    cfg = load_esett_config(paths.config_dir / "esett.yaml")
+    return EsettPlugin(
+        catalog,
+        EsettClient(cfg, esett_limiter(state_dir, min_interval_s=cfg.min_interval_s)),
+    )
+
+
 def _eumetsat(
     catalog: Catalog, env: Mapping[str, str], state_dir: Path, paths: ProjectPaths | None
 ) -> SourcePlugin:
@@ -104,6 +128,7 @@ FACTORIES: dict[
     "entsoe": _entsoe,
     "ecmwf": _ecmwf,
     "fmi": _fmi,
+    "esett": _esett,
     "eumetsat": _eumetsat,
 }
 
@@ -114,6 +139,7 @@ LICENCES: dict[str, LicenceInfo] = {
     "entsoe": ENTSOE_LICENCE,
     "ecmwf": ECMWF_LICENCE,
     "fmi": FMI_LICENCE,
+    "esett": ESETT_LICENCE,
     "eumetsat": EUMETSAT_LICENCE,
 }
 
