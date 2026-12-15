@@ -62,7 +62,7 @@ def parse_iso(text: str) -> datetime:
 
 
 def _wfs_exception(xml: str) -> str | None:
-    match = re.search(r"<ows:ExceptionText>([^<]+)</ows:ExceptionText>", xml)
+    match = re.search(r"<(?:ows:)?ExceptionText>([^<]+)</(?:ows:)?ExceptionText>", xml)
     return match.group(1) if match else None
 
 
