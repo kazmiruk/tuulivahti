@@ -20,7 +20,7 @@
 
 ## 3. Markets extras
 - [x] 3.1 eSett Open Data (imbalance volumes, production, fees) with preliminary/final flag
-- [ ] 3.3 ENTSO-E unavailability; per-unit wind generation if available
+- [x] 3.3 ENTSO-E unavailability; per-unit wind generation if available (V7: no A73 wind units — not ingested)
 - [ ] 3.2 Nord Pool UMM (FI units), message versions — **last in M1** (after registry, eSett, FMI; outage-aware M4)
 
 ## 4. ERA5

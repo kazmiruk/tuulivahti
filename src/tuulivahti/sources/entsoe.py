@@ -20,9 +20,11 @@ docs/sources.md (ENTSO-E Transparency Platform).
 
 from __future__ import annotations
 
+import io
 import logging
 import time
 import xml.etree.ElementTree as ET
+import zipfile
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -34,6 +36,7 @@ import polars as pl
 
 from tuulivahti.data.asof import apply_issue_rule
 from tuulivahti.data.catalog import Catalog, CatalogEntry
+from tuulivahti.data.events import EVENT_ROW_ID, EVENT_SCHEMA
 from tuulivahti.data.schema import SERIES_SCHEMA, normalize_frame
 from tuulivahti.sources.base import (
     AuthenticationError,
@@ -61,6 +64,8 @@ WIND_KEYS: dict[str, tuple[str, bool]] = {
     "wind_fcst_entsoe_da": (PROCESS_DAY_AHEAD, False),
     "wind_fcst_entsoe_id": (PROCESS_INTRADAY, True),
 }
+UNAVAILABILITY_DOCS = frozenset({"A77", "A80"})
+BIDDING_ZONE_PARAM = "biddingZone_Domain"
 NS_URI = "urn:iec62325.351:tc57wg16:451-3:publicationdocument:7:3"
 RESOLUTIONS_S = {"PT15M": 900, "PT30M": 1800, "PT60M": 3600}
 WINDOW = timedelta(days=30)  # one request covers at most a month (keeps responses small)
@@ -139,6 +144,58 @@ class EntsoeClient:
         }
         return self._get_xml(params, label=f"A69/{process_type}")
 
+    def unavailability_payload(
+        self,
+        document_type: str,
+        start: datetime,
+        end: datetime,
+        *,
+        by_update_time: bool = False,
+        offset: int = 0,
+    ) -> bytes:
+        """ZIP archive of ``Unavailability_MarketDocument`` XML files (15.1, V19)."""
+        if document_type not in UNAVAILABILITY_DOCS:
+            raise ValueError(f"unsupported unavailability document type {document_type!r}")
+        params: dict[str, str | int] = {
+            "securityToken": self._token,
+            "documentType": document_type,
+            BIDDING_ZONE_PARAM: FI_BIDDING_ZONE,
+        }
+        if by_update_time:
+            params["periodStartUpdate"] = _stamp(start)
+            params["periodEndUpdate"] = _stamp(end)
+        else:
+            params["periodStart"] = _stamp(start)
+            params["periodEnd"] = _stamp(end)
+        if offset:
+            params["offset"] = offset
+        return self._get_bytes(params, label=f"unavail/{document_type}")
+
+    def unavailability_xmls(
+        self,
+        document_type: str,
+        start: datetime,
+        end: datetime,
+        *,
+        by_update_time: bool = False,
+    ) -> list[bytes]:
+        """All XML members for one query, following ``offset`` pagination (200-document cap)."""
+        out: list[bytes] = []
+        offset = 0
+        while offset <= 4800:
+            blob = self.unavailability_payload(
+                document_type, start, end, by_update_time=by_update_time, offset=offset
+            )
+            names = _zip_xml_names(blob)
+            if not names:
+                break
+            zf = zipfile.ZipFile(io.BytesIO(blob))
+            out.extend(zf.read(name) for name in names)
+            if len(names) < 200:
+                break
+            offset += 200
+        return out
+
     def day_ahead_xml(self, start: datetime, end: datetime) -> str:
         """Raw XML of the day-ahead prices for `[start, end)` (UTC)."""
         if start.tzinfo is None or end.tzinfo is None:
@@ -152,6 +209,32 @@ class EntsoeClient:
             "periodEnd": _stamp(end),
         }
         return self._get_xml(params, label="A44")
+
+    def _get_bytes(self, params: dict[str, str | int], *, label: str) -> bytes:
+        delay = self.backoff_s
+        for attempt in range(1, self.max_attempts + 1):
+            self.limiter.acquire()
+            log.info("request %s attempt=%d", label, attempt)
+            try:
+                response = self._http.get(self._base_url, params=params)
+            except httpx.TransportError as exc:
+                reason = f"network error ({type(exc).__name__})"  # no URL: it holds the token
+            else:
+                if response.status_code == 200:
+                    return response.content
+                if response.status_code in (401, 403):
+                    raise AuthenticationError(
+                        f"ENTSO-E rejected the token (HTTP {response.status_code})"
+                    )
+                if response.status_code != 429 and response.status_code < 500:
+                    raise SourceError(f"ENTSO-E {label}: HTTP {response.status_code}")
+                reason = f"HTTP {response.status_code}"
+            if attempt == self.max_attempts:
+                raise SourceUnavailable(f"ENTSO-E {label}: {reason} after {attempt} attempts")
+            log.warning("retry %s in %.0f s (%s, attempt %d)", label, delay, reason, attempt)
+            self._sleep(delay)
+            delay *= 2
+        raise AssertionError("unreachable")  # pragma: no cover
 
     def _get_xml(self, params: dict[str, str], *, label: str) -> str:
         delay = self.backoff_s
@@ -386,6 +469,119 @@ def _parse_utc(text: str) -> datetime:
     return datetime.strptime(text, "%Y-%m-%dT%H:%MZ").replace(tzinfo=UTC)
 
 
+def _parse_entsoe_instant(text: str) -> datetime:
+    cleaned = text.strip().replace("Z", "+00:00")
+    if len(cleaned) == 16 and cleaned[13] == ":":
+        cleaned += ":00"
+    return datetime.fromisoformat(cleaned).astimezone(UTC)
+
+
+def _zip_xml_names(blob: bytes) -> list[str]:
+    if not blob.startswith(b"PK"):
+        return []
+    return [n for n in zipfile.ZipFile(io.BytesIO(blob)).namelist() if n.endswith(".xml")]
+
+
+def _series_resource(series: ET.Element) -> tuple[str | None, str | None, str | None]:
+    mrid: str | None = None
+    name: str | None = None
+    psr: str | None = None
+    for el in series.iter():
+        tag = _localname(el.tag)
+        if tag.endswith("RegisteredResource.mRID") and el.text:
+            mrid = el.text.strip()
+        elif tag.endswith("RegisteredResource.name") and el.text:
+            name = el.text.strip()
+        elif tag.endswith("psrType") and el.text:
+            psr = el.text.strip()
+    return mrid, name, psr
+
+
+def _min_available_mw(series: ET.Element) -> float | None:
+    quantities: list[float] = []
+    for period in series.iter():
+        if _localname(period.tag) not in ("Available_Period", "Period"):
+            continue
+        for point in period.iter():
+            if _localname(point.tag) != "Point":
+                continue
+            q = _optional_text(point, "quantity")
+            if q is not None:
+                quantities.append(float(q))
+    return min(quantities) if quantities else None
+
+
+def _series_interval(series: ET.Element) -> tuple[datetime, datetime] | None:
+    date = _optional_text(series, "start_DateAndOrTime.date")
+    clock = _optional_text(series, "start_DateAndOrTime.time")
+    end_date = _optional_text(series, "end_DateAndOrTime.date")
+    end_clock = _optional_text(series, "end_DateAndOrTime.time")
+    if date and clock and end_date and end_clock:
+        start = _parse_entsoe_instant(f"{date}T{clock}")
+        end = _parse_entsoe_instant(f"{end_date}T{end_clock}")
+        return start, end
+    for period in series.iter():
+        if _localname(period.tag) not in ("Available_Period", "Period"):
+            continue
+        try:
+            begin = _parse_entsoe_instant(_child_text(period, "timeInterval", "start"))
+            stop = _parse_entsoe_instant(_child_text(period, "timeInterval", "end"))
+            return begin, stop
+        except SourceError:
+            continue
+    return None
+
+
+def parse_unavailability_document(
+    xml_bytes: bytes, entry: CatalogEntry, *, ingested_at: datetime
+) -> pl.DataFrame:
+    """One revision of an ENTSO-E unavailability document into event rows."""
+    root = ET.fromstring(xml_bytes)
+    if _localname(root.tag) != "Unavailability_MarketDocument":
+        raise SourceError("ENTSO-E unavailability: not an Unavailability_MarketDocument")
+    message_id = _child_text(root, "mRID")
+    revision = int(_child_text(root, "revisionNumber"))
+    published = _parse_entsoe_instant(_child_text(root, "createdDateTime"))
+    records: list[dict[str, object]] = []
+    for series in root.iter():
+        if _localname(series.tag) != "TimeSeries":
+            continue
+        resource, resource_name, psr_type = _series_resource(series)
+        if not resource:
+            raise SourceError(f"ENTSO-E unavailability {message_id!r}: missing resource mRID")
+        interval = _series_interval(series)
+        if interval is None:
+            continue
+        start, end = interval
+        value = _min_available_mw(series)
+        if value is None:
+            continue
+        business = _optional_text(series, "businessType") or ""
+        unit = _optional_text(series, "quantity_Measure_Unit.name") or entry.unit
+        records.append(
+            {
+                "key": entry.key,
+                "message_id": message_id,
+                "document_version": revision,
+                "published_at_utc": published,
+                "entity_id": resource,
+                "ts_start_utc": start,
+                "ts_end_utc": end,
+                "value": value,
+                "unit": unit,
+                "source": "entsoe",
+                "source_id": entry.source_id,
+                "business_type": business,
+                "psr_type": psr_type or "",
+                "resource_name": resource_name or "",
+                "ingested_at_utc": ingested_at,
+            }
+        )
+    if not records:
+        return pl.DataFrame(schema=EVENT_SCHEMA)
+    return pl.DataFrame(records, schema=EVENT_SCHEMA)
+
+
 ENTSOE_LICENCE = LicenceInfo(
     source="entsoe",
     licence="ENTSO-E Transparency Platform terms of use",
@@ -423,6 +619,8 @@ class EntsoePlugin:
     def fetch(self, key: str, start: datetime, end: datetime) -> pl.DataFrame:
         """Rows with `start <= ts_start_utc < end`, at the native resolution of the response."""
         entry = self._entry(key)
+        if entry.event:
+            raise SourceError(f"{key} is stored as versioned events; use `fetch_events` via update")
         if entry.snapshot:
             raise SnapshotOnly(f"{key} is an overwritten forecast: use snapshot()")
         if key in WIND_KEYS:
@@ -472,6 +670,30 @@ class EntsoePlugin:
             & (pl.col("ts_start_utc") < end.astimezone(UTC))
         )
         return apply_issue_rule(frame, entry, fetched_at=fetched_at)
+
+    def fetch_events(
+        self,
+        key: str,
+        start: datetime,
+        end: datetime,
+        *,
+        by_update_time: bool = False,
+    ) -> pl.DataFrame:
+        """ENTSO-E unavailability documents (catalogue ``event: true``, source_id A77 or A80)."""
+        entry = self._entry(key)
+        if not entry.event:
+            raise SourceError(f"{key} is not an event catalogue entry")
+        if entry.source_id not in UNAVAILABILITY_DOCS:
+            raise SourceError(f"unsupported unavailability source_id {entry.source_id!r}")
+        ingested_at = self._clock()
+        parts: list[pl.DataFrame] = []
+        for xml_bytes in self.client.unavailability_xmls(
+            entry.source_id, start, end, by_update_time=by_update_time
+        ):
+            parts.append(parse_unavailability_document(xml_bytes, entry, ingested_at=ingested_at))
+        if not parts:
+            return pl.DataFrame(schema=EVENT_SCHEMA)
+        return pl.concat(parts).unique(subset=EVENT_ROW_ID, keep="last")
 
     def snapshot(self, key: str) -> pl.DataFrame:
         entry = self._entry(key)

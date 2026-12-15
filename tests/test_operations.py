@@ -13,6 +13,7 @@ import pytest
 
 from conftest import utc
 from tuulivahti.config import IngestConfig
+from tuulivahti.data.events import EventStore
 from tuulivahti.data.asof import apply_issue_rule
 from tuulivahti.ops import (
     EXIT_BUDGET,
@@ -102,9 +103,11 @@ FINGRID_KEYS = ["wind_actual_15m", "wind_fcst_fg_da", "wind_fcst_fg_rt"]
 
 def update(catalog, store, plugins, tmp_path, now, **kwargs):
     state = UpdateState(tmp_path / "state" / "update.json")
+    event_store = EventStore(store.data_dir, catalog)
     return run_update(
         catalog,
         store,
+        event_store,
         plugins,
         state,
         CFG,
@@ -149,7 +152,16 @@ def test_snapshots_of_overwritten_forecasts__cadence_is_respected_when_run_every
     for step in range(7):  # runs at 0, 5, ..., 30 minutes (with 10 s jitter on the quarter hours)
         now = start + timedelta(minutes=5 * step, seconds=-10 if step in (3, 6) else 0)
         clockbox["now"] = now
-        run_update(catalog, store, plugins, state, CFG, now=now, keys=["wind_fcst_fg_rt"])
+        run_update(
+            catalog,
+            store,
+            EventStore(store.data_dir, catalog),
+            plugins,
+            state,
+            CFG,
+            now=now,
+            keys=["wind_fcst_fg_rt"],
+        )
     snapshots = [c for c in plugin.calls if c[0] == "snapshot"]
     assert len(snapshots) == 3  # 08:00, 08:15, 08:30 - not every 5 minutes, not skipped by jitter
 
@@ -263,9 +275,11 @@ def test_data_ingestion__unknown_key_names_the_key(catalog, store, plugins, tmp_
 
 
 def backfill(catalog, store, plugins, tmp_path, **kwargs):
+    event_store = EventStore(store.data_dir, catalog)
     return run_backfill(
         catalog,
         store,
+        event_store,
         plugins,
         Checkpoints(tmp_path / "state" / "cp"),
         start=kwargs.pop("start", date(2026, 11, 1)),

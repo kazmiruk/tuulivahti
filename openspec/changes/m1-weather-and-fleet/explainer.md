@@ -119,9 +119,11 @@ flowchart LR
 
 - **ECMWF / VM (2026-12-15):** cropped grid snapshots and cluster points are collected by `vahti ecmwf poll` on a **systemd timer** on the VM (`deploy/vm/vahti-ecmwf-poll.timer`, every 10 min, `Persistent=true`). Same public objects as the `ecmwf-opendata` client; we use the GCS mirror (`config/ecmwf.yaml`, V3). Partial runs resume on the next tick; cache capped in `config/ecmwf_grid.yaml`. Long spikes (e.g. V16 over 24 h) use `vahti-spike-v16-day.service` on the VM only — not a laptop left on overnight.
 
-- **FMI (2026-12-15):** `fmi` source plugin via WFS (`httpx`, no GPL client): **12** AWS in `config/fmi.yaml`, keys `fmi_ws_10m` … `fmi_t2m` on `vahti update`; soundings in ≤48 h chunks (`fmi_sounding_*`, 100–200 m); MEPS Harmonie surface snapshot `fmi_meps_ws_10m` at ECMWF cluster points.
+- **FMI (2026-12-15):** `fmi` source plugin via WFS (`httpx`, no GPL client): **12** AWS in `config/fmi.yaml` (airport AWS where old `fmisid` values were invalid — Kajaani/Jyväskylä/Rovaniemi/Vaasa/Kuopio lentoasema, Dec 2025), keys `fmi_ws_10m` … `fmi_t2m` on `vahti update`; backfill chunks **7 days**; soundings in ≤48 h chunks (`fmi_sounding_*`, 100–200 m); MEPS Harmonie surface snapshot `fmi_meps_ws_10m` at ECMWF cluster points.
 
 - **eSett (2026-12-15):** `esett` plugin (no key) pulls EXP13 imbalance volumes, EXP16 aggregated production (wind and total), and EXP05 fee steps for FI (`config/esett.yaml`, MBA `10YFI_1________U`). Catalogue keys use `forecast: true` and `issue_rule: source_issue_time` so each revision has its own `issued_at_utc`; `apply_esett_versions` stamps the first value as `quality_flag=preliminary` and keeps a separate row when a later fetch changes the number (`final`). Picked up automatically by `vahti update` (24 h overlap catches late revisions).
+
+- **ENTSO-E unavailability (2026-12-15):** `entsoe_unavail_a77` / `entsoe_unavail_a80` in the **events** store (`data/raw/events/`): each XML revision keeps `message_id`, `document_version`, and `published_at_utc`; value = minimum **available** MW in the document’s curve. API uses `biddingZone_Domain` (not `in_Domain`) and returns a ZIP (V20). Updates poll `periodStartUpdate` after the first backfill. **A73 per-unit wind actuals:** still absent for FI (V7) — not catalogued.
 
 ## Glossary
 

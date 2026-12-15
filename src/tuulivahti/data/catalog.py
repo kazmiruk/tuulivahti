@@ -71,6 +71,10 @@ class CatalogEntry(BaseModel):
         description="Computed by this project from other series (no source to fetch from); "
         "update and backfill skip it",
     )
+    event: bool = Field(
+        default=False,
+        description="Versioned outage or market message (events store, not time-series schema)",
+    )
     backfill_chunk_days: int | None = Field(
         default=None,
         gt=0,
@@ -96,6 +100,13 @@ class CatalogEntry(BaseModel):
             raise ValueError("snapshot series must use issue_rule: fetch_time")
         if not forecast and value is not None:
             raise ValueError("only forecast series have an issue time; remove issue_rule")
+        return value
+
+    @field_validator("event")
+    @classmethod
+    def _event_not_forecast(cls, value: bool, info: ValidationInfo) -> bool:
+        if value and (info.data.get("forecast") or info.data.get("snapshot")):
+            raise ValueError("event keys cannot be forecast or snapshot series")
         return value
 
     @field_validator("snapshot_horizon_s")

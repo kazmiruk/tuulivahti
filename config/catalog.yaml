@@ -335,6 +335,27 @@ series:
     issue_rule: source_issue_time
     description: "eSett Imbalance Fee level (step function expanded to 15 min slots)"
 
+  # --- ENTSO-E unavailability (M1 task 3.3): versioned outage documents, events store --------
+  - key: entsoe_unavail_a77
+    source: entsoe
+    source_id: A77
+    unit: MAW
+    resolution_s: 3600
+    backfill_start: 2024-01-01
+    backfill_chunk_days: 31
+    event: true
+    description: "ENTSO-E 15.1.C&D production unit unavailability (min available MW per version)"
+
+  - key: entsoe_unavail_a80
+    source: entsoe
+    source_id: A80
+    unit: MAW
+    resolution_s: 3600
+    backfill_start: 2024-01-01
+    backfill_chunk_days: 31
+    event: true
+    description: "ENTSO-E 15.1.A&B generation unit unavailability (min available MW per version)"
+
   # --- FMI Open Data (M1): station weather, soundings (hub band), MEPS surface snapshot --------
   - key: fmi_ws_10m
     source: fmi

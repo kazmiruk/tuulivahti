@@ -11,13 +11,13 @@ meps_bbox: "19,59,32,70"
 stations:
   - {id: kemi_ajos, fmisid: 101846, cluster: kemi_tornio}
   - {id: oulu, fmisid: 101785, cluster: oulu_ii}
-  - {id: kajaani, fmisid: 101664, cluster: kainuu}
-  - {id: jyvaskyla, fmisid: 101440, cluster: central_finland}
+  - {id: kajaani, fmisid: 101725, cluster: kainuu}
+  - {id: jyvaskyla, fmisid: 137208, cluster: central_finland}
   - {id: jokioinen, fmisid: 101660, cluster: satakunta}
   - {id: sodankyla, fmisid: 101247, cluster: lapland}
-  - {id: rovaniemi, fmisid: 101855, cluster: lapland}
-  - {id: vaasa, fmisid: 101702, cluster: ostrobothnia_south}
+  - {id: rovaniemi, fmisid: 137190, cluster: lapland}
+  - {id: vaasa, fmisid: 101462, cluster: ostrobothnia_south}
   - {id: pohjois_pohjanmaa, fmisid: 101783, cluster: kalajoki}
-  - {id: kuopio, fmisid: 101411, cluster: kainuu}
+  - {id: kuopio, fmisid: 101570, cluster: kainuu}
   - {id: uto, fmisid: 100968, cluster: southwest}
   - {id: hanko, fmisid: 101061, cluster: south_coast}

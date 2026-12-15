@@ -42,7 +42,7 @@ Market regime dates: aFRR energy market from 12 June 2024; mFRR energy activatio
 
 - Token on request; FI bidding zone EIC `10YFI-1--------U`. Plugin uses `httpx` and the standard XML parser (no `entsoe-py`, no pandas); the token is a query parameter, so the httpx request log is kept at WARNING.
 - Day-ahead prices (A44, V8, checked 2026-12-02): `PT60M` up to delivery 30 Sep 2025, `PT15M` from 1 Oct 2025 (UTC intervals). Positions are 1-based; the curve type is A03 (variable sized block): an omitted position repeats the previous price, so the plugin fills it (V8). Errors: `Acknowledgement_MarketDocument` (code 999 = no data). Series `da_price_fi`, unit EUR/MWh.
-- Day-ahead price (A44, switch to 15-min resolution: V8). Wind generation forecast 14.1.D (A69, wind onshore B19): day-ahead process A01 (`wind_fcst_entsoe_da`, 15 min, MAW); intraday process A40 snapshotted (`wind_fcst_entsoe_id`, V14). Actual generation per unit 16.1.A (only units ≥100 MW; FI wind availability: V7); unavailability 15.1.
+- Day-ahead price (A44, switch to 15-min resolution: V8). Wind generation forecast 14.1.D (A69, wind onshore B19): day-ahead process A01 (`wind_fcst_entsoe_da`, 15 min, MAW); intraday process A40 snapshotted (`wind_fcst_entsoe_id`, V14). Actual generation per unit 16.1.A (A73): **no FI wind units** in probes (V7). Unavailability 15.1: `biddingZone_Domain`, document types **A77** (production units) and **A80** (generation units); HTTP 200 returns a **ZIP** of `Unavailability_MarketDocument` XML (V20). Keys `entsoe_unavail_a77` / `entsoe_unavail_a80` in the events store (`data/raw/events/`), each `(message_id, revision)` kept with `published_at_utc`.
 
 ## eSett Open Data
 
