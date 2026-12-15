@@ -342,7 +342,7 @@ series:
     unit: m/s
     resolution_s: 600
     backfill_start: 2024-01-01
-    backfill_chunk_days: 14
+    backfill_chunk_days: 7
     description: "FMI AWS 10 min mean wind speed"
 
   - key: fmi_wd_10m
@@ -351,6 +351,7 @@ series:
     unit: deg
     resolution_s: 600
     backfill_start: 2024-01-01
+    backfill_chunk_days: 7
     description: "FMI AWS 10 min mean wind direction"
 
   - key: fmi_wg_10m
@@ -359,6 +360,7 @@ series:
     unit: m/s
     resolution_s: 600
     backfill_start: 2024-01-01
+    backfill_chunk_days: 7
     description: "FMI AWS 10 min wind gust"
 
   - key: fmi_t2m
@@ -367,6 +369,7 @@ series:
     unit: degC
     resolution_s: 600
     backfill_start: 2024-01-01
+    backfill_chunk_days: 7
     description: "FMI AWS air temperature"
 
   - key: fmi_sounding_wsp
