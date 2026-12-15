@@ -361,6 +361,7 @@ def test_fingrid_client__shipped_catalogue_has_every_m0_series():
         "wind_fcst_fg_rt",
         "consumption_fcst_rt",
         "wind_fcst_entsoe_id",
+        "fmi_meps_ws_10m",
     }
     # no snapshot series may use an unsafe chunked history fetch: horizon is declared
     assert shipped.get("wind_fcst_fg_rt").snapshot_horizon_s == 259_200

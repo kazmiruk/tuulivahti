@@ -18,14 +18,17 @@ from tuulivahti.config import (
     ProjectPaths,
     load_amv_config,
     load_ecmwf_config,
+    load_era5_config,
     load_esett_config,
     load_fmi_config,
 )
 from tuulivahti.data.catalog import Catalog
 from tuulivahti.data.vectors import VectorStore
+from tuulivahti.registry.parks import RegistrySnapshotMissing, latest_wind_parks
 from tuulivahti.sources.base import LicenceInfo, SourcePlugin
 from tuulivahti.sources.ecmwf import ECMWF_LICENCE, EcmwfClient, EcmwfPlugin, ecmwf_limiter
 from tuulivahti.sources.entsoe import ENTSOE_LICENCE, EntsoeClient, EntsoePlugin
+from tuulivahti.sources.era5 import CDS_LICENCE, Era5Plugin, cds_client_from_env
 from tuulivahti.sources.esett import (
     ESETT_LICENCE,
     EsettClient,
@@ -90,6 +93,20 @@ def _fmi(
     )
 
 
+def _cds(
+    catalog: Catalog, env: Mapping[str, str], state_dir: Path, paths: ProjectPaths | None
+) -> SourcePlugin:
+    if paths is None:
+        raise LookupError("project paths are unknown (cds needs config/ and the cache directory)")
+    try:
+        parks = latest_wind_parks(paths.data_dir / "registry")
+    except RegistrySnapshotMissing as exc:
+        raise LookupError(f"{exc}; run `vahti registry build`") from exc
+    cfg = load_era5_config(paths.config_dir / "era5.yaml")
+    client = cds_client_from_env(env, paths.cache_dir)
+    return Era5Plugin(catalog, client, cfg, parks)
+
+
 def _esett(
     catalog: Catalog, env: Mapping[str, str], state_dir: Path, paths: ProjectPaths | None
 ) -> SourcePlugin:
@@ -128,6 +145,7 @@ FACTORIES: dict[
     "entsoe": _entsoe,
     "ecmwf": _ecmwf,
     "fmi": _fmi,
+    "cds": _cds,
     "esett": _esett,
     "eumetsat": _eumetsat,
 }
@@ -139,6 +157,7 @@ LICENCES: dict[str, LicenceInfo] = {
     "entsoe": ENTSOE_LICENCE,
     "ecmwf": ECMWF_LICENCE,
     "fmi": FMI_LICENCE,
+    "cds": CDS_LICENCE,
     "esett": ESETT_LICENCE,
     "eumetsat": EUMETSAT_LICENCE,
 }

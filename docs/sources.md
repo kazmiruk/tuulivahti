@@ -91,7 +91,10 @@ Market regime dates: aFRR energy market from 12 June 2024; mFRR energy activatio
 
 ## Copernicus ERA5
 
-- CDS API, registration; 10 m and 100 m wind; reanalysis, flagged not as-of.
+- [CDS API](https://cds.climate.copernicus.eu/) (`CDSAPI_URL`, `CDSAPI_KEY` in `.env`); dataset `reanalysis-era5-single-levels`.
+- 10 m and 100 m wind components over the extended Finland box; bilinear sample at each registry `park_id` (run `vahti registry build` first).
+- Hourly rows, keys `era5_wind10` and `era5_wind100`, catalogue flag `not_as_of: true` (excluded from cutoff tables; pretraining only).
+- History via `vahti backfill --key era5_wind10` (not the update timer — reanalysis is not live).
 
 ## Natural Earth (figures only)
 

@@ -1,0 +1,9 @@
+# Copernicus ERA5 single levels at registry park locations (M1, not as-of).
+# Licence: Copernicus; see docs/sources.md.
+#
+# area          CDS area order: North, West, South, East (degrees). Matches the extended Finland
+#               input box in openspec/changes/m1-weather-and-fleet/design.md (D2).
+# chunk_days    Maximum days per CDS retrieve (hourly fields; keep requests moderate).
+version: 1
+area: [71, 10, 57, 35]
+chunk_days: 31

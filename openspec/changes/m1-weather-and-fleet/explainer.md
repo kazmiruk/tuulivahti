@@ -125,6 +125,8 @@ flowchart LR
 
 - **ENTSO-E unavailability (2026-12-15):** `entsoe_unavail_a77` / `entsoe_unavail_a80` in the **events** store (`data/raw/events/`): each XML revision keeps `message_id`, `document_version`, and `published_at_utc`; value = minimum **available** MW in the document’s curve. API uses `biddingZone_Domain` (not `in_Domain`) and returns a ZIP (V20). Updates poll `periodStartUpdate` after the first backfill. **A73 per-unit wind actuals:** still absent for FI (V7) — not catalogued.
 
+- **ERA5 (2026-12-15):** `cds` plugin (`cdsapi`, `CDSAPI_KEY`): keys `era5_wind10` / `era5_wind100`, hourly wind speed at each geocoded `park_id` from the latest registry snapshot, Finland box in `config/era5.yaml`, `not_as_of: true`. `vahti update` skips `not_as_of` series; history via `vahti backfill` from 2018-01-01 (monthly CDS chunks, GRIB cached under `cache/era5/`).
+
 ## Glossary
 
 - **Base time / step** — model start time / forecast hour from it.

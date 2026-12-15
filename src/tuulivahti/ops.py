@@ -195,6 +195,10 @@ def run_update(
         if entry.source in stopped:
             outcome.status, outcome.detail = "budget", stopped[entry.source]
             continue
+        if entry.not_as_of:
+            outcome.status = "skipped"
+            outcome.detail = "not_as_of series: run backfill only"
+            continue
         if not force and not _is_due(entry, state.last_success(entry.key), now, cfg):
             outcome.status = "not_due"
             continue

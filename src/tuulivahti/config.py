@@ -216,6 +216,22 @@ def load_esett_config(path: Path) -> EsettConfig:
     return EsettConfig.model_validate(yaml.safe_load(Path(path).read_text("utf-8")) or {})
 
 
+class Era5Config(BaseModel):
+    """Settings from ``config/era5.yaml`` (CDS area and retrieve chunk size)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    version: int = 1
+    area: list[float] = Field(default=[71, 10, 57, 35], min_length=4, max_length=4)
+    chunk_days: int = Field(default=31, ge=1, le=62)
+
+
+def load_era5_config(path: Path) -> Era5Config:
+    if not Path(path).is_file():
+        return Era5Config()
+    return Era5Config.model_validate(yaml.safe_load(Path(path).read_text("utf-8")) or {})
+
+
 class AmvGate(BaseModel):
     """Coverage gate for using satellite winds as a second observation (design D10)."""
 

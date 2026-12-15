@@ -24,7 +24,7 @@
 - [ ] 3.2 Nord Pool UMM (FI units), message versions — **last in M1** (after registry, eSett, FMI; outage-aware M4)
 
 ## 4. ERA5
-- [ ] 4.1 CDS plugin for 10 m and 100 m wind at park locations since 2018, flagged `not_as_of`
+- [x] 4.1 CDS plugin for 10 m and 100 m wind at park locations since 2018, flagged `not_as_of`
 
 ## 5. Registry and clusters
 - [x] 5.1 Energy Authority parser; Suomen Uusiutuvat parser

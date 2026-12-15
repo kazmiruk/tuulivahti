@@ -12,7 +12,7 @@ from typer.testing import CliRunner
 
 from tuulivahti.cli import app
 from tuulivahti.config import resolve_paths
-from tuulivahti.data.project import init_project
+from tuulivahti.data.project import DEFAULT_FILES, init_project
 
 runner = CliRunner()
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -24,7 +24,7 @@ def test_init__creates_layout(tmp_path):
         assert (tmp_path / name).is_dir()
     assert (tmp_path / ".env.example").is_file()
     assert (tmp_path / "config" / "catalog.yaml").is_file()
-    assert len(result.created) == 13
+    assert len(result.created) == 4 + len(DEFAULT_FILES)
     assert result.existing == []
 
 
@@ -34,7 +34,7 @@ def test_init__is_idempotent_and_never_overwrites(tmp_path):
     second = init_project(tmp_path)
     assert (tmp_path / ".env.example").read_text() == "MY_OWN=1\n"
     assert second.created == []
-    assert len(second.existing) == 13
+    assert len(second.existing) == 4 + len(DEFAULT_FILES)
     assert (tmp_path / ".env.example") in first.existing
 
 

@@ -8,6 +8,7 @@ Reference: openspec/changes/m1-weather-and-fleet/explainer.md and docs/sources.m
 from tuulivahti.registry.build import RegistryBuildResult, build_registry_snapshot
 from tuulivahti.registry.energiavirasto import parse_energiavirasto_wind
 from tuulivahti.registry.match import RegistryMatchReport, merge_registry_sources
+from tuulivahti.registry.parks import RegistrySnapshotMissing, geocoded_parks, latest_wind_parks
 from tuulivahti.registry.uusiutuvat import parse_uusiutuvat_operating
 
 __all__ = [
@@ -17,4 +18,7 @@ __all__ = [
     "merge_registry_sources",
     "parse_energiavirasto_wind",
     "parse_uusiutuvat_operating",
+    "RegistrySnapshotMissing",
+    "geocoded_parks",
+    "latest_wind_parks",
 ]

@@ -356,6 +356,27 @@ series:
     event: true
     description: "ENTSO-E 15.1.A&B generation unit unavailability (min available MW per version)"
 
+  # --- Copernicus ERA5 (M1): park-level reanalysis wind, not as-of ----------------------------
+  - key: era5_wind10
+    source: cds
+    source_id: era5
+    unit: m/s
+    resolution_s: 3600
+    backfill_start: 2018-01-01
+    backfill_chunk_days: 31
+    not_as_of: true
+    description: "ERA5 10 m wind speed at registry park locations (pretraining only)"
+
+  - key: era5_wind100
+    source: cds
+    source_id: era5
+    unit: m/s
+    resolution_s: 3600
+    backfill_start: 2018-01-01
+    backfill_chunk_days: 31
+    not_as_of: true
+    description: "ERA5 100 m wind speed at registry park locations (pretraining only)"
+
   # --- FMI Open Data (M1): station weather, soundings (hub band), MEPS surface snapshot --------
   - key: fmi_ws_10m
     source: fmi
