@@ -58,11 +58,14 @@ See `design.md` D1–D7. The human must confirm the **minimum €/MW/year** gain
 
 ## Results
 
-*(Measured numbers filled in during implementation; hold-out read last.)*
+### Step 0 spikes (2026-12-18, store from VM)
+
+**V27.** Collector-era Fingrid 15 min series appear **~3 h** after quarter end (median ingest lag), p95 **~5.5–6 h**; conservative modelling cutoff **6 h** after `end(Q)`. Day-ahead price and FG-DA: known from auction/issue rules at cycle T. eSett volumes **not in store** — assumed **45 min** lag until backfill (**needs your confirmation**).
+
+**V28.** Over 53 k quarters (2024-06 .. 2025-12): direction skew **short (−1)** ~59 %; spread `P_imb − P_da` **negative** ~61 %. **Persistence of direction is below the base rate** (58 % accuracy at 15 min vs 59.5 % mode) — a weak naive policy on this history.
+
+**V29.** Public rules require BRP agreements, **split metering** for batteries, and **no within-period netting** of charge/discharge; **≥1 MW** needs production plans to discharge. **Deliberate imbalance arbitrage** and the **2026-06-01 pricing change** are **not verified** — see `spikes/v29_battery_rules.md`.
 
 | Item | Status |
 |------|--------|
-| V27 lags | pending |
-| V28 base rates / naive skill | pending |
-| V29 rules | pending |
-| Model vs naive €/MW/year | pending |
+| Model vs naive €/MW/year | pending (Section 3–4) |

@@ -4,9 +4,9 @@
 
 ## 0. Verification spikes (CHECKPOINT — stop after reporting)
 
-- [ ] 0.1 **V27** Publication lags: `spikes/v27_publication_lags.py` measures availability of each listed series relative to `end(Q)` from store timestamps; record in `docs/verification.md`; conservative defaults for unknowns; ask human where needed.
-- [ ] 0.2 **V28** Base rates and naive skill: `spikes/v28_imbalance_base_rates.py` — direction and spread-sign distributions by month/hour/regime; persistence skill at 15/30/60/120 min; record in `docs/verification.md`.
-- [ ] 0.3 **V29** Rules check: `spikes/v29_battery_rules.md` or script with citations to Fingrid/eSett documents; open questions in explainer; no legal conclusion assumed.
+- [x] 0.1 **V27** Publication lags: `spikes/v27_publication_lags.py` measures availability of each listed series relative to `end(Q)` from store timestamps; record in `docs/verification.md`; conservative defaults for unknowns; ask human where needed.
+- [x] 0.2 **V28** Base rates and naive skill: `spikes/v28_imbalance_base_rates.py` — direction and spread-sign distributions by month/hour/regime; persistence skill at 15/30/60/120 min; record in `docs/verification.md`.
+- [x] 0.3 **V29** Rules check: `spikes/v29_battery_rules.md` or script with citations to Fingrid/eSett documents; open questions in explainer; no legal conclusion assumed.
 - [ ] 0.4 Review spike outcomes with human; update design/explainer if scope shifts.
 
 ## 1. Configuration and lag table

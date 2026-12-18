@@ -40,7 +40,7 @@ Stratify reports by:
 
 - Calendar month and hour of **Q** (Helsinki for labels only; storage stays UTC).
 - **mFRR energy market:** before vs from **2025-03-04** (`docs/sources.md`).
-- **Imbalance pricing change:** before vs from **2026-06-01** (user-specified; confirm in V28 from Fingrid/eSett publications — if unconfirmed, flag as assumption in the explainer).
+- **Imbalance pricing change:** before vs from **2026-06-01** (user-specified; **V28 has no quarters in `pricing_2026_06_on` yet** — confirm date in V29 follow-up from Fingrid notices).
 
 Optional: eSett preliminary vs final only for descriptive tables, not as features at **T** unless issue time supports as-of use.
 
