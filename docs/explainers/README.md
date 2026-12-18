@@ -25,3 +25,4 @@ Rules (from the project schema `spec-driven-explained`):
 | 05 | m5-fingrid-benchmark | M5 — benchmark against Fingrid and report | planned | `openspec/changes/m5-fingrid-benchmark/explainer.md` |
 | 06 | m6-demo-prototype | M6 — demo prototype: hub-height wind, Kalman correction, euros, API and UI | proposed | `06-m6-demo-prototype.md` (sync with `openspec/changes/m6-demo-prototype/explainer.md`) |
 | 07 | m7-horizon-models | M7 — horizon models: one combination per lead, judged against the best open forecast | archived | `07-m7-horizon-models.md` |
+| 08 | m8-imbalance-direction | M8 — imbalance direction and virtual-battery research | in progress | `openspec/changes/m8-imbalance-direction/explainer.md` |

@@ -56,6 +56,12 @@ See `design.md` D1–D7. The human must confirm the **minimum €/MW/year** gain
 - **Short history:** calculated imbalance from 25.6.2025; mFRR energy market from 4.3.2025 (`docs/sources.md`).
 - **Hold-out length:** two months cannot prove rare regimes; report intervals honestly as "not distinguishable" when they include zero.
 
+## What it enables next
+
+- A **documented yes/no** on lag-respecting open-data sign models for a small imbalance-only battery, without building a trading stack.
+- **Lag defaults** (V27) and regime slices for any later feature that needs as-of market and wind inputs at 15–120 min.
+- Input to roadmap priority: if sign models stay **not distinguishable**, effort stays on wind-volume nowcasting (M5–M7); if a future regime passes the euro criterion, a separate product change could explore live policies (still subject to V29).
+
 ## Results
 
 ### Step 0 spikes (2026-12-18, store from VM)
@@ -68,4 +74,40 @@ See `design.md` D1–D7. The human must confirm the **minimum €/MW/year** gain
 
 | Item | Status |
 |------|--------|
-| Model vs naive €/MW/year | pending (Section 3–4) |
+| Model vs naive €/MW/year | **not distinguishable** on test months (2026-12-18 replay) |
+
+### Full replay (2026-12-18, ~67k quarters 2024-06–2026-12)
+
+Rolling monthly origin, 6-month minimum train, hold-out **2025-11** and **2025-12** (4 590 quarters each lead). FG-RT missing before ~2026-12 is filled from FG-DA; calculated imbalance before 2025-06 is zero-filled (heuristic weak). Blend feature only where replay parquet has rows.
+
+**Spread sign (test months, lead 15 min).** HGB accuracy **0.627** vs climatology **0.619** and spread persistence **0.569**; base rate **0.484**. Logistic log loss **0.799** beats HGB **0.915** on the long test window.
+
+**Spread sign (hold-out, lead 15 min).** HGB **0.695** vs persistence **0.652**; climatology **0.663** (mode class skewed: base rate **0.715**). HGB ablation on hold-out: market **0.641** → wind **0.688** → full **0.695**.
+
+**Direction** follows the same pattern: small lift on test, ~3–5 pp on hold-out over persistence; calc-imb sign remains well below base rate (~0.35 accuracy).
+
+**Virtual 1 MW / 1 MWh battery (imbalance-only).** All realistic policies show **negative** €/MW/year on test (fees + degradation; wrong-way trades). HGB **−10 441** vs heuristic **−28 384** or persistence **−32 936** (lead 15, test) — model **cuts losses** but does not reach profitability. Perfect-foresight oracle **+52 931** on test shows headroom if sign were known.
+
+**Success criterion (≥1 500 €/MW/year vs best naive, bootstrap > 0 on test).** Mean HGB−naive gap on test is positive (e.g. **+14 150 €/MW/year** at 15 min) but **day-bootstrap 95 % interval crosses zero** → formal verdict **not distinguishable from naive**. Hold-out months look better in gap terms but are only two calendar months and cannot carry the criterion alone.
+
+**Conclusion.** Open data carries **modest** lag-respecting signal for spread/direction in recent regimes, and wind features help on hold-out ablation, but on the long test history the approach **does not yet prove** a deployable imbalance-only battery edge under the pre-registered euro test.
+
+### Follow-up (2026-12-18): regimes, thresholds, sensitivity, VM eSett
+
+**`calc_imbalance_era` slice** (non-zero calc imbalance, from 2025-06-25): ~32k test quarters. Spread sign at 15 min: logistic **0.651** accuracy vs HGB **0.632** (test); `sign(calc)` **0.417** — calc helps vs zero-filled history but does not beat climatology. **`hgb_thresh`** (probability threshold tuned on train): on this slice test battery **−1 437 €/MW/year** vs hard **HGB −10 4k** on full history — less trading, smaller losses; gap vs naive often passes bootstrap on test but **absolute €/MW/year stays negative**.
+
+**`fg_rt_snapshot_era`** (from 2026-12-02, real FG-RT only): **no scored months** locally — fewer than six train months before hold-out in snapshot era; report section omitted until VM/local store has longer FG-RT history.
+
+**Sensitivity** (lead 15, pooled test, `hgb_thresh`): fee ×0.5–1.5 and degradation 0–20 €/MWh move net result by **~3–4 k €/MW/year**; all grid points **remain negative** on `calc_imbalance_era`.
+
+**VM eSett backfill** (`spikes/m8_vm_followup.sh`): `esett_imbalance_mwh` **424 rows** from **2026-11-06** onward (earlier windows empty — check M1 catalogue/plugin on VM deploy); `esett_fee_imbalance` OK. Re-pull `data/` and re-run **V27** after deploy. FG-RT cannot be backfilled (snapshots only from collector start).
+
+## Glossary
+
+| Term | Meaning |
+| --- | --- |
+| Spread sign | Sign of `P_imb − P_da` at delivery quarter **Q** (−1, 0, +1). |
+| Dominating direction | Fingrid mFRR dominating direction at **Q** (market stress sign). |
+| Virtual battery | Counterfactual 1 MW storage with imbalance-only settlement in replay. |
+| Best naive | Better of persistence-direction and calculated-imbalance heuristic per period. |
+| `hgb_thresh` | Model policy that trades only when class probability exceeds a threshold tuned on train months. |

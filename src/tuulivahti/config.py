@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Mapping
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import yaml
@@ -456,6 +456,107 @@ def load_settle_config(path: Path) -> SettleConfig:
     if not Path(path).is_file():
         return SettleConfig()
     return SettleConfig.model_validate(yaml.safe_load(Path(path).read_text("utf-8")) or {})
+
+
+class BatteryVariant(BaseModel):
+    """Named storage size variant for the virtual battery backtest."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    energy_mwh: float = Field(gt=0)
+
+
+class BatteryConfig(BaseModel):
+    """Virtual battery defaults (`config/imbalance.yaml`)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    power_mw: float = Field(default=1.0, gt=0)
+    energy_mwh: float = Field(default=1.0, gt=0)
+    efficiency: float = Field(default=0.88, gt=0, le=1)
+    soc_min_frac: float = Field(default=0.10, ge=0, lt=1)
+    soc_max_frac: float = Field(default=0.90, gt=0, le=1)
+    degradation_eur_per_mwh: float = Field(default=10.0, ge=0)
+    variants: list[BatteryVariant] = Field(default_factory=lambda: [BatteryVariant(energy_mwh=2.0)])
+
+
+class LagConfig(BaseModel):
+    """Publication lags in seconds after interval end (V27)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    fingrid_15m: int = Field(default=21_600, ge=0)
+    calculated_imbalance_1m: int = Field(default=21_600, ge=0)
+    wind_actual_15m: int = Field(default=1320, ge=0)
+    wind_actual_3m: int = Field(default=360, ge=0)
+    da_auction: int = Field(default=0, ge=0)
+    esett_15m: int = Field(default=2700, ge=0)
+
+
+class EvaluationRegime(BaseModel):
+    """Optional row filter for extra report slices (`config/imbalance.yaml`)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    key: str
+    label: str = ""
+    target_start_utc_from: datetime | None = None
+    require_fg_rt_snapshot: bool = False
+    require_nonzero_calc_imb: bool = False
+
+
+class ImbalanceConfig(BaseModel):
+    """Settings from `config/imbalance.yaml` (M8 research)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    version: int = 1
+    leads_min: list[int] = Field(default_factory=lambda: [15, 30, 60, 120])
+    interval_min: int = Field(default=15, gt=0)
+    train_months: int = Field(default=6, ge=1)
+    holdout_months: int = Field(default=2, ge=0)
+    min_rows: int = Field(default=500, ge=1)
+    lags_s: LagConfig = LagConfig()
+    criterion_min_gain_eur_per_mw_year: float = Field(default=1500.0)
+    battery: BatteryConfig = BatteryConfig()
+    spread_bucket_eur_per_mwh: list[float] = Field(default_factory=lambda: [10.0, 40.0])
+    policy_threshold_grid: list[float] = Field(default_factory=lambda: [0.45, 0.5, 0.55, 0.6, 0.65])
+    replay_filter_quality: str = "replay"
+    sensitivity_fee_multipliers: list[float] = Field(default_factory=lambda: [0.5, 1.0, 1.5])
+    sensitivity_degradation_eur_per_mwh: list[float] = Field(
+        default_factory=lambda: [0.0, 10.0, 20.0]
+    )
+    evaluation_regimes: list[EvaluationRegime] = Field(
+        default_factory=lambda: [
+            EvaluationRegime(key="full", label="Full history"),
+            EvaluationRegime(
+                key="calc_imbalance_era",
+                label="Calculated imbalance (from 2025-06-25 UTC)",
+                target_start_utc_from=datetime(2025, 6, 25, tzinfo=UTC),
+                require_nonzero_calc_imb=True,
+            ),
+            EvaluationRegime(
+                key="fg_rt_snapshot_era",
+                label="FG-RT snapshots (from 2026-12-02 UTC)",
+                target_start_utc_from=datetime(2026, 12, 2, tzinfo=UTC),
+                require_fg_rt_snapshot=True,
+            ),
+        ]
+    )
+
+    @model_validator(mode="after")
+    def _consistent(self) -> ImbalanceConfig:
+        if not self.leads_min or any(lead <= 0 for lead in self.leads_min):
+            raise ValueError("leads_min must be positive")
+        if len(self.spread_bucket_eur_per_mwh) != 2:
+            raise ValueError("spread_bucket_eur_per_mwh needs exactly two edges")
+        return self
+
+
+def load_imbalance_config(path: Path) -> ImbalanceConfig:
+    if not Path(path).is_file():
+        return ImbalanceConfig()
+    return ImbalanceConfig.model_validate(yaml.safe_load(Path(path).read_text("utf-8")) or {})
 
 
 class RegistryConfig(BaseModel):

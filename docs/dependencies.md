@@ -43,6 +43,7 @@ Private repository today does not relax these rules: the code is planned to be s
 | uvicorn | BSD-3-Clause | allowed (serves the API on 127.0.0.1) |
 | uPlot | MIT | allowed (charting library, vendored under `src/tuulivahti/web/vendor/` with its licence file; M6 task 7.1) |
 | opencv-python-headless | Apache-2.0 (wheels bundle FFmpeg, LGPL) | allowed: we use the wheel unmodified and do not redistribute it |
+| scikit-learn | BSD-3-Clause | allowed (M8 imbalance-direction models) |
 | lightgbm | MIT | allowed |
 | torch | BSD-3/Apache-2.0 family | allowed (only if a neural model is adopted) |
 | matplotlib | Matplotlib licence (PSF-based) | allowed (figures) |
