@@ -18,7 +18,7 @@ Rules (from the project schema `spec-driven-explained`):
 | # | Change | Milestone | Status | Explainer |
 |---|---|---|---|---|
 | 00 | m0-markets-core | M0 — markets core and first showcase | archived | `00-m0-markets-core.md` |
-| 01 | m1-weather-and-fleet | M1 — weather inputs and wind fleet | ready (UMM 3.2 deferred per V9) | `01-m1-weather-and-fleet.md` (sync with `openspec/changes/m1-weather-and-fleet/explainer.md`) |
+| 01 | m1-weather-and-fleet | M1 — weather inputs and wind fleet | archived | `01-m1-weather-and-fleet.md` |
 | 02 | m2-satellite-inputs | M2 — satellite inputs and coverage gate | planned | `openspec/changes/m2-satellite-inputs/explainer.md` |
 | 03 | m3-analysis-cycle | M3 — analysis cycle and own optical flow | planned | `openspec/changes/m3-analysis-cycle/explainer.md` |
 | 04 | m4-nowcast-models | M4 — profile, power and nowcast models | planned | `openspec/changes/m4-nowcast-models/explainer.md` |
