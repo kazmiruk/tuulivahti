@@ -140,8 +140,12 @@ def analyse_key(store: Store, catalog: Catalog, key: str) -> dict[str, object]:
         result["status"] = "rule"
     elif entry.key.startswith("esett_"):
         result["recommended_lag_s"] = 45 * 60
-        result["lag_basis"] = "assumption: eSett preliminary ~45 min (no FI rows in store)"
+        result["lag_basis"] = (
+            "assumption: eSett preliminary ~45 min "
+            "(bulk backfill stamps one issued_at_utc; need live `vahti update` revisions to measure)"
+        )
         result["status"] = "assumed"
+        result["store_rows"] = frame.height
     else:
         result["recommended_lag_s"] = None
         result["lag_basis"] = "unknown — ask human"

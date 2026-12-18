@@ -47,7 +47,7 @@ Market regime dates: aFRR energy market from 12 June 2024; mFRR energy activatio
 ## eSett Open Data
 
 - Free, open REST API for everyone; imbalance prices and fees, aggregated consumption, production and imbalance volumes; 15-min resolution since 22.5.2023. Licence: **CC0** (V9, 2026-12-15).
-- API base `https://api.opendata.esett.com`, no key; OpenAPI at `/openapi?format=json`. No rate limit is stated; keep requests few.
+- API base `https://api.opendata.esett.com`, no key; OpenAPI at `/openapi?format=json`. No rate limit is stated; keep requests few. EXP13/EXP16 time-range queries return at most **~20 000** rows per response (no pagination); use `backfill_chunk_days: 31` in the catalogue so each backfill window stays under that cap.
 - Fees (V13, checked 2026-12-02): `GET /EXP05/History?country=FI&fee=<CODE>` lists the periods in which a fee value was valid (codes from `/EXP05/FeeOptions`, e.g. `IMBALANCE_FEE`). FI `IMBALANCE_FEE` = 1.15, valid since 2021-11-01 and never changed; `REGULATION_IMBALANCE_FEE` = 1.15 since 2025-06-05; `HOURLY_IMBALANCE_FEE` 1.15 from 2023-05-22, 0 from 2025-10-01; `VOLUME_FEE` changes every few months (0 to 1.73). The API does not state the unit; €/MWh is an assumption consistent with eSett's price list.
 
 ## Nord Pool REMIT UMM
