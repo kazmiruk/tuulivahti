@@ -1,0 +1,16 @@
+[
+  {
+    "timestamp": "2024-12-01T01:00:00",
+    "timestampUTC": "2024-12-01T00:00:00Z",
+    "mba": "FI",
+    "wind": 120.5,
+    "windOffshore": 0.0,
+    "total": 2500.0,
+    "hydro": 800.0,
+    "nuclear": 1500.0,
+    "thermal": 50.0,
+    "solar": 5.0,
+    "other": 10.0,
+    "energyStorage": 14.5
+  }
+]

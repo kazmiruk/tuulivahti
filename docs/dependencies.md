@@ -19,6 +19,7 @@ Private repository today does not relax these rules: the code is planned to be s
 | Package | Licence | Status |
 |---|---|---|
 | polars | MIT | allowed |
+| fastexcel | MIT | allowed (reads Energiavirasto / Suomen Uusiutuvat XLSX for the wind registry, M1) |
 | pyarrow | Apache-2.0 | allowed |
 | duckdb | MIT | allowed |
 | httpx | BSD-3-Clause | allowed |

@@ -1,7 +1,7 @@
 # asof-store Specification
 
 ## Purpose
-TBD - created by archiving change m0-markets-core. Update Purpose after archive.
+Store every series in one canonical, timezone-aware schema and build cutoff-based views that exclude future information and flagged reanalysis keys.
 ## Requirements
 ### Requirement: Canonical series schema
 Time series SHALL be stored in one long-format schema: `key, entity_id, ts_start_utc, ts_end_utc, value, unit, resolution_s, issued_at_utc, source, source_id, quality_flag, ingested_at_utc`, as Parquet partitioned by key and month.

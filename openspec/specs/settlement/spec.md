@@ -1,7 +1,7 @@
 # settlement Specification
 
 ## Purpose
-TBD - created by archiving change m7-horizon-models. Update Purpose after archive.
+Turn forecasts and prices into per-interval imbalance positions and euro costs for benchmark and portfolio variants.
 ## Requirements
 ### Requirement: Variant from the horizon combination
 `vahti settle` SHALL accept the variant `fg-da+tv-blend`, whose correction comes from stored combination rows (`nowcast_blend`), using for each delivery interval the latest value whose `issued_at_utc` is at least the lead time before the interval start and whose lead equals the configured lead.

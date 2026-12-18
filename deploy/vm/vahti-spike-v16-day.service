@@ -1,0 +1,19 @@
+[Unit]
+Description=V16 spike: 24 h Fingrid publication lag (288 samples, 5 min apart)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=vahti
+WorkingDirectory=/opt/tuulivahti
+ExecStart=/opt/tuulivahti/.venv/bin/python spikes/v16_actual_lag.py 288 300
+# ~24 h wall time plus margin; start manually: sudo systemctl start vahti-spike-v16-day.service
+TimeoutStartSec=100000
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/tuulivahti/data /opt/tuulivahti/spikes /opt/tuulivahti/reports
+StandardOutput=append:/opt/tuulivahti/reports/v16_actual_lag.log
+StandardError=append:/opt/tuulivahti/reports/v16_actual_lag.log

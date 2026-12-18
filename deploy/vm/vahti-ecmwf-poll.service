@@ -1,0 +1,17 @@
+[Unit]
+Description=Tuulivahti ECMWF grid poll (cropped snapshots and cluster points)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=vahti
+WorkingDirectory=/opt/tuulivahti
+ExecStart=/opt/tuulivahti/.venv/bin/vahti ecmwf poll
+# A full catch-up run can take tens of minutes; the next timer tick resumes partial runs.
+TimeoutStartSec=3600
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/tuulivahti/data /opt/tuulivahti/cache /opt/tuulivahti/reports

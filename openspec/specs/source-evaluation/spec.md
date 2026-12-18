@@ -1,7 +1,7 @@
 # source-evaluation Specification
 
 ## Purpose
-TBD - created by archiving change m7-horizon-models. Update Purpose after archive.
+Score forecast sources and blends with rolling-origin hold-out protocol and report MAE gains versus the best open benchmark per lead.
 ## Requirements
 ### Requirement: Rolling-origin protocol
 The evaluation SHALL score each test month with weights fitted on earlier months only, SHALL report the last months configured as hold-out (default two) separately from the other test months, and MUST NOT choose any setting (window, regularisation, input set) by looking at the hold-out.

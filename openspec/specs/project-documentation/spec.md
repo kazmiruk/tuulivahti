@@ -1,7 +1,7 @@
 # project-documentation Specification
 
 ## Purpose
-TBD - created by archiving change m0-markets-core. Update Purpose after archive.
+Require explainers, figures-as-code and publication rules so each milestone stays understandable and verifiable before archive.
 ## Requirements
 ### Requirement: Explainer per change
 Every change SHALL contain `explainer.md` before its task list is created and before implementation starts, as enforced by the project schema `spec-driven-explained`.

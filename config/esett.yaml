@@ -1,0 +1,8 @@
+# eSett Open Data (Finland single-balance MBA). No API key; see docs/sources.md.
+version: 1
+mba: "10YFI_1________U"
+entity_id: FI
+min_interval_s: 0.5
+fees:
+  imbalance: IMBALANCE_FEE
+  regulation: REGULATION_IMBALANCE_FEE

@@ -34,12 +34,15 @@ The system SHALL store each available FMI MEPS surface run as a snapshot with `i
 - **WHEN** older MEPS runs disappear from the service
 - **THEN** previously stored snapshots remain unchanged
 
-### Requirement: eSett and UMM ingestion
-The system SHALL ingest eSett Open Data for Finland (imbalance volumes, production, imbalance fees) with preliminary and final values distinguished, and Nord Pool REMIT UMM messages for Finnish units with every message version kept.
+### Requirement: eSett ingestion
+The system SHALL ingest eSett Open Data for Finland (imbalance volumes, production, imbalance fees) with preliminary and final values distinguished.
 
 #### Scenario: Preliminary replaced by final
 - **WHEN** eSett publishes final values for a period that had preliminary values
 - **THEN** both are kept with `quality_flag` preliminary or final
+
+### Requirement: Nord Pool UMM ingestion (optional; M1 deferred per V9)
+When enabled, the system SHALL ingest Nord Pool REMIT UMM messages for Finnish units with every message version kept. M1 does not require this collector; ENTSO-E unavailability events cover system-level outages until M4 needs park-level UMM.
 
 #### Scenario: UMM update
 - **WHEN** an outage message is updated

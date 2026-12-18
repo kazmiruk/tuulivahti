@@ -294,6 +294,165 @@ series:
     issue_rule: source_issue_time
     description: "ECMWF IFS 0.25 deg, air temperature at 2 m (recent runs only)"
 
+  # --- eSett Open Data (M1): imbalance, aggregated production, settlement fees (15 min FI) ----
+  - key: esett_imbalance_mwh
+    source: esett
+    source_id: "EXP13:imbalance"
+    unit: MWh
+    resolution_s: 900
+    backfill_start: 2023-05-22
+    forecast: true
+    issue_rule: source_issue_time
+    description: "eSett net imbalance volume per 15 min (single balance FI MBA)"
+
+  - key: esett_production_wind_mwh
+    source: esett
+    source_id: "EXP16:wind"
+    unit: MWh
+    resolution_s: 900
+    backfill_start: 2023-05-22
+    forecast: true
+    issue_rule: source_issue_time
+    description: "eSett aggregated onshore wind production per 15 min"
+
+  - key: esett_production_total_mwh
+    source: esett
+    source_id: "EXP16:total"
+    unit: MWh
+    resolution_s: 900
+    backfill_start: 2023-05-22
+    forecast: true
+    issue_rule: source_issue_time
+    description: "eSett aggregated total production per 15 min"
+
+  - key: esett_fee_imbalance
+    source: esett
+    source_id: "EXP05:IMBALANCE_FEE"
+    unit: EUR/MWh
+    resolution_s: 900
+    backfill_start: 2023-05-22
+    forecast: true
+    issue_rule: source_issue_time
+    description: "eSett Imbalance Fee level (step function expanded to 15 min slots)"
+
+  # --- ENTSO-E unavailability (M1 task 3.3): versioned outage documents, events store --------
+  - key: entsoe_unavail_a77
+    source: entsoe
+    source_id: A77
+    unit: MAW
+    resolution_s: 3600
+    backfill_start: 2024-01-01
+    backfill_chunk_days: 31
+    event: true
+    description: "ENTSO-E 15.1.C&D production unit unavailability (min available MW per version)"
+
+  - key: entsoe_unavail_a80
+    source: entsoe
+    source_id: A80
+    unit: MAW
+    resolution_s: 3600
+    backfill_start: 2024-01-01
+    backfill_chunk_days: 31
+    event: true
+    description: "ENTSO-E 15.1.A&B generation unit unavailability (min available MW per version)"
+
+  # --- Copernicus ERA5 (M1): park-level reanalysis wind, not as-of ----------------------------
+  - key: era5_wind10
+    source: cds
+    source_id: era5
+    unit: m/s
+    resolution_s: 3600
+    backfill_start: 2018-01-01
+    backfill_chunk_days: 31
+    not_as_of: true
+    description: "ERA5 10 m wind speed at registry park locations (pretraining only)"
+
+  - key: era5_wind100
+    source: cds
+    source_id: era5
+    unit: m/s
+    resolution_s: 3600
+    backfill_start: 2018-01-01
+    backfill_chunk_days: 31
+    not_as_of: true
+    description: "ERA5 100 m wind speed at registry park locations (pretraining only)"
+
+  # --- FMI Open Data (M1): station weather, soundings (hub band), MEPS surface snapshot --------
+  - key: fmi_ws_10m
+    source: fmi
+    source_id: ws_10min
+    unit: m/s
+    resolution_s: 600
+    backfill_start: 2024-01-01
+    backfill_chunk_days: 7
+    description: "FMI AWS 10 min mean wind speed"
+
+  - key: fmi_wd_10m
+    source: fmi
+    source_id: wd_10min
+    unit: deg
+    resolution_s: 600
+    backfill_start: 2024-01-01
+    backfill_chunk_days: 7
+    description: "FMI AWS 10 min mean wind direction"
+
+  - key: fmi_wg_10m
+    source: fmi
+    source_id: wg_10min
+    unit: m/s
+    resolution_s: 600
+    backfill_start: 2024-01-01
+    backfill_chunk_days: 7
+    description: "FMI AWS 10 min wind gust"
+
+  - key: fmi_t2m
+    source: fmi
+    source_id: t2m
+    unit: degC
+    resolution_s: 600
+    backfill_start: 2024-01-01
+    backfill_chunk_days: 7
+    description: "FMI AWS air temperature"
+
+  - key: fmi_sounding_wsp
+    source: fmi
+    source_id: wsp_sounding
+    unit: m/s
+    resolution_s: 1
+    backfill_start: 2024-01-01
+    backfill_chunk_days: 2
+    description: "FMI sounding wind speed, 100–200 m (entity = station_height)"
+
+  - key: fmi_sounding_wdp
+    source: fmi
+    source_id: wdp_sounding
+    unit: deg
+    resolution_s: 1
+    backfill_start: 2024-01-01
+    backfill_chunk_days: 2
+    description: "FMI sounding wind direction, 100–200 m"
+
+  - key: fmi_sounding_t
+    source: fmi
+    source_id: tap_sounding
+    unit: degC
+    resolution_s: 1
+    backfill_start: 2024-01-01
+    backfill_chunk_days: 2
+    description: "FMI sounding temperature, 100–200 m"
+
+  - key: fmi_meps_ws_10m
+    source: fmi
+    source_id: meps_ws_10m
+    unit: m/s
+    resolution_s: 3600
+    backfill_start: 2025-01-01
+    forecast: true
+    snapshot: true
+    issue_rule: fetch_time
+    snapshot_horizon_s: 86400
+    description: "FMI Harmonie MEPS 10 m wind at cluster points (snapshot)"
+
   # --- EUMETSAT Meteosat-12 atmospheric motion vectors (m6-demo-prototype) -----------------------
   # Counts of vectors per half-hour slot with QI1 at or above the limit in config/amv.yaml, one row
   # per box (entity_id: finland, upwind, control). The vectors themselves are stored at native

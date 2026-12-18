@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Unavailability_MarketDocument xmlns="urn:iec62325.351:tc57wg16:451-6:outagedocument:3:0">
+  <mRID>test-message-001</mRID>
+  <revisionNumber>2</revisionNumber>
+  <type>A80</type>
+  <createdDateTime>2025-11-10T05:22:39Z</createdDateTime>
+  <TimeSeries>
+    <mRID>1</mRID>
+    <businessType>A53</businessType>
+    <start_DateAndOrTime.date>2025-11-01</start_DateAndOrTime.date>
+    <start_DateAndOrTime.time>10:00:00Z</start_DateAndOrTime.time>
+    <end_DateAndOrTime.date>2025-11-02</end_DateAndOrTime.date>
+    <end_DateAndOrTime.time>10:00:00Z</end_DateAndOrTime.time>
+    <quantity_Measure_Unit.name>MAW</quantity_Measure_Unit.name>
+    <production_RegisteredResource.mRID>44W-T-YV-TEST001</production_RegisteredResource.mRID>
+    <production_RegisteredResource.name>Test Wind Unit</production_RegisteredResource.name>
+    <production_RegisteredResource.pSRType.psrType>B19</production_RegisteredResource.pSRType.psrType>
+    <Available_Period>
+      <timeInterval>
+        <start>2025-11-01T10:00Z</start>
+        <end>2025-11-02T10:00Z</end>
+      </timeInterval>
+      <resolution>PT60M</resolution>
+      <Point>
+        <position>1</position>
+        <quantity>45.0</quantity>
+      </Point>
+      <Point>
+        <position>2</position>
+        <quantity>40.0</quantity>
+      </Point>
+    </Available_Period>
+  </TimeSeries>
+</Unavailability_MarketDocument>

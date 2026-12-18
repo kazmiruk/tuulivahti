@@ -2,7 +2,7 @@
 
 ## Summary
 
-M1 adds what the engine needs to reason about the atmosphere and about where turbines are: weather-model forecasts (ECMWF, and FMI's MEPS near the surface), measured wind at weather stations and from weather balloons, a registry of Finnish wind parks grouped into clusters, and market context (eSett settlement data and outage messages). All of it is stored as-of, so later experiments know exactly what was available when.
+M1 adds what the engine needs to reason about the atmosphere and about where turbines are: weather-model forecasts (ECMWF, and FMI's MEPS near the surface), measured wind at weather stations and from weather balloons, a registry of Finnish wind parks grouped into clusters, and market context (eSett settlement data and ENTSO-E unavailability events). Nord Pool REMIT UMM outage messages are deferred to when M4 needs park-level outages (V9). Everything ingested for modelling is stored as-of so later experiments know exactly what was available when; ERA5 is flagged `not_as_of` for pretraining only.
 
 ## The problem
 
@@ -102,7 +102,36 @@ flowchart LR
 
 ## Results
 
-To be filled after implementation.
+### Verification (section 0, 2026-12-15)
+
+- **V3:** GCS mirror 12–14 Dec 2026 — four runs/day through 18 UTC when published; `issued_at_utc` = `Last-Modified` (see `spikes/v3_ecmwf_gcs_recent.py`). Archive depth unchanged from the December 2026 V3 row in `docs/verification.md`. M6 already snapshots 100 m wind on GCS; M1 extends pressure levels and aligns with design D1 rather than a second collector path until task 1.1 is scoped.
+- **V4:** three daily WFS windows (12–14 Dec 2026) show the latest MEPS surface grid only, not a multi-day archive; snapshot collector, not WFS backfill.
+- **V6:** Four sounding sites; WFS limits queries to ≤15 launches (~2-day windows).
+- **V7:** ENTSO-E A73 returns large-unit actuals for thermal/hydro on sample days; **no wind units** in November/December 2025 probes — per-park wind validation remains Fingrid-only.
+- **V9:** Token-holder OK for ENTSO-E private use and derived publication; Nord Pool UMM deferred (task 3.2 optional).
+- **V10:** Energiavirasto 203 wind rows without coordinates; Suomen Uusiutuvat 337 farms with coordinates, no public hub-height column.
+
+- **5.1 (2026-12-15):** parsers + `vahti registry build` fetch public XLSX files.
+- **5.2 (2026-12-15):** name + municipality + capacity matching (defaults in `config/registry.yaml`); stable `park_id` slugs; `registry_match.md` lists unmatched rows. Live run (register 2026-05-22): **203** EV wind rows, **337** UU farms → **394** parks (**81** matched, **122** ev-only, **191** uu-only). Coordinates still missing in the public UU sheet (V10).
+
+- **5.3 (2026-12-15):** twelve stable clusters in `config/clusters.yaml`; parks geocoded via municipality centroids (`262`/`394` geocoded in live build); `clusters_map.svg` in each snapshot.
+- **5.4 (2026-12-15):** `registry_capacity.md` compares EV-primary MW to Fingrid **268** over store timestamps, lists cluster MW and commission-year additions, and flags coverage **&lt; 90 %**. Live build: **8572** MW EV-primary vs **9581** MW Fingrid (**89.5 %**); largest gaps are unmatched EV parks (e.g. Pjelax 380 MW).
+
+- **ECMWF / VM (2026-12-15):** cropped grid snapshots and cluster points are collected by `vahti ecmwf poll` on a **systemd timer** on the VM (`deploy/vm/vahti-ecmwf-poll.timer`, every 10 min, `Persistent=true`). Same public objects as the `ecmwf-opendata` client; we use the GCS mirror (`config/ecmwf.yaml`, V3). Partial runs resume on the next tick; cache capped in `config/ecmwf_grid.yaml`. Long spikes (e.g. V16 over 24 h) use `vahti-spike-v16-day.service` on the VM only — not a laptop left on overnight.
+
+- **FMI (2026-12-15):** `fmi` source plugin via WFS (`httpx`, no GPL client): **12** AWS in `config/fmi.yaml` (airport AWS where old `fmisid` values were invalid — Kajaani/Jyväskylä/Rovaniemi/Vaasa/Kuopio lentoasema, Dec 2025), keys `fmi_ws_10m` … `fmi_t2m` on `vahti update`; backfill chunks **7 days**; soundings in ≤48 h chunks (`fmi_sounding_*`, 100–200 m); MEPS Harmonie surface snapshot `fmi_meps_ws_10m` at ECMWF cluster points.
+
+- **eSett (2026-12-15):** `esett` plugin (no key) pulls EXP13 imbalance volumes, EXP16 aggregated production (wind and total), and EXP05 fee steps for FI (`config/esett.yaml`, MBA `10YFI_1________U`). Catalogue keys use `forecast: true` and `issue_rule: source_issue_time` so each revision has its own `issued_at_utc`; `apply_esett_versions` stamps the first value as `quality_flag=preliminary` and keeps a separate row when a later fetch changes the number (`final`). Picked up automatically by `vahti update` (24 h overlap catches late revisions).
+
+- **ENTSO-E unavailability (2026-12-15):** `entsoe_unavail_a77` / `entsoe_unavail_a80` in the **events** store (`data/raw/events/`): each XML revision keeps `message_id`, `document_version`, and `published_at_utc`; value = minimum **available** MW in the document’s curve. API uses `biddingZone_Domain` (not `in_Domain`) and returns a ZIP (V20). Updates poll `periodStartUpdate` after the first backfill. **A73 per-unit wind actuals:** still absent for FI (V7) — not catalogued.
+
+- **ERA5 (2026-12-15):** `cds` plugin (`cdsapi`, `CDSAPI_KEY`): keys `era5_wind10` / `era5_wind100`, hourly wind speed at each geocoded `park_id` from the latest registry snapshot, Finland box in `config/era5.yaml`, `not_as_of: true`. `vahti update` skips `not_as_of` series; history via `vahti backfill` from 2018-01-01 (monthly CDS chunks, GRIB cached under `cache/era5/`).
+
+- **Nord Pool UMM (task 3.2, 2026-12-15):** **not implemented in M1.** V9: internal storage and analysis are allowed; republication needs Nord Pool consent. Revisit when M4 stage B needs UMM for outage-aware capacity (ENTSO-E unavailability events are ingested instead for system-level outages).
+
+### M1 closure (2026-12-15)
+
+Shipped on branch `change/m1-weather-and-fleet`: ECMWF grid poll on VM, FMI AWS/soundings/MEPS, registry and clusters (~**89.5 %** EV capacity vs Fingrid 268), eSett, ENTSO-E unavailability events, ERA5 at parks. **Out of scope for this milestone:** Nord Pool UMM collector (3.2). VM runs `vahti-update` and ECMWF poll; long backfills (ERA5 from 2018, ENTSO-E unavailability from 2024) are manual/background jobs with CDS and ENTSO-E rate limits.
 
 ## Glossary
 

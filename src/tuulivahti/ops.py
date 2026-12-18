@@ -30,6 +30,7 @@ from pathlib import Path
 
 from tuulivahti.config import IngestConfig
 from tuulivahti.data.catalog import Catalog, CatalogEntry
+from tuulivahti.data.events import EventStore, EventStoreError
 from tuulivahti.data.store import Store, StoreError
 from tuulivahti.sources.base import (
     AuthenticationError,
@@ -139,7 +140,27 @@ def _select(catalog: Catalog, keys: Iterable[str] | None) -> list[CatalogEntry]:
     return [catalog.get(k) for k in wanted]  # raises KeyError naming unknown keys
 
 
-def _ingest(store: Store, frame, outcome: Outcome) -> None:
+def _ingest_events(event_store: EventStore, frame, outcome: Outcome) -> None:
+    result = event_store.upsert(frame)
+    outcome.rows, outcome.inserted, outcome.rejected = (
+        result.rows_in,
+        result.inserted,
+        result.rejected_total,
+    )
+
+
+def _ingest(
+    store: Store,
+    frame,
+    outcome: Outcome,
+    *,
+    entry: CatalogEntry | None = None,
+    now: datetime | None = None,
+) -> None:
+    if entry is not None and entry.source == "esett":
+        from tuulivahti.sources.esett import apply_esett_versions
+
+        frame = apply_esett_versions(store, frame, now or datetime.now(UTC))
     result = store.upsert(frame)
     outcome.rows, outcome.inserted, outcome.rejected = (
         result.rows_in,
@@ -151,6 +172,7 @@ def _ingest(store: Store, frame, outcome: Outcome) -> None:
 def run_update(
     catalog: Catalog,
     store: Store,
+    event_store: EventStore,
     plugins: Plugins,
     state: UpdateState,
     cfg: IngestConfig,
@@ -173,19 +195,37 @@ def run_update(
         if entry.source in stopped:
             outcome.status, outcome.detail = "budget", stopped[entry.source]
             continue
+        if entry.not_as_of:
+            outcome.status = "skipped"
+            outcome.detail = "not_as_of series: run backfill only"
+            continue
         if not force and not _is_due(entry, state.last_success(entry.key), now, cfg):
             outcome.status = "not_due"
             continue
         try:
-            if entry.snapshot:
+            if entry.event:
+                fetch_events = getattr(plugin, "fetch_events", None)
+                if fetch_events is None:
+                    raise SourceError(f"source {entry.source!r} has no event fetch for {entry.key}")
+                latest_pub = event_store.latest_published(entry.key)
+                if latest_pub is not None:
+                    start = latest_pub - timedelta(hours=cfg.update_overlap_hours)
+                    by_update = True
+                else:
+                    start = _as_utc_midnight(entry.backfill_start)
+                    by_update = False
+                frame = fetch_events(entry.key, start, now, by_update_time=by_update)
+                _ingest_events(event_store, frame, outcome)
+            elif entry.snapshot:
                 frame = plugin.snapshot(entry.key)
+                _ingest(store, frame, outcome, entry=entry, now=now)
             else:
                 latest = store.latest_ts_start(entry.key)
                 base = min(latest, now) if latest else now
                 start = base - timedelta(hours=cfg.update_overlap_hours)
                 start = max(start, _as_utc_midnight(entry.backfill_start))
                 frame = plugin.fetch(entry.key, start, now + timedelta(hours=cfg.future_hours))
-            _ingest(store, frame, outcome)
+                _ingest(store, frame, outcome, entry=entry, now=now)
             state.mark(entry.key, now)
             if outcome.rejected:
                 outcome.detail = f"{outcome.rejected} row(s) rejected, see log"
@@ -204,7 +244,7 @@ def run_update(
             outcome.status, outcome.detail = "failed", str(exc)
             stopped[entry.source] = f"skipped after authentication failure: {exc}"
             log.error("update key=%s authentication failed: %s", entry.key, exc)
-        except (SourceError, StoreError, ValueError) as exc:
+        except (SourceError, StoreError, EventStoreError, ValueError) as exc:
             outcome.status, outcome.detail = "failed", f"{type(exc).__name__}: {exc}"
             log.error("update key=%s failed: %s", entry.key, exc)
         except Exception as exc:  # a collector must survive surprises and report them
@@ -219,6 +259,7 @@ def run_update(
 def run_backfill(
     catalog: Catalog,
     store: Store,
+    event_store: EventStore,
     plugins: Plugins,
     checkpoints: Checkpoints,
     *,
@@ -235,7 +276,7 @@ def run_backfill(
     for entry in _select(catalog, keys):
         outcome = Outcome(entry.key, "ok")
         report.outcomes.append(outcome)
-        if entry.snapshot:
+        if entry.snapshot and not entry.event:
             outcome.status = "skipped"
             outcome.detail = (
                 "overwritten forecast: only snapshots are as-of safe (run `vahti update`)"
@@ -259,10 +300,19 @@ def run_backfill(
             outcome.status, outcome.detail = "skipped", "already complete up to the requested end"
             continue
         try:
+            fetch_events = getattr(plugin, "fetch_events", None)
             for window_start, window_end in chunk_windows(entry, begin, stop_time):
-                frame = plugin.fetch(entry.key, window_start, window_end)
                 chunk = Outcome(entry.key, "ok")
-                _ingest(store, frame, chunk)
+                if entry.event:
+                    if fetch_events is None:
+                        raise SourceError(
+                            f"source {entry.source!r} has no event fetch for {entry.key}"
+                        )
+                    frame = fetch_events(entry.key, window_start, window_end, by_update_time=False)
+                    _ingest_events(event_store, frame, chunk)
+                else:
+                    frame = plugin.fetch(entry.key, window_start, window_end)
+                    _ingest(store, frame, chunk, entry=entry, now=now)
                 outcome.rows += chunk.rows
                 outcome.inserted += chunk.inserted
                 outcome.rejected += chunk.rejected
@@ -288,7 +338,7 @@ def run_backfill(
         except AuthenticationError as exc:
             outcome.status, outcome.detail = "failed", str(exc)
             stopped[entry.source] = f"skipped after authentication failure: {exc}"
-        except (SourceError, StoreError, ValueError) as exc:
+        except (SourceError, StoreError, EventStoreError, ValueError) as exc:
             outcome.status, outcome.detail = "failed", f"{type(exc).__name__}: {exc}"
             log.error("backfill key=%s failed: %s", entry.key, exc)
         except Exception as exc:

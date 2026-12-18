@@ -146,6 +146,92 @@ class AmvBox(BaseModel):
         )
 
 
+class EcmwfGridConfig(BaseModel):
+    """Settings from `config/ecmwf_grid.yaml` (cropped regional ECMWF snapshots, M1)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    version: int = 1
+    box: AmvBox = AmvBox(lat=(57.0, 71.0), lon=(10.0, 35.0))
+    stride: int = Field(default=2, ge=1, le=8)
+    poll_hours: int = Field(default=72, ge=6, le=168)
+    surface_params: list[str] = ["10u", "10v", "100u", "100v", "2t", "tcc"]
+    levels_hpa: list[int] = [1000, 925, 850, 700, 500]
+    cache_max_gb: float = Field(default=30.0, gt=0)
+
+
+def load_ecmwf_grid_config(path: Path) -> EcmwfGridConfig:
+    if not Path(path).is_file():
+        return EcmwfGridConfig()
+    raw = yaml.safe_load(Path(path).read_text("utf-8")) or {}
+    return EcmwfGridConfig.model_validate(raw)
+
+
+class FmiStation(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    id: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
+    fmisid: int = Field(ge=1)
+    cluster: str = ""
+
+
+class FmiConfig(BaseModel):
+    """Settings from `config/fmi.yaml` (FMI WFS collectors)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    version: int = 1
+    observation_parameters: str = "ws_10min,wd_10min,wg_10min,t2m"
+    sounding_max_hours: int = Field(default=48, ge=12, le=72)
+    meps_bbox: str = "19,59,32,70"
+    stations: list[FmiStation] = []
+
+
+def load_fmi_config(path: Path) -> FmiConfig:
+    if not Path(path).is_file():
+        return FmiConfig()
+    return FmiConfig.model_validate(yaml.safe_load(Path(path).read_text("utf-8")) or {})
+
+
+class EsettConfig(BaseModel):
+    """Settings from ``config/esett.yaml`` (Finnish MBA and fee codes)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    version: int = 1
+    mba: str = "10YFI_1________U"
+    entity_id: str = "FI"
+    min_interval_s: float = Field(default=0.5, gt=0)
+    fees: dict[str, str] = Field(
+        default_factory=lambda: {
+            "imbalance": "IMBALANCE_FEE",
+            "regulation": "REGULATION_IMBALANCE_FEE",
+        }
+    )
+
+
+def load_esett_config(path: Path) -> EsettConfig:
+    if not Path(path).is_file():
+        return EsettConfig()
+    return EsettConfig.model_validate(yaml.safe_load(Path(path).read_text("utf-8")) or {})
+
+
+class Era5Config(BaseModel):
+    """Settings from ``config/era5.yaml`` (CDS area and retrieve chunk size)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    version: int = 1
+    area: list[float] = Field(default=[71, 10, 57, 35], min_length=4, max_length=4)
+    chunk_days: int = Field(default=31, ge=1, le=62)
+
+
+def load_era5_config(path: Path) -> Era5Config:
+    if not Path(path).is_file():
+        return Era5Config()
+    return Era5Config.model_validate(yaml.safe_load(Path(path).read_text("utf-8")) or {})
+
+
 class AmvGate(BaseModel):
     """Coverage gate for using satellite winds as a second observation (design D10)."""
 
@@ -370,3 +456,33 @@ def load_settle_config(path: Path) -> SettleConfig:
     if not Path(path).is_file():
         return SettleConfig()
     return SettleConfig.model_validate(yaml.safe_load(Path(path).read_text("utf-8")) or {})
+
+
+class RegistryConfig(BaseModel):
+    """URLs for `vahti registry build` (M1 wind fleet registry)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    version: int = 1
+    energiavirasto_discover_page: str = "https://energiavirasto.fi/sv/leveranssakerhet"
+    suomen_uusiutuvat_operating_url: str = (
+        "https://suomenuusiutuvat.fi/media/tuotannossa-olevat-tuulivoimalat-30.6.2026.xlsx"
+    )
+    match_capacity_rel_tol: float = Field(default=0.15, gt=0, le=1)
+    match_capacity_abs_tol_mw: float = Field(default=3.0, ge=0)
+    match_min_score: float = Field(default=0.45, ge=0, le=1)
+
+
+def load_registry_config(path: Path) -> RegistryConfig:
+    if not Path(path).is_file():
+        return RegistryConfig()
+    return RegistryConfig.model_validate(yaml.safe_load(Path(path).read_text("utf-8")) or {})
+
+
+def load_clusters_config(path: Path):
+    """Load `config/clusters.yaml` (see `tuulivahti.registry.clusters.ClustersConfig`)."""
+    from tuulivahti.registry.clusters import ClustersConfig
+
+    if not Path(path).is_file():
+        return ClustersConfig()
+    return ClustersConfig.model_validate(yaml.safe_load(Path(path).read_text("utf-8")) or {})

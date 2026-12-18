@@ -16,8 +16,16 @@ from typing import Annotated
 import typer
 
 from tuulivahti import __version__
-from tuulivahti.config import load_ingest_config, load_settle_config, read_env, resolve_paths
+from tuulivahti.config import (
+    load_clusters_config,
+    load_ingest_config,
+    load_registry_config,
+    load_settle_config,
+    read_env,
+    resolve_paths,
+)
 from tuulivahti.data.catalog import CatalogError, load_catalog
+from tuulivahti.data.events import EventStore
 from tuulivahti.data.project import init_project
 from tuulivahti.data.store import Store
 from tuulivahti.logging_setup import configure_logging
@@ -28,6 +36,7 @@ from tuulivahti.ops import (
     run_backfill,
     run_update,
 )
+from tuulivahti.registry import build_registry_snapshot
 from tuulivahti.report.attribution import render_attribution, sources_in_store
 from tuulivahti.report.quality import build_report, render_markdown
 from tuulivahti.settle import SettleError, parse_portfolio, render_summary, run_settlement
@@ -40,6 +49,11 @@ app = typer.Typer(
     no_args_is_help=True,
     add_completion=False,
 )
+
+registry_app = typer.Typer(help="Wind fleet registry (M1).", no_args_is_help=True)
+ecmwf_app = typer.Typer(help="ECMWF open-data grid snapshots (M1).", no_args_is_help=True)
+app.add_typer(registry_app, name="registry")
+app.add_typer(ecmwf_app, name="ecmwf")
 
 
 def _version_callback(value: bool) -> None:
@@ -124,10 +138,12 @@ def _open_project(root: Path):
         typer.echo(str(exc), err=True)
         raise typer.Exit(code=EXIT_USAGE) from None
     state_dir = paths.data_dir / "state"
+    store = Store(paths.data_dir, catalog)
     return (
         paths,
         catalog,
-        Store(paths.data_dir, catalog),
+        store,
+        EventStore(paths.data_dir, catalog),
         build_plugins(catalog, env, state_dir, paths),
     )
 
@@ -147,11 +163,12 @@ def update(
     force: Annotated[bool, typer.Option("--force", help="Ignore per-series cadence.")] = False,
 ) -> None:
     """Fetch new data for every due series and take snapshots; safe to run every 5 minutes."""
-    paths, catalog, store, plugins = _open_project(path)
+    paths, catalog, store, event_store, plugins = _open_project(path)
     try:
         report = run_update(
             catalog,
             store,
+            event_store,
             plugins,
             UpdateState(paths.data_dir / "state" / "update.json"),
             load_ingest_config(paths.config_dir / "ingest.yaml"),
@@ -184,11 +201,12 @@ def backfill(
     except ValueError:
         typer.echo("dates must look like 2024-01-01", err=True)
         raise typer.Exit(code=EXIT_USAGE) from None
-    paths, catalog, store, plugins = _open_project(path)
+    paths, catalog, store, event_store, plugins = _open_project(path)
     try:
         report = run_backfill(
             catalog,
             store,
+            event_store,
             plugins,
             Checkpoints(paths.data_dir / "state" / "checkpoints"),
             start=start,
@@ -203,6 +221,79 @@ def backfill(
     _finish(report)
 
 
+@registry_app.command("build")
+def registry_build(
+    path: PathOption = Path("."),
+    ev_file: Annotated[
+        Path | None,
+        typer.Option("--ev-file", help="Local Energiavirasto XLSX (default: download)."),
+    ] = None,
+    uu_file: Annotated[
+        Path | None,
+        typer.Option("--uu-file", help="Local Suomen Uusiutuvat XLSX (default: download)."),
+    ] = None,
+) -> None:
+    """Fetch registry spreadsheets and write a snapshot under data/registry/."""
+    paths, _catalog, store, _event_store, _plugins = _open_project(path)
+    cfg = load_registry_config(paths.config_dir / "registry.yaml")
+    clusters_cfg = load_clusters_config(paths.config_dir / "clusters.yaml")
+    ev_bytes = ev_file.read_bytes() if ev_file else None
+    uu_bytes = uu_file.read_bytes() if uu_file else None
+    registry_dir = paths.data_dir / "registry"
+    result = build_registry_snapshot(
+        registry_dir,
+        cfg,
+        clusters_cfg,
+        store=store,
+        ev_bytes=ev_bytes,
+        uu_bytes=uu_bytes,
+    )
+    cov = (
+        f", Fingrid coverage {result.fingrid_coverage_pct:.1f}%"
+        if result.fingrid_coverage_pct is not None
+        else ""
+    )
+    typer.echo(
+        f"wrote {result.output_path}: {result.parks_rows} parks "
+        f"({result.matched} matched, {result.geocoded} geocoded){cov}; "
+        f"map {result.map_path}"
+    )
+
+
+@ecmwf_app.command("poll")
+def ecmwf_poll(path: PathOption = Path(".")) -> None:
+    """Incremental ECMWF crop + cluster points; safe on a 10-minute VM timer."""
+    from tuulivahti.config import load_ecmwf_config, load_ecmwf_grid_config
+    from tuulivahti.sources.ecmwf import EcmwfClient, ecmwf_limiter
+    from tuulivahti.sources.ecmwf_grid import GridCollector, GridStore
+
+    paths, catalog, store, _event_store, _plugins = _open_project(path)
+    surface = load_ecmwf_config(paths.config_dir / "ecmwf.yaml")
+    grid_cfg = load_ecmwf_grid_config(paths.config_dir / "ecmwf_grid.yaml")
+    now = datetime.now(UTC)
+    client = EcmwfClient(surface, ecmwf_limiter(paths.data_dir / "state", surface))
+    collector = GridCollector(
+        surface,
+        grid_cfg,
+        client,
+        GridStore(paths.cache_dir / "ecmwf_grid"),
+        catalog,
+        store,
+    )
+    result = collector.poll(now)
+    state = UpdateState(paths.data_dir / "state" / "update.json")
+    for entry in catalog:
+        if entry.source == "ecmwf" and entry.key.startswith("ecmwf_"):
+            state.mark(entry.key, now)
+    typer.echo(
+        f"ecmwf poll: runs {result.runs_complete} complete, "
+        f"{result.runs_incomplete} incomplete; "
+        f"points inserted {result.points_inserted}; "
+        f"grid cache {result.cache_bytes / 1e6:.0f} MB"
+        + (f"; pruned {result.pruned_bytes / 1e6:.1f} MB" if result.pruned_bytes else "")
+    )
+
+
 @app.command()
 def quality(
     path: PathOption = Path("."),
@@ -211,7 +302,7 @@ def quality(
     ] = None,
 ) -> None:
     """Write the data-quality report: coverage, gaps, duplicates, snapshot cadence, value ranges."""
-    paths, _catalog, store, _plugins = _open_project(path)
+    paths, _catalog, store, _event_store, _plugins = _open_project(path)
     cfg = load_ingest_config(paths.config_dir / "ingest.yaml")
     report = build_report(store, cfg)
     target = output or paths.reports_dir / "quality.md"
@@ -234,7 +325,7 @@ def attribution(
     ] = None,
 ) -> None:
     """Write ATTRIBUTION.md listing every source and licence present in the local store."""
-    paths, _catalog, store, _plugins = _open_project(path)
+    paths, _catalog, store, _event_store, _plugins = _open_project(path)
     uses = sources_in_store(store)
     target = output or paths.root / "ATTRIBUTION.md"
     target.write_text(render_attribution(uses, LICENCES), encoding="utf-8")
@@ -272,7 +363,7 @@ def report(
     if showcase != "fg-da":
         typer.echo("use --showcase fg-da", err=True)
         raise typer.Exit(code=EXIT_USAGE) from None
-    paths, _catalog, store, _plugins = _open_project(path)
+    paths, _catalog, store, _event_store, _plugins = _open_project(path)
     cfg = load_settle_config(paths.config_dir / "settle.yaml")
     now = datetime.now(UTC)
     start = _day(from_) if from_ else datetime(2024, 1, 1, tzinfo=UTC)
@@ -329,7 +420,7 @@ def settle(
     except ValueError:
         typer.echo("dates must look like 2025-01-01", err=True)
         raise typer.Exit(code=EXIT_USAGE) from None
-    paths, _catalog, store, _plugins = _open_project(path)
+    paths, _catalog, store, _event_store, _plugins = _open_project(path)
     cfg = load_settle_config(paths.config_dir / "settle.yaml")
     names = (
         [v.strip() for v in variants.split(",") if v.strip()] if variants else list(cfg.variants)
@@ -370,7 +461,7 @@ def nowcast(
     from tuulivahti.config import load_ecmwf_config, load_nowcast_config
     from tuulivahti.engine.job import live_job, replay_job
 
-    paths, _catalog, store, _plugins = _open_project(path)
+    paths, _catalog, store, _event_store, _plugins = _open_project(path)
     cfg = load_nowcast_config(paths.config_dir / "nowcast.yaml")
     ecmwf = load_ecmwf_config(paths.config_dir / "ecmwf.yaml")
     now = datetime.now(UTC)
@@ -411,7 +502,7 @@ def blend(
     from tuulivahti.engine import source_eval
     from tuulivahti.engine.blend_job import _inputs, evaluation_euro, live_blend, replay_blend
 
-    paths, _catalog, store, _plugins = _open_project(path)
+    paths, _catalog, store, _event_store, _plugins = _open_project(path)
     cfg = load_blend_config(paths.config_dir / "blend.yaml")
     directory = paths.data_dir / "nowcast"
     if evaluate:
@@ -536,7 +627,7 @@ def departures(
     from tuulivahti.engine.departures import run_departures
     from tuulivahti.sources.ecmwf_levels import LevelStore
 
-    paths, _catalog, store, _plugins = _open_project(path)
+    paths, _catalog, store, _event_store, _plugins = _open_project(path)
     now = datetime.now(UTC)
     first = (
         _day(start)
@@ -572,7 +663,7 @@ def coverage(
     from tuulivahti.config import load_amv_config
     from tuulivahti.engine.amv_gate import run_gate
 
-    paths, _catalog, store, _plugins = _open_project(path)
+    paths, _catalog, store, _event_store, _plugins = _open_project(path)
     now = datetime.now(UTC)
     first = (
         _day(start)

@@ -1,0 +1,18 @@
+[
+  {
+    "timestamp": "2024-12-01T01:00:00",
+    "timestampUTC": "2024-12-01T00:00:00Z",
+    "mba": "FI",
+    "imbalance": 53.382002,
+    "imbalancePurchase": 97.671731,
+    "imbalanceSales": 44.289729
+  },
+  {
+    "timestamp": "2024-12-01T01:15:00",
+    "timestampUTC": "2024-12-01T00:15:00Z",
+    "mba": "FI",
+    "imbalance": 54.732165,
+    "imbalancePurchase": 107.766712,
+    "imbalanceSales": 53.034547
+  }
+]
