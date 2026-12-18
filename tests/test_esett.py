@@ -109,3 +109,17 @@ def test_esett__config_loads():
     cfg_path = Path(__file__).resolve().parent.parent / "config" / "esett.yaml"
     cfg = load_esett_config(cfg_path)
     assert cfg.mba == MBA
+
+
+def test_esett__backfill_chunk_under_api_cap():
+    """EXP13/EXP16 responses cap near 20k rows; catalogue uses 31-day windows."""
+    from datetime import UTC, datetime, timedelta
+
+    from tuulivahti.sources.base import chunk_windows
+
+    entry = load_catalog(CATALOG).get("esett_imbalance_mwh")
+    assert entry.backfill_chunk_days == 31
+    start = datetime(2024, 1, 1, tzinfo=UTC)
+    windows = list(chunk_windows(entry, start, start + timedelta(days=90)))
+    assert all((end - s).days <= 31 for s, end in windows)
+    assert sum(1 for _ in windows) >= 3

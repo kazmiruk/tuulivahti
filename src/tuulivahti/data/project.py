@@ -32,6 +32,7 @@ DEFAULT_FILES: dict[str, str] = {
     "nowcast.yaml": "config/nowcast.yaml",
     "levels.yaml": "config/levels.yaml",
     "blend.yaml": "config/blend.yaml",
+    "imbalance.yaml": "config/imbalance.yaml",
 }
 
 

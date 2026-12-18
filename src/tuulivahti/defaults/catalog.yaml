@@ -301,6 +301,7 @@ series:
     unit: MWh
     resolution_s: 900
     backfill_start: 2023-05-22
+    backfill_chunk_days: 31
     forecast: true
     issue_rule: source_issue_time
     description: "eSett net imbalance volume per 15 min (single balance FI MBA)"
@@ -311,6 +312,7 @@ series:
     unit: MWh
     resolution_s: 900
     backfill_start: 2023-05-22
+    backfill_chunk_days: 31
     forecast: true
     issue_rule: source_issue_time
     description: "eSett aggregated onshore wind production per 15 min"
@@ -321,6 +323,7 @@ series:
     unit: MWh
     resolution_s: 900
     backfill_start: 2023-05-22
+    backfill_chunk_days: 31
     forecast: true
     issue_rule: source_issue_time
     description: "eSett aggregated total production per 15 min"

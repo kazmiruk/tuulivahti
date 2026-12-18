@@ -1,0 +1,41 @@
+# M8 imbalance-direction research (replay only). Explained in openspec/changes/m8-imbalance-direction/.
+version: 1
+leads_min: [15, 30, 60, 120]
+interval_min: 15
+train_months: 6
+holdout_months: 2
+min_rows: 500
+# Conservative publication lags after interval end (seconds); V27 2026-12-18.
+lags_s:
+  fingrid_15m: 21600
+  calculated_imbalance_1m: 21600
+  wind_actual_15m: 1320
+  wind_actual_3m: 360
+  da_auction: 0
+  esett_15m: 2700
+criterion_min_gain_eur_per_mw_year: 1500
+battery:
+  power_mw: 1.0
+  energy_mwh: 1.0
+  efficiency: 0.88
+  soc_min_frac: 0.10
+  soc_max_frac: 0.90
+  degradation_eur_per_mwh: 10.0
+  variants:
+    - energy_mwh: 2.0
+spread_bucket_eur_per_mwh: [10, 40]
+policy_threshold_grid: [0.45, 0.5, 0.55, 0.6, 0.65]
+replay_filter_quality: replay
+sensitivity_fee_multipliers: [0.5, 1.0, 1.5]
+sensitivity_degradation_eur_per_mwh: [0.0, 10.0, 20.0]
+evaluation_regimes:
+  - key: full
+    label: Full history
+  - key: calc_imbalance_era
+    label: Calculated imbalance (from 2025-06-25 UTC)
+    target_start_utc_from: "2025-06-25T00:00:00+00:00"
+    require_nonzero_calc_imb: true
+  - key: fg_rt_snapshot_era
+    label: FG-RT snapshots (from 2026-12-02 UTC)
+    target_start_utc_from: "2026-12-02T00:00:00+00:00"
+    require_fg_rt_snapshot: true

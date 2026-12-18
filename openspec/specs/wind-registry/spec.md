@@ -1,7 +1,7 @@
 # wind-registry Specification
 
 ## Purpose
-TBD - created by archiving change m1-weather-and-fleet. Update Purpose after archive.
+Versioned Finnish wind park registry (locations, capacities, clusters) for satellite-to-fleet and power-curve nowcasts; reconciled against public registers and Fingrid fleet totals.
 ## Requirements
 ### Requirement: Registry build
 The system SHALL build `registry_wind_parks` from the Energy Authority register, enrich it from the Suomen Uusiutuvat lists and ENTSO-E installed capacity per unit, and assign a stable `park_id` to each park.

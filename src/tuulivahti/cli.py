@@ -548,6 +548,35 @@ def blend(
 
 
 @app.command()
+def imbalance(
+    path: PathOption = Path("."),
+    evaluate: Annotated[
+        bool,
+        typer.Option(
+            "--evaluate",
+            help="Replay-only spread-sign models and virtual-battery policies; "
+            "writes reports/imbalance_direction.md.",
+        ),
+    ] = False,
+) -> None:
+    """M8 research: imbalance direction and battery backtest (not live trading)."""
+    if not evaluate:
+        typer.echo("use --evaluate", err=True)
+        raise typer.Exit(code=EXIT_USAGE)
+    from tuulivahti.config import load_imbalance_config
+    from tuulivahti.engine.imbalance_direction import run_evaluate
+
+    paths, _catalog, store, _event_store, _plugins = _open_project(path)
+    cfg = load_imbalance_config(paths.config_dir / "imbalance.yaml")
+    settle_cfg = load_settle_config(paths.config_dir / "settle.yaml")
+    _metrics, _battery, report = run_evaluate(store, paths.data_dir, cfg, settle_cfg)
+    out = paths.root / "reports" / "imbalance_direction.md"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(report, encoding="utf-8")
+    typer.echo(f"wrote {out}")
+
+
+@app.command()
 def serve(
     path: PathOption = Path("."),
     host: Annotated[
