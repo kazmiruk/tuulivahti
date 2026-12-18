@@ -1,7 +1,7 @@
 # horizon-blend Specification
 
 ## Purpose
-TBD - created by archiving change m7-horizon-models. Update Purpose after archive.
+Fit and apply lead-specific linear combinations of nowcast inputs under as-of rules for horizons out to six hours and beyond when data exist.
 ## Requirements
 ### Requirement: Horizons and leads
 The system SHALL define the horizons in `config/blend.yaml` as lists of leads (default: 15, 30, 60, 90, 120, 180, 240, 300 and 360 minutes, the leads of V20; the short, medium and long groups are labels on these leads, and leads beyond 6 hours are added when their replay exists) and SHALL fit and store the combination separately for each lead.

@@ -1,7 +1,7 @@
 # data-ingestion Specification
 
 ## Purpose
-TBD - created by archiving change m0-markets-core. Update Purpose after archive.
+Ingest public market and weather time series through source plugins driven by the catalogue, with rate limits, checkpoints and resilience suitable for backfill and live update.
 ## Requirements
 ### Requirement: Configurable catalogue
 The system SHALL read every series, its source, source ID, unit, expected resolution, backfill start and flags (`forecast`, `snapshot`, `not_as_of`) from `config/catalog.yaml`.

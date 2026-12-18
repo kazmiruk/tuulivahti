@@ -251,6 +251,7 @@ def test_registry__capacity_vs_fingrid_series(store, make_frame) -> None:
     from datetime import UTC, datetime
 
     from tuulivahti.registry.capacity_check import build_capacity_report, registry_capacity_mw_at
+
     t0 = datetime(2024, 6, 1, 0, 0, tzinfo=UTC)
     store.upsert(make_frame("wind_capacity_fcst_basis", start=t0, n=2, step_s=86400, value=5000.0))
     parks = pl.DataFrame(

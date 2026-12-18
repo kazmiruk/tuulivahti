@@ -164,12 +164,7 @@ class EventStore:
         paths = sorted((self.events_dir / f"key={key}").glob("month=*/part.parquet"))
         if not paths:
             return None
-        latest = (
-            pl.scan_parquet(paths)
-            .select(pl.col("published_at_utc").max())
-            .collect()
-            .item()
-        )
+        latest = pl.scan_parquet(paths).select(pl.col("published_at_utc").max()).collect().item()
         return latest
 
 

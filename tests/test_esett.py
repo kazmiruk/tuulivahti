@@ -50,6 +50,7 @@ def test_esett__fetch_imbalance_integration(tmp_path):
     )
     cfg = EsettConfig()
     client = EsettClient(cfg, esett_limiter(tmp_path))
+
     def clock() -> datetime:
         return datetime(2024, 12, 2, tzinfo=UTC)
 

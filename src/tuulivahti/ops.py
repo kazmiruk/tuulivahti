@@ -214,9 +214,7 @@ def run_update(
                 else:
                     start = _as_utc_midnight(entry.backfill_start)
                     by_update = False
-                frame = fetch_events(
-                    entry.key, start, now, by_update_time=by_update
-                )
+                frame = fetch_events(entry.key, start, now, by_update_time=by_update)
                 _ingest_events(event_store, frame, outcome)
             elif entry.snapshot:
                 frame = plugin.snapshot(entry.key)
@@ -310,9 +308,7 @@ def run_backfill(
                         raise SourceError(
                             f"source {entry.source!r} has no event fetch for {entry.key}"
                         )
-                    frame = fetch_events(
-                        entry.key, window_start, window_end, by_update_time=False
-                    )
+                    frame = fetch_events(entry.key, window_start, window_end, by_update_time=False)
                     _ingest_events(event_store, frame, chunk)
                 else:
                     frame = plugin.fetch(entry.key, window_start, window_end)

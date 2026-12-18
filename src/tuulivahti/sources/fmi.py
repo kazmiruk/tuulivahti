@@ -194,9 +194,11 @@ class FmiClient:
             else:
                 if response.status_code == 200:
                     return response.text
-                if response.status_code == 400 and (
-                    exc := _wfs_exception(response.text)
-                ) and "fmisid" in exc.lower():
+                if (
+                    response.status_code == 400
+                    and (exc := _wfs_exception(response.text))
+                    and "fmisid" in exc.lower()
+                ):
                     raise SourceError(f"FMI WFS: {exc}")
                 reason = f"HTTP {response.status_code}"
             if attempt == 5:
@@ -237,6 +239,7 @@ class FmiPlugin:
         self._clock = clock
         self._stations = {s.fmisid: s for s in cfg.stations}
         self._allowed = set(self._stations)
+
     def _iso(self, moment: datetime) -> str:
         return moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -312,9 +315,7 @@ class FmiPlugin:
             fetched_at=ingested_at,
         )
 
-    def _parse_soundings_hub(
-        self, xml: str, ingested_at: datetime
-    ) -> list[dict[str, object]]:
+    def _parse_soundings_hub(self, xml: str, ingested_at: datetime) -> list[dict[str, object]]:
         if (exc := _wfs_exception(xml)) is not None:
             raise SourceError(f"FMI soundings: {exc}")
         rows: list[dict[str, object]] = []
@@ -386,7 +387,7 @@ class FmiPlugin:
             starttime=self._iso(start),
             endtime=self._iso(end),
         )
-        urls = re.findall(r'https://opendata\.fmi\.fi/download[^<]+format=grib2[^<]*', xml)
+        urls = re.findall(r"https://opendata\.fmi\.fi/download[^<]+format=grib2[^<]*", xml)
         if not urls:
             raise SourceUnavailable("FMI MEPS: no GRIB download URL in WFS response")
         url = urls[-1].replace("&amp;", "&")

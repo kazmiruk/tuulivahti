@@ -325,9 +325,7 @@ class EsettPlugin:
             "mba": [mba],
         }
         if route.fee_code is not None:
-            fee_rows = self.client.get_json(
-                route.path, {"country": "FI", "fee": route.fee_code}
-            )
+            fee_rows = self.client.get_json(route.path, {"country": "FI", "fee": route.fee_code})
             raw = expand_fee_steps(
                 fee_rows,
                 entry=entry,
@@ -359,4 +357,3 @@ class EsettPlugin:
 
     def licence(self) -> LicenceInfo:
         return ESETT_LICENCE
-
