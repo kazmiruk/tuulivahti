@@ -1,0 +1,23 @@
+# Fingrid benchmark (M5): competitors, horizons and ramp detection.
+# Explained in: openspec/changes/m5-fingrid-benchmark/design.md and docs/benchmark.md.
+#
+# version                 schema version
+# horizons_min            evaluation leads (10 min uses 15-minute grid; native step is 15 min)
+# ramp_window_min         length of ramp event window
+# ramp_fraction_capacity  minimum |ΔP|/capacity in the window
+# detect_fraction         forecast must reach this share of |ΔP| with correct sign
+# observation_lag_min     persistence uses actuals this long after interval end (V16)
+# holdout_months          final months reported separately (replay nowcast)
+# min_live_months         headline gate (live FG-RT snapshots)
+# min_ramp_events         headline gate
+# bootstrap_draws         day resamples for 95 % intervals
+version: 1
+horizons_min: [15, 30, 60, 120, 240]
+ramp_window_min: 60
+ramp_fraction_capacity: 0.10
+detect_fraction: 0.50
+observation_lag_min: 22
+holdout_months: 2
+min_live_months: 3
+min_ramp_events: 30
+bootstrap_draws: 1000

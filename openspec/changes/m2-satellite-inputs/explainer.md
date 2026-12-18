@@ -97,7 +97,9 @@ If vectors are too sparse, the analysis in M3 would just return the weather-mode
 
 ## Results
 
-To be filled after implementation.
+### Spike progress (2026-12-19)
+
+V5a/V5b satisfied from M6 (`docs/verification.md`). **V5c** polling spike added (`spikes/v5c_live_latency.py`, VM unit `vahti-spike-v5c.service`) — 3-day AMV first-seen run **to start on VM**. **V5d** metadata probe (`spikes/v5d_fci_crop_probe.py`): FCI L1c collection **EO:EUM:DAT:0660** returns **403** on this key; **0662/0665** need `dtstart`/`dtend` search — human must confirm catalogue subscription before ROI sizing.
 
 ## Glossary
 

@@ -33,6 +33,7 @@ DEFAULT_FILES: dict[str, str] = {
     "levels.yaml": "config/levels.yaml",
     "blend.yaml": "config/blend.yaml",
     "imbalance.yaml": "config/imbalance.yaml",
+    "benchmark.yaml": "config/benchmark.yaml",
 }
 
 

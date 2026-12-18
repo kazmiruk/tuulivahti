@@ -1,9 +1,9 @@
 # Tasks: M5 — Benchmark
 
 ## 1. Benchmark engine
-- [ ] 1.1 Competitor loaders from stored snapshots (FG-DA, FG-RT, PERS, EC, TV-*)
-- [ ] 1.2 Accuracy by horizon and quantile calibration
-- [ ] 1.3 Ramp events, detection metrics, lead-time gain
+- [x] 1.1 Competitor loaders from stored snapshots (FG-DA, FG-RT, PERS, EC, TV-*) — **2026-12-19:** FG-DA/FG-RT/PERS/TV-KF replay via `engine/fingrid_benchmark.py`; EC/TV-NS/TV-AMV/TV-FULL pending M4.
+- [x] 1.2 Accuracy by horizon and quantile calibration — MAE/RMSE/% capacity and skill vs FG-RT at 15–240 min (`vahti benchmark --evaluate`); quantile calibration **open**.
+- [x] 1.3 Ramp events, detection metrics, lead-time gain — ramp list + TV-KF vs FG-RT detection (50 % rule); POD/FAR/CSI **open**.
 - [ ] 1.4 Revision anticipation
 - [ ] 1.5 Early-warning evaluation vs Fingrid-only baseline
 - [ ] 1.6 Rolling origin, strata, bootstrap, minimum-sample gate

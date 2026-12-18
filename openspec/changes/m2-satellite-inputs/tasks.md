@@ -3,8 +3,8 @@
 ## 0. Verification spike
 - [x] 0.1 V5a: download 7 days of Meteosat-12 AMVs; count vectors in the Finland box by layer, QI and hour; compare with a 50–55°N control box (first pass **2026-12-02**, M6 task 0.5 / `spikes/v5_amv_density.py`; recorded in `docs/verification.md` V5a; four-week figure and control box formalisation still for M2 gate)
 - [x] 0.2 V5b: find archive start date and publication-time fields (M6 **2026-12-02**, archive from **2025-01-27**, `ingested` **~29 min**; V5b row in `docs/verification.md`)
-- [ ] 0.3 V5c: measure live latency of AMV and FCI L1c products for 3 days
-- [ ] 0.4 V5d: test Data Tailor ROI crop and chunk-level download; measure MB per 10-min crop
+- [ ] 0.3 V5c: measure live latency of AMV and FCI L1c products for 3 days — `spikes/v5c_live_latency.py` + `deploy/vm/vahti-spike-v5c.service` (**start on VM 2026-12-19**; FCI collection TBD after catalogue access)
+- [ ] 0.4 V5d: test Data Tailor ROI crop and chunk-level download; measure MB per 10-min crop — **2026-12-19:** `spikes/v5d_fci_crop_probe.py` (metadata probe; EO:EUM:DAT:0660 **403**, 0662/0665 need `dtstart`/`dtend` — record in verification)
 
 ## 1. AMV ingestion
 - [x] 1.1 Plugin with `eumdac`, BUFR decoding with eccodes (**prototype in M6** `src/tuulivahti/sources/eumetsat.py`; M2 = productionise retention, archive depth, tests against M2 spec scenarios)

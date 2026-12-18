@@ -559,6 +559,35 @@ def load_imbalance_config(path: Path) -> ImbalanceConfig:
     return ImbalanceConfig.model_validate(yaml.safe_load(Path(path).read_text("utf-8")) or {})
 
 
+class BenchmarkConfig(BaseModel):
+    """Settings from `config/benchmark.yaml` (M5 Fingrid benchmark)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    version: int = 1
+    horizons_min: list[int] = Field(default_factory=lambda: [15, 30, 60, 120, 240])
+    ramp_window_min: int = Field(default=60, ge=15)
+    ramp_fraction_capacity: float = Field(default=0.10, gt=0, le=1)
+    detect_fraction: float = Field(default=0.50, gt=0, le=1)
+    observation_lag_min: int = Field(default=22, ge=0)
+    holdout_months: int = Field(default=2, ge=0)
+    min_live_months: int = Field(default=3, ge=0)
+    min_ramp_events: int = Field(default=30, ge=1)
+    bootstrap_draws: int = Field(default=1000, ge=100)
+
+    @model_validator(mode="after")
+    def _horizons(self) -> BenchmarkConfig:
+        if not self.horizons_min or any(lead <= 0 for lead in self.horizons_min):
+            raise ValueError("horizons_min must be positive")
+        return self
+
+
+def load_benchmark_config(path: Path) -> BenchmarkConfig:
+    if not Path(path).is_file():
+        return BenchmarkConfig()
+    return BenchmarkConfig.model_validate(yaml.safe_load(Path(path).read_text("utf-8")) or {})
+
+
 class RegistryConfig(BaseModel):
     """URLs for `vahti registry build` (M1 wind fleet registry)."""
 

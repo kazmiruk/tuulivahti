@@ -1,0 +1,18 @@
+[Unit]
+Description=V5c spike: EUMETSAT live latency poll (3 days, 2 min interval)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=vahti
+WorkingDirectory=/opt/tuulivahti
+ExecStart=/opt/tuulivahti/.venv/bin/python spikes/v5c_live_latency.py --days 3 --interval-s 120
+TimeoutStartSec=280000
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/tuulivahti/spikes
+StandardOutput=append:/opt/tuulivahti/reports/v5c_live_latency.log
+StandardError=append:/opt/tuulivahti/reports/v5c_live_latency.log

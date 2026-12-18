@@ -577,6 +577,36 @@ def imbalance(
 
 
 @app.command()
+def benchmark(
+    path: PathOption = Path("."),
+    evaluate: Annotated[
+        bool,
+        typer.Option(
+            "--evaluate",
+            help="Fingrid benchmark (FG-DA/FG-RT/PERS/TV-KF); writes reports/fingrid_benchmark.md.",
+        ),
+    ] = False,
+) -> None:
+    """M5: benchmark against Fingrid (preliminary until ≥3 live months)."""
+    if not evaluate:
+        typer.echo("use --evaluate", err=True)
+        raise typer.Exit(code=EXIT_USAGE)
+    from tuulivahti.config import load_benchmark_config
+    from tuulivahti.engine.fingrid_benchmark import run_evaluate
+
+    paths, _catalog, store, _event_store, _plugins = _open_project(path)
+    cfg = load_benchmark_config(paths.config_dir / "benchmark.yaml")
+    meta, report = run_evaluate(store, paths.data_dir, cfg)
+    out = paths.root / "reports" / "fingrid_benchmark.md"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(report, encoding="utf-8")
+    tag = "preliminary" if meta["preliminary"] else "ok"
+    typer.echo(
+        f"wrote {out} ({tag}, ramps={meta['ramp_events']}, live_months={meta['live_months']})"
+    )
+
+
+@app.command()
 def serve(
     path: PathOption = Path("."),
     host: Annotated[

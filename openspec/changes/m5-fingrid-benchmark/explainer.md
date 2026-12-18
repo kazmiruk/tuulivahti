@@ -95,7 +95,9 @@ Forecast comparisons are easy to get wrong in ways that flatter the author:
 
 ## Results
 
-To be filled after implementation.
+### Preliminary replay slice (2026-12-19)
+
+`vahti benchmark --evaluate` on the VM pull (2026-12-19): **PRELIMINARY** (1 live FG-RT month; 358 ramp events on actuals). Overlap window where FG-RT snapshots exist (~1.6k quarters/lead): at **15 min** MAE **1.93 %** cap (FG-RT) vs **2.00 %** (TV-KF replay) vs **2.09 %** (persistence). Lead-time gain table empty so far — FG-RT history starts Dec 2026; TV-KF replay issued times do not yet detect ramps under the 50 % rule. TV-NS/TV-AMV/TV-FULL pending M4. Report: `reports/fingrid_benchmark.md`.
 
 ## Glossary
 
