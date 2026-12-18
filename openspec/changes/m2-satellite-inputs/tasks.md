@@ -1,14 +1,14 @@
 # Tasks: M2 — Satellite inputs
 
 ## 0. Verification spike
-- [ ] 0.1 V5a: download 7 days of Meteosat-12 AMVs; count vectors in the Finland box by layer, QI and hour; compare with a 50–55°N control box
-- [ ] 0.2 V5b: find archive start date and publication-time fields
+- [x] 0.1 V5a: download 7 days of Meteosat-12 AMVs; count vectors in the Finland box by layer, QI and hour; compare with a 50–55°N control box (first pass **2026-12-02**, M6 task 0.5 / `spikes/v5_amv_density.py`; recorded in `docs/verification.md` V5a; four-week figure and control box formalisation still for M2 gate)
+- [x] 0.2 V5b: find archive start date and publication-time fields (M6 **2026-12-02**, archive from **2025-01-27**, `ingested` **~29 min**; V5b row in `docs/verification.md`)
 - [ ] 0.3 V5c: measure live latency of AMV and FCI L1c products for 3 days
 - [ ] 0.4 V5d: test Data Tailor ROI crop and chunk-level download; measure MB per 10-min crop
 
 ## 1. AMV ingestion
-- [ ] 1.1 Plugin with `eumdac`, BUFR decoding with eccodes
-- [ ] 1.2 Crop to extended box; store fields incl. QI, pressure, channel, obs and publication times
+- [x] 1.1 Plugin with `eumdac`, BUFR decoding with eccodes (**prototype in M6** `src/tuulivahti/sources/eumetsat.py`; M2 = productionise retention, archive depth, tests against M2 spec scenarios)
+- [x] 1.2 Crop to extended box; store fields incl. QI, pressure, channel, obs and publication times (**M6** live + partial archive; M2 extends backfill to M0 window)
 - [ ] 1.3 Archive backfill for the period covered by M0 data
 
 ## 2. FCI imagery
