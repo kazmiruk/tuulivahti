@@ -336,9 +336,7 @@ def _rolling_score_plan(
     months: list[str], holdout: int, train_min: int
 ) -> list[tuple[str, list[str], str]]:
     ordered = sorted(months)
-    holdout_set = (
-        set(ordered[-holdout:]) if holdout > 0 and len(ordered) > holdout else set()
-    )
+    holdout_set = set(ordered[-holdout:]) if holdout > 0 and len(ordered) > holdout else set()
     plan: list[tuple[str, list[str], str]] = []
     for i, month in enumerate(ordered):
         train = ordered[:i]
@@ -528,9 +526,7 @@ def run_evaluate(
     sensitivity_rows: list[dict[str, object]] = []
     threshold_rows: list[dict[str, object]] = []
     energy_variants = list(
-        dict.fromkeys(
-            [cfg.battery.energy_mwh, *[v.energy_mwh for v in cfg.battery.variants]]
-        )
+        dict.fromkeys([cfg.battery.energy_mwh, *[v.energy_mwh for v in cfg.battery.variants]])
     )
 
     for lead in cfg.leads_min:
@@ -640,9 +636,7 @@ def run_evaluate(
                     policy_daily: dict[str, pl.DataFrame] = {}
                     policy_eur: dict[str, float] = {}
                     for pname, pred in policies.items():
-                        daily = _daily_profit(
-                            test, pred, energy_mwh=energy_mwh, **bat_kw
-                        )
+                        daily = _daily_profit(test, pred, energy_mwh=energy_mwh, **bat_kw)
                         policy_daily[pname] = daily
                         policy_eur[pname] = annualize_profit(daily, cfg.battery.power_mw)
                         battery_rows.append(
@@ -668,16 +662,14 @@ def run_evaluate(
                             suffix="_naive",
                         )
                         ci = _bootstrap_mean(
-                            (
-                                gap_daily["profit_eur"] - gap_daily["profit_eur_naive"]
-                            ).to_numpy()
+                            (gap_daily["profit_eur"] - gap_daily["profit_eur_naive"]).to_numpy()
                         )
                         gap_year = annualize_profit(
                             gap_daily.select(
                                 pl.col("day"),
-                                (
-                                    pl.col("profit_eur") - pl.col("profit_eur_naive")
-                                ).alias("profit_eur"),
+                                (pl.col("profit_eur") - pl.col("profit_eur_naive")).alias(
+                                    "profit_eur"
+                                ),
                             ),
                             cfg.battery.power_mw,
                         )
@@ -698,10 +690,15 @@ def run_evaluate(
                             }
                         )
 
-                if lead == 15 and period == "test" and regime.key in {
-                    "full",
-                    "calc_imbalance_era",
-                }:
+                if (
+                    lead == 15
+                    and period == "test"
+                    and regime.key
+                    in {
+                        "full",
+                        "calc_imbalance_era",
+                    }
+                ):
                     energy_mwh = cfg.battery.energy_mwh
                     threshold = tune_threshold(
                         train,
@@ -712,9 +709,7 @@ def run_evaluate(
                         energy_mwh=energy_mwh,
                     )
                     pooled_test.append(test)
-                    pooled_thresh_sign.append(
-                        proba_to_sign(preds["hgb_proba"], classes, threshold)
-                    )
+                    pooled_thresh_sign.append(proba_to_sign(preds["hgb_proba"], classes, threshold))
 
             if lead == 15 and pooled_test:
                 concat = pl.concat(pooled_test)
@@ -737,9 +732,7 @@ def run_evaluate(
                                 "policy": "hgb_thresh",
                                 "fee_mult": fee_mult,
                                 "degradation_eur_per_mwh": deg,
-                                "eur_per_mw_year": annualize_profit(
-                                    daily, cfg.battery.power_mw
-                                ),
+                                "eur_per_mw_year": annualize_profit(daily, cfg.battery.power_mw),
                                 "days": daily.height,
                             }
                         )
@@ -749,20 +742,23 @@ def run_evaluate(
     verdicts = pl.DataFrame(verdict_rows)
     sensitivity = pl.DataFrame(sensitivity_rows)
     thresholds = pl.DataFrame(threshold_rows)
-    return metrics, battery, render_report(
-        metrics, battery, verdicts, sensitivity, thresholds, cfg
-    )
+    return metrics, battery, render_report(metrics, battery, verdicts, sensitivity, thresholds, cfg)
 
 
 def _weighted_agg(metrics: pl.DataFrame, keys: list[str]) -> pl.DataFrame:
     if metrics.is_empty():
         return metrics
-    return metrics.group_by(keys).agg(
-        pl.col("n").sum().alias("n"),
-        (pl.col("accuracy") * pl.col("n")).sum().alias("_acc"),
-        pl.col("log_loss").mean().alias("log_loss"),
-        pl.col("base_rate").first().alias("base_rate"),
-    ).with_columns((pl.col("_acc") / pl.col("n")).alias("accuracy")).drop("_acc")
+    return (
+        metrics.group_by(keys)
+        .agg(
+            pl.col("n").sum().alias("n"),
+            (pl.col("accuracy") * pl.col("n")).sum().alias("_acc"),
+            pl.col("log_loss").mean().alias("log_loss"),
+            pl.col("base_rate").first().alias("base_rate"),
+        )
+        .with_columns((pl.col("_acc") / pl.col("n")).alias("accuracy"))
+        .drop("_acc")
+    )
 
 
 def render_report(
@@ -796,9 +792,7 @@ def render_report(
         lines.append(f"## Regime: {label} (`{regime_key}`)")
         lines.append("")
         full = (
-            metrics.filter(
-                (pl.col("regime") == regime_key) & (pl.col("feature_set") == "full")
-            )
+            metrics.filter((pl.col("regime") == regime_key) & (pl.col("feature_set") == "full"))
             if not metrics.is_empty()
             else metrics
         )
@@ -822,9 +816,7 @@ def render_report(
             lines.append("")
 
         reg_bat = (
-            battery.filter(pl.col("regime") == regime_key)
-            if not battery.is_empty()
-            else battery
+            battery.filter(pl.col("regime") == regime_key) if not battery.is_empty() else battery
         )
         if not reg_bat.is_empty():
             bat = reg_bat.group_by(["lead_min", "period", "policy", "energy_mwh"]).agg(
@@ -904,9 +896,7 @@ def render_report(
             lines.append("")
             lines.append("| fee × default | deg €/MWh | €/MW/year |")
             lines.append("| ---: | ---: | ---: |")
-            for r in reg_sens.sort("fee_mult", "degradation_eur_per_mwh").iter_rows(
-                named=True
-            ):
+            for r in reg_sens.sort("fee_mult", "degradation_eur_per_mwh").iter_rows(named=True):
                 lines.append(
                     f"| {r['fee_mult']:.1f} | {r['degradation_eur_per_mwh']:.0f} | "
                     f"{r['eur_per_mw_year']:.0f} |"
