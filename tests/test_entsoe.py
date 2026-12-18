@@ -328,7 +328,9 @@ def test_entsoe__wind_intraday_snapshot_uses_a40(tmp_path: Path):
     route = respx.get(API_BASE).mock(
         return_value=httpx.Response(
             200,
-            text=wind_document([full_period("2026-12-02T00:00Z", "2026-12-02T12:00Z", "PT15M", 48)]),
+            text=wind_document(
+                [full_period("2026-12-02T00:00Z", "2026-12-02T12:00Z", "PT15M", 48)]
+            ),
         )
     )
     clock = FakeClock()

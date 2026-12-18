@@ -13,8 +13,8 @@ import pytest
 
 from conftest import utc
 from tuulivahti.config import IngestConfig
-from tuulivahti.data.events import EventStore
 from tuulivahti.data.asof import apply_issue_rule
+from tuulivahti.data.events import EventStore
 from tuulivahti.ops import (
     EXIT_BUDGET,
     EXIT_FAILED,

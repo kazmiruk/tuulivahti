@@ -57,7 +57,6 @@ def test_entsoe_unavailability__version_rows_kept(tmp_path):
 
 @respx.mock
 def test_entsoe_unavailability__fetch_events_zip(tmp_path):
-    entry = load_catalog(CATALOG).get("entsoe_unavail_a80")
     zbuf = io.BytesIO()
     with zipfile.ZipFile(zbuf, "w") as zf:
         zf.writestr("001-test.xml", FIXTURE.read_bytes())
