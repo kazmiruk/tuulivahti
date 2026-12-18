@@ -1,0 +1,20 @@
+[Unit]
+Description=V5a spike: seven days Meteosat-12 FCI AMV density (M2 gate)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=vahti
+WorkingDirectory=/opt/tuulivahti
+ExecStart=/opt/tuulivahti/.venv/bin/python spikes/v5a_amv_density.py
+# Wall time is often 12–24 h (download + BUFR decode). Start manually:
+#   sudo systemctl start vahti-spike-v5a-amv.service
+TimeoutStartSec=172800
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/tuulivahti/cache /opt/tuulivahti/spikes /opt/tuulivahti/reports
+StandardOutput=append:/opt/tuulivahti/reports/v5a_amv_density.log
+StandardError=append:/opt/tuulivahti/reports/v5a_amv_density.log

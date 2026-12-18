@@ -102,7 +102,7 @@ launchctl bootout gui/$(id -u)/fi.tuulivahti.update      # stop it
 
 A laptop that sleeps misses runs: snapshots of the rolling forecast cannot be recovered afterwards, so prefer an always-on machine. `vahti quality` (M0 task 6.1) lists every gap longer than 30 minutes in the snapshot cadence.
 
-Long measurements (V16 over a full day, ECMWF backfill over weeks) belong on the **VM**, not on a laptop: systemd keeps the unit running while you are away, and `journalctl` / log files hold the outcome. After hand-over (`migrate-data.sh`), only the VM should collect; use `deploy/vm/pull-data.sh` for analysis copies.
+**Long jobs on the VM only** (not the laptop): anything expected to run more than about an hour — verification spikes (V5a, V16), `vahti backfill`, ECMWF catch-up, multi-day EUMETSAT pulls. A sleeping laptop stops the work; the VM stays up and systemd or `nohup` logs survive disconnects. After hand-over (`migrate-data.sh`), only the VM should collect; use `deploy/vm/pull-data.sh` for analysis copies. To resume a spike after copying a partial cache: `rsync -a cache/spike_v5a/ vahti@<ip>:/opt/tuulivahti/cache/spike_v5a/`, then `sudo systemctl start` the matching spike unit.
 
 ## Virtual machine (Azure)
 
@@ -118,6 +118,7 @@ An always-on machine matters because snapshots of the rolling forecast cannot be
 | `deploy/vm/vahti-update.{service,timer}` | `vahti update` every 5 minutes as an unprivileged user; writable paths limited to `data/`, `cache/`, `reports/`. |
 | `deploy/vm/vahti-ecmwf-poll.{service,timer}` | `vahti ecmwf poll` every 10 minutes: cropped ECMWF grid in `cache/ecmwf_grid/` plus cluster-point rows in the store. Runs can take up to an hour when catching up; partial runs resume on the next tick (`Persistent=true`). Enabled with the update timer after `migrate-data.sh`. |
 | `deploy/vm/vahti-spike-v16-day.service` | **Manual only:** `spikes/v16_actual_lag.py 288 300` (~24 h on the VM). Start when needed: `sudo systemctl start vahti-spike-v16-day.service`; log in `reports/v16_actual_lag.log`. No timer — does not run unless you ask. |
+| `deploy/vm/vahti-spike-v5a-amv.service` | **Manual only:** `spikes/v5a_amv_density.py` (seven days of AMV, ~12–24 h). Start: `sudo systemctl start vahti-spike-v5a-amv.service`; log in `reports/v5a_amv_density.log`; JSON in `spikes/output/v5a_amv_density.json`. Cache: `cache/spike_v5a/` (safe to rsync in progress). |
 | `deploy/vm/vahti-live.{service,timer}` | `vahti nowcast` then `vahti blend` every 5 minutes (live horizon combination, task 1.4); memory capped at 2 GB; not enabled by `deploy.sh`. Start it only after the replays: `sudo -u vahti sh -c 'cd /opt/tuulivahti && .venv/bin/vahti nowcast --replay && .venv/bin/vahti blend --replay'`, then `sudo systemctl enable --now vahti-live.timer`. |
 
 Order: `az login` → `deploy/azure/provision.sh --apply` → `deploy/vm/deploy.sh <ip>` → `deploy/vm/migrate-data.sh <ip>`. Afterwards the VM is the only collector; analysis happens locally on a copy made with `deploy/vm/pull-data.sh <ip>`. Logs: `journalctl -u vahti-update`.
