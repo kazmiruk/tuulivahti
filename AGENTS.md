@@ -24,6 +24,7 @@ Tuulivahti: satellite-informed wind nowcasting and imbalance early warning for F
 
 - **No real data or secrets in git.** `data/`, `cache/`, `reports/`, `.env` are ignored; tests use recorded HTTP or synthetic fixtures only.
 - **No live API calls in tests or CI.** Live calls only in collectors, spikes and manual runs.
+- **Long jobs on the VM.** Spikes, backfills, and any live pull expected to run longer than ~1 h run on the Azure VM (`deploy/vm/`, `docs/operations.md`), not on a developer laptop. Use the manual spike units or `nohup` there; pull results or `data/` locally for analysis.
 - **Respect rate limits.** Fingrid: ≤1 request per 2 s and ≤10 000 per 24 h per key. Every live call goes through the shared rate limiter, including spikes and backfills.
 - **As-of correctness.** Every forecast-like row has `issued_at_utc` = time it became available to us. Never use information from after a cutoff. ERA5 is `not_as_of` and is never a model input at prediction time.
 - **UTC, timezone-aware datetimes only.** Naive datetimes are bugs.

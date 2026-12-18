@@ -37,7 +37,7 @@ cd /opt/tuulivahti
 .venv/bin/vahti init >/dev/null
 sudo install -m 0644 deploy/vm/vahti-update.service deploy/vm/vahti-update.timer /etc/systemd/system/
 sudo install -m 0644 deploy/vm/vahti-ecmwf-poll.service deploy/vm/vahti-ecmwf-poll.timer /etc/systemd/system/
-sudo install -m 0644 deploy/vm/vahti-spike-v16-day.service /etc/systemd/system/
+sudo install -m 0644 deploy/vm/vahti-spike-v16-day.service deploy/vm/vahti-spike-v5a-amv.service /etc/systemd/system/
 sudo install -m 0644 deploy/vm/vahti-live.service deploy/vm/vahti-live.timer /etc/systemd/system/
 sudo systemctl daemon-reload
 # no timer is enabled here: migrate-data.sh starts the collector, and the live timer is started by
