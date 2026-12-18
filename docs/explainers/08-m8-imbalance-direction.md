@@ -100,7 +100,7 @@ Rolling monthly origin, 6-month minimum train, hold-out **2025-11** and **2025-1
 
 **Sensitivity** (lead 15, pooled test, `hgb_thresh`): fee ×0.5–1.5 and degradation 0–20 €/MWh move net result by **~3–4 k €/MW/year**; all grid points **remain negative** on `calc_imbalance_era`.
 
-**VM eSett backfill** (`spikes/m8_vm_followup.sh`): `esett_imbalance_mwh` **424 rows** from **2026-11-06** onward (earlier windows empty — check M1 catalogue/plugin on VM deploy); `esett_fee_imbalance` OK. Re-pull `data/` and re-run **V27** after deploy. FG-RT cannot be backfilled (snapshots only from collector start).
+**VM eSett backfill** (`spikes/m8_vm_followup.sh`, 2026-12-18/19): after chunking fix (`backfill_chunk_days: 31`) and deploy **`bcf828d`**, **`esett_imbalance_mwh`**, wind and total production each **~124k rows** from **2023-05-22** through **2026-12**; `esett_fee_imbalance` backfilled. Bulk rows still share one `issued_at_utc` per pull — **V27 keeps assumed 45 min** for eSett until live `vahti update` revisions accumulate. FG-RT cannot be backfilled (snapshots only from collector start).
 
 ## Glossary
 

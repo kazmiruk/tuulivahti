@@ -2,7 +2,9 @@
 
 ## Purpose
 Turn forecasts and prices into per-interval imbalance positions and euro costs for benchmark and portfolio variants.
+
 ## Requirements
+
 ### Requirement: Variant from the horizon combination
 `vahti settle` SHALL accept the variant `fg-da+tv-blend`, whose correction comes from stored combination rows (`nowcast_blend`), using for each delivery interval the latest value whose `issued_at_utc` is at least the lead time before the interval start and whose lead equals the configured lead.
 
@@ -52,3 +54,18 @@ Intervals without a day-ahead or imbalance price SHALL be excluded for all varia
 - **WHEN** the report covers 2024–2026
 - **THEN** the aFRR energy market start (12 June 2024) and mFRR energy activation market start (4 March 2025) are marked on the monthly chart
 
+### Requirement: Battery backtest fee alignment
+
+Battery imbalance settlement MUST use the same eSett imbalance fee defaults and unit assumptions as `vahti settle` / `config/settle.yaml` (V13), unless a sensitivity run explicitly overrides them in config.
+
+#### Scenario: Fee default
+- **WHEN** the battery backtest runs with default config
+- **THEN** the fee per MWh matches the settlement module's Finland imbalance fee for the quarter's date
+
+### Requirement: Benchmark documentation
+
+`docs/benchmark.md` MUST describe the virtual-battery imbalance-only euro formulas (energy at `P_imb`, degradation on throughput, fee on absolute energy) and how they relate to the wind-portfolio settlement formula.
+
+#### Scenario: Docs check
+- **WHEN** `python tools/docs_check.py` runs after the doc update
+- **THEN** the benchmark section contains a subsection referenceable from the M8 explainer
