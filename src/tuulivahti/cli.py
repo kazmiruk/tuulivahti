@@ -52,8 +52,10 @@ app = typer.Typer(
 
 registry_app = typer.Typer(help="Wind fleet registry (M1).", no_args_is_help=True)
 ecmwf_app = typer.Typer(help="ECMWF open-data grid snapshots (M1).", no_args_is_help=True)
+fci_app = typer.Typer(help="MTG FCI L1c tailor crops (M2).", no_args_is_help=True)
 app.add_typer(registry_app, name="registry")
 app.add_typer(ecmwf_app, name="ecmwf")
+app.add_typer(fci_app, name="fci")
 
 
 def _version_callback(value: bool) -> None:
@@ -291,6 +293,37 @@ def ecmwf_poll(path: PathOption = Path(".")) -> None:
         f"points inserted {result.points_inserted}; "
         f"grid cache {result.cache_bytes / 1e6:.0f} MB"
         + (f"; pruned {result.pruned_bytes / 1e6:.1f} MB" if result.pruned_bytes else "")
+    )
+
+
+@fci_app.command("fetch")
+def fci_fetch(
+    path: PathOption = Path("."),
+    prune: Annotated[
+        bool,
+        typer.Option("--prune", help="Remove crops older than retention_days after fetch."),
+    ] = True,
+) -> None:
+    """Download the latest FCI L1c tailor crop (long-running; run on VM timer)."""
+    import eumdac
+
+    from tuulivahti.config import load_fci_config
+    from tuulivahti.data.fci_store import FciCropStore
+    from tuulivahti.sources.fci_tailor import download_tailor_crop
+
+    paths, _catalog, _store, _event_store, _plugins = _open_project(path)
+    cfg = load_fci_config(paths.config_dir / "fci.yaml")
+    env = read_env(paths.root / ".env")
+    token = eumdac.AccessToken((env["EUMETSAT_KEY"], env["EUMETSAT_SECRET"]))
+    crop_store = FciCropStore(paths.data_dir, cfg)
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    dest = crop_store.crops_dir / f"fci_{stamp}.nc"
+    result = download_tailor_crop(token=token, cfg=cfg, dest=dest)
+    crop_store.register(result)
+    removed = crop_store.prune() if prune else 0
+    typer.echo(
+        f"wrote {result.path} ({result.download_bytes / 1e6:.1f} MB, "
+        f"sensing={result.sensing_start_utc}); pruned {removed} file(s)"
     )
 
 
@@ -595,14 +628,15 @@ def benchmark(
     if not evaluate:
         typer.echo("use --evaluate", err=True)
         raise typer.Exit(code=EXIT_USAGE)
-    from tuulivahti.config import load_benchmark_config
+    from tuulivahti.config import load_benchmark_config, load_imbalance_config
     from tuulivahti.engine.fingrid_benchmark import run_evaluate
     from tuulivahti.report import benchmark_html
 
     paths, _catalog, store, _event_store, _plugins = _open_project(path)
     cfg = load_benchmark_config(paths.config_dir / "benchmark.yaml")
     settle_cfg = load_settle_config(paths.config_dir / "settle.yaml")
-    meta, report = run_evaluate(store, paths.data_dir, cfg, settle_cfg)
+    imb_cfg = load_imbalance_config(paths.config_dir / "imbalance.yaml")
+    meta, report = run_evaluate(store, paths.data_dir, cfg, settle_cfg, imb_cfg)
     out = paths.root / "reports" / "fingrid_benchmark.md"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(report, encoding="utf-8")

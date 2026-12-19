@@ -1,0 +1,18 @@
+# MTG FCI L1c regional crops (M2): Data Tailor ROI on collection 0662.
+# Explained in: openspec/changes/m2-satellite-inputs/design.md and docs/sources.md.
+#
+# collection_id       EO:EUM:DAT:0662 (FDHSI)
+# tailor_product      Data Tailor product id (not the netCDF product_type string)
+# tailor_filter_id    band filter sharing one spatial grid (2 km IR/WV default)
+# roi_nswe            north, south, west, east degrees for Tailor ROI
+# retention_days      delete crop files older than this
+# tailor_timeout_s    max wait per Tailor job (~2 min typical; allow headroom)
+# search_hours        look back for the newest L1c product on fetch
+version: 1
+collection_id: EO:EUM:DAT:0662
+tailor_product: FCIL1FDHSI
+tailor_filter_id: fcil1fdhsi_2km
+roi_nswe: [71, 57, 10, 35]
+retention_days: 3
+tailor_timeout_s: 600
+search_hours: 6

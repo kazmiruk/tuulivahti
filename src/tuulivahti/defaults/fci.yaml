@@ -1,0 +1,9 @@
+# MTG FCI L1c regional crops (M2): Data Tailor ROI on collection 0662.
+version: 1
+collection_id: EO:EUM:DAT:0662
+tailor_product: FCIL1FDHSI
+tailor_filter_id: fcil1fdhsi_2km
+roi_nswe: [71, 57, 10, 35]
+retention_days: 3
+tailor_timeout_s: 600
+search_hours: 6

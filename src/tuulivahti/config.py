@@ -290,6 +290,34 @@ def load_amv_config(path: Path) -> AmvConfig:
     return AmvConfig.model_validate(yaml.safe_load(Path(path).read_text("utf-8")) or {})
 
 
+class FciConfig(BaseModel):
+    """Settings from `config/fci.yaml` (Data Tailor ROI crops, M2)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    version: int = 1
+    collection_id: str = "EO:EUM:DAT:0662"
+    tailor_product: str = "FCIL1FDHSI"
+    tailor_filter_id: str = "fcil1fdhsi_2km"
+    roi_nswe: tuple[float, float, float, float] = (71.0, 57.0, 10.0, 35.0)
+    retention_days: int = Field(default=3, ge=1)
+    tailor_timeout_s: float = Field(default=600.0, ge=60)
+    search_hours: int = Field(default=6, ge=1)
+
+    @model_validator(mode="after")
+    def _roi(self) -> FciConfig:
+        north, south, west, east = self.roi_nswe
+        if south >= north or west >= east:
+            raise ValueError("roi_nswe must be north,south,west,east with south<north west<east")
+        return self
+
+
+def load_fci_config(path: Path) -> FciConfig:
+    if not Path(path).is_file():
+        return FciConfig()
+    return FciConfig.model_validate(yaml.safe_load(Path(path).read_text("utf-8")) or {})
+
+
 class LevelsConfig(BaseModel):
     """Settings from `config/levels.yaml` (ECMWF pressure-level winds for the AMV departures)."""
 

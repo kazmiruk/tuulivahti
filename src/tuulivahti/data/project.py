@@ -29,6 +29,7 @@ DEFAULT_FILES: dict[str, str] = {
     "fmi.yaml": "config/fmi.yaml",
     "era5.yaml": "config/era5.yaml",
     "amv.yaml": "config/amv.yaml",
+    "fci.yaml": "config/fci.yaml",
     "nowcast.yaml": "config/nowcast.yaml",
     "levels.yaml": "config/levels.yaml",
     "blend.yaml": "config/blend.yaml",

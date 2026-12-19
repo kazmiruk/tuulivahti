@@ -17,7 +17,7 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-from tuulivahti.config import BenchmarkConfig, SettleConfig
+from tuulivahti.config import BenchmarkConfig, ImbalanceConfig, SettleConfig
 from tuulivahti.data.store import Store
 from tuulivahti.settle import Portfolio, run_settlement
 
@@ -330,6 +330,49 @@ def settlement_window(store: Store) -> tuple[datetime, datetime] | None:
     return start, end + timedelta(minutes=15)
 
 
+def euro_ramp_table(
+    store: Store,
+    settle_cfg: SettleConfig,
+    ramps: list[RampEvent],
+    *,
+    spread: float = 5.0,
+) -> list[dict]:
+    """National settlement on ramp windows only (start .. end + 1 h)."""
+    if not ramps:
+        return []
+    variants = ["fg-da", "fg-da+fg-rt", "fg-da+tv-kf", "fg-da+persistence"]
+    rows: list[dict] = []
+    for event in ramps[:40]:
+        start = event.start_utc
+        end = event.end_utc + timedelta(hours=1)
+        result = run_settlement(
+            store,
+            settle_cfg,
+            start=start,
+            end=end,
+            variants=variants,
+            portfolio=Portfolio(),
+            spread=spread,
+            require_corrections=True,
+        )
+        tv = result.summary.filter(pl.col("variant") == "fg-da+tv-kf")
+        base = result.summary.filter(pl.col("variant") == "fg-da")
+        if tv.is_empty() or base.is_empty():
+            continue
+        rows.append(
+            {
+                "start_utc": start,
+                "delta_mw": event.delta_mw,
+                "intervals": int(tv["intervals"][0]),
+                "tvkf_cost_py": float(tv["cost_per_mw_year"][0] or 0),
+                "fgda_cost_py": float(base["cost_per_mw_year"][0] or 0),
+                "saved_py": float(base["cost_per_mw_year"][0] or 0)
+                - float(tv["cost_per_mw_year"][0] or 0),
+            }
+        )
+    return rows
+
+
 def euro_table(
     store: Store,
     settle_cfg: SettleConfig,
@@ -475,6 +518,7 @@ def run_evaluate(
     data_dir: Path,
     cfg: BenchmarkConfig,
     settle_cfg: SettleConfig | None = None,
+    imbalance_cfg: ImbalanceConfig | None = None,
 ) -> tuple[dict, str]:
     """Compute tables and render the Markdown report."""
     nowcast_cache: dict[int, pl.DataFrame | None] = {}
@@ -539,6 +583,14 @@ def run_evaluate(
     )
     revision = revision_anticipation_metrics(store, data_dir, cfg, lead_min=gain_lead)
     ramp_pod = ramp_detection_rates(store, data_dir, ramps, cfg)
+    early_rows: list[dict] = []
+    if imbalance_cfg is not None:
+        from tuulivahti.engine.benchmark_early_warning import early_warning_rows
+
+        early_rows = early_warning_rows(store, data_dir, cfg, imbalance_cfg)
+    euro_ramp_rows: list[dict] = []
+    if settle_cfg is not None and ramps:
+        euro_ramp_rows = euro_ramp_table(store, settle_cfg, ramps)
     months_live = live_months(store)
     preliminary = months_live < cfg.min_live_months or len(ramps) < cfg.min_ramp_events
     title = "preliminary" if preliminary else "replay"
@@ -559,6 +611,8 @@ def run_evaluate(
         euro_end=euro_end,
         revision=revision,
         ramp_pod=ramp_pod,
+        early_rows=early_rows,
+        euro_ramp_rows=euro_ramp_rows,
         preliminary=preliminary,
         title=title,
     )
@@ -571,6 +625,8 @@ def run_evaluate(
         "euro_rows": euro_rows,
         "revision": revision,
         "ramp_pod": ramp_pod,
+        "early_rows": early_rows,
+        "euro_ramp_rows": euro_ramp_rows,
     }
     return meta, report
 
@@ -588,6 +644,8 @@ def render_report(
     euro_end: datetime | None,
     revision: dict,
     ramp_pod: list[dict],
+    early_rows: list[dict],
+    euro_ramp_rows: list[dict],
     preliminary: bool,
     title: str,
 ) -> str:
@@ -640,6 +698,36 @@ def render_report(
                 f"sign agreement **{revision['sign_agreement_pct']:.1f} %**.",
             ]
         )
+    if early_rows:
+        lines.extend(
+            [
+                "",
+                "## Early warning (hold-out, logistic)",
+                "",
+                "| lead | target | model | n_test | AUC | Brier | prec@70%rec |",
+                "|---:|---|---|---:|---:|---:|---:|",
+            ]
+        )
+        for row in early_rows:
+            lines.append(
+                f"| {row['lead_min']} | {row['target']} | {row['model']} | {row['n_test']} | "
+                f"{row['auc']:.3f} | {row['brier']:.3f} | {row['precision_at_recall']:.2f} |"
+            )
+    if euro_ramp_rows:
+        lines.extend(
+            [
+                "",
+                "## Euros on ramp windows (spread 5 €/MWh, tv-kf vs fg-da)",
+                "",
+                "| start (UTC) | Δ MW | intervals | tv-kf €/MW·y | fg-da €/MW·y | saved |",
+                "|---|---:|---:|---:|---:|---:|",
+            ]
+        )
+        for row in euro_ramp_rows[:20]:
+            lines.append(
+                f"| {row['start_utc']} | {row['delta_mw']:.0f} | {row['intervals']} | "
+                f"{row['tvkf_cost_py']:.0f} | {row['fgda_cost_py']:.0f} | {row['saved_py']:.0f} |"
+            )
     if ramp_pod:
         lines.extend(
             [
@@ -690,7 +778,7 @@ def render_report(
             "",
             "## Limitations",
             "",
-            "- Early-warning ROC/Brier vs Fingrid-only baseline pending (M5 task 1.5).",
+            "- Early-warning table is a logistic replay slice; bootstrap CIs not shown yet.",
             "- Ramp FAR/CSI and euro ramp breakdown not in this slice yet.",
             "- FG-RT history in the live store is still short; headline claims stay preliminary.",
             "- National errors smooth park-level imbalance; intraday spread is assumed for euros.",

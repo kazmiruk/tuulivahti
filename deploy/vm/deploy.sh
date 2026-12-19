@@ -39,6 +39,7 @@ sudo install -m 0644 deploy/vm/vahti-update.service deploy/vm/vahti-update.timer
 sudo install -m 0644 deploy/vm/vahti-ecmwf-poll.service deploy/vm/vahti-ecmwf-poll.timer /etc/systemd/system/
 sudo install -m 0644 deploy/vm/vahti-spike-v16-day.service deploy/vm/vahti-spike-v5a-amv.service deploy/vm/vahti-spike-v5c.service /etc/systemd/system/
 sudo install -m 0644 deploy/vm/vahti-live.service deploy/vm/vahti-live.timer /etc/systemd/system/
+sudo install -m 0644 deploy/vm/vahti-fci-crop.service deploy/vm/vahti-fci-crop.timer /etc/systemd/system/
 sudo systemctl daemon-reload
 # no timer is enabled here: migrate-data.sh starts the collector, and the live timer is started by
 # hand after the replays (docs/operations.md, "Virtual machine")

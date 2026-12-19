@@ -5,11 +5,11 @@
 - [x] 1.2 Accuracy by horizon and quantile calibration — MAE/RMSE/% capacity and skill vs FG-RT at 15–240 min (`vahti benchmark --evaluate`); quantile calibration **open**.
 - [x] 1.3 Ramp events, detection metrics, lead-time gain — ramp list + TV-KF vs FG-RT detection (50 % rule); POD on events in report; FAR/CSI **open**.
 - [x] 1.4 Revision anticipation — Pearson + sign agreement TV-KF−FG-RT vs next FG-RT snapshot (`revision_anticipation_metrics`, report section)
-- [ ] 1.5 Early-warning evaluation vs Fingrid-only baseline
+- [x] 1.5 Early-warning evaluation vs Fingrid-only baseline — logistic replay table (`benchmark_early_warning.py`, hold-out); bootstrap CIs **open**
 - [ ] 1.6 Rolling origin, strata, bootstrap, minimum-sample gate
 
 ## 2. Euros
-- [ ] 2.1 Settlement variants with nowcast corrections; ramp-period breakdown; spread sensitivity
+- [ ] 2.1 Settlement variants with nowcast corrections; ramp-period breakdown; spread sensitivity — ramp-window slice in report (`euro_ramp_table`); full breakdown **open**
 
 ## 3. Report
 - [ ] 3.1 HTML report sections per docs/benchmark.md

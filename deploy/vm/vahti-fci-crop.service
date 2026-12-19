@@ -1,0 +1,14 @@
+[Unit]
+Description=Tuulivahti FCI L1c Data Tailor crop (M2)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=vahti
+WorkingDirectory=/opt/tuulivahti
+Environment=VAHTI_DATA_DIR=/opt/tuulivahti/data
+Environment=VAHTI_CACHE_DIR=/opt/tuulivahti/cache
+ExecStart=/opt/tuulivahti/.venv/bin/vahti fci fetch --prune
+TimeoutStartSec=900
+Nice=10
