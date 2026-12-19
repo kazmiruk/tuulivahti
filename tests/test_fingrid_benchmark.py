@@ -100,9 +100,7 @@ def test_fingrid_benchmark__lead_time_gain_known_ramp():
             if key == "wind_fcst_fg_rt":
                 return pl.DataFrame(fg_rows)
             if key == "wind_fcst_fg_da":
-                return pl.DataFrame(
-                    [_series_row("wind_fcst_fg_da", ramp_start, 2000.0, issued=t0)]
-                )
+                return pl.DataFrame([_series_row("wind_fcst_fg_da", ramp_start, 2000.0, issued=t0)])
             if key == "nowcast_tvkf":
                 return pl.DataFrame(tv_rows)
             raise KeyError(key)

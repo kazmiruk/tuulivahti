@@ -11,14 +11,15 @@ Explained in: openspec/changes/m5-fingrid-benchmark/explainer.md and docs/benchm
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import numpy as np
 import polars as pl
 
-from tuulivahti.config import BenchmarkConfig
+from tuulivahti.config import BenchmarkConfig, SettleConfig
 from tuulivahti.data.store import Store
+from tuulivahti.settle import Portfolio, run_settlement
 
 ACTUAL_KEY = "wind_actual_15m"
 CAPACITY_KEY = "wind_capacity_fcst_basis"
@@ -318,6 +319,56 @@ def lead_time_gains_nowcast(
     return pl.DataFrame(rows)
 
 
+def settlement_window(store: Store) -> tuple[datetime, datetime] | None:
+    fg = store.read(FG_RT)
+    if fg.is_empty():
+        return None
+    start = fg["ts_start_utc"].min()
+    end = fg["ts_end_utc"].max()
+    if start is None or end is None:
+        return None
+    return start, end + timedelta(minutes=15)
+
+
+def euro_table(
+    store: Store,
+    settle_cfg: SettleConfig,
+    *,
+    spreads: tuple[float, ...] = (0.0, 5.0, 10.0),
+) -> tuple[list[dict], datetime | None, datetime | None]:
+    """National settlement on the FG-RT snapshot overlap (M5 task 2.1 slice)."""
+    window = settlement_window(store)
+    if window is None:
+        return [], None, None
+    start, end = window
+    variants = ["fg-da", "fg-da+fg-rt", "fg-da+tv-kf", "fg-da+persistence"]
+    rows: list[dict] = []
+    for spread in spreads:
+        result = run_settlement(
+            store,
+            settle_cfg,
+            start=start,
+            end=end,
+            variants=variants,
+            portfolio=Portfolio(),
+            spread=spread,
+            require_corrections=True,
+        )
+        for record in result.summary.iter_rows(named=True):
+            cost_py = record.get("cost_per_mw_year")
+            share = record.get("share_of_saving_pct")
+            rows.append(
+                {
+                    "spread": spread,
+                    "variant": record["variant"],
+                    "intervals": record["intervals"],
+                    "cost_per_mw_year": float(cost_py) if cost_py is not None else 0.0,
+                    "share_saved_pct": float(share) if share is not None else 0.0,
+                }
+            )
+    return rows, start, end
+
+
 def live_months(store: Store) -> int:
     fg = store.read(FG_RT)
     live = fg.filter(pl.col("quality_flag").is_null() | (pl.col("quality_flag") != "replay"))
@@ -331,6 +382,7 @@ def run_evaluate(
     store: Store,
     data_dir: Path,
     cfg: BenchmarkConfig,
+    settle_cfg: SettleConfig | None = None,
 ) -> tuple[dict, str]:
     """Compute tables and render the Markdown report."""
     nowcast_cache: dict[int, pl.DataFrame | None] = {}
@@ -391,6 +443,11 @@ def run_evaluate(
     months_live = live_months(store)
     preliminary = months_live < cfg.min_live_months or len(ramps) < cfg.min_ramp_events
     title = "preliminary" if preliminary else "replay"
+    euro_rows: list[dict] = []
+    euro_start: datetime | None = None
+    euro_end: datetime | None = None
+    if settle_cfg is not None:
+        euro_rows, euro_start, euro_end = euro_table(store, settle_cfg)
     report = render_report(
         accuracy_rows,
         skill_ci_rows,
@@ -398,6 +455,9 @@ def run_evaluate(
         len(ramps),
         months_live,
         cfg,
+        euro_rows=euro_rows,
+        euro_start=euro_start,
+        euro_end=euro_end,
         preliminary=preliminary,
         title=title,
     )
@@ -405,6 +465,9 @@ def run_evaluate(
         "preliminary": preliminary,
         "ramp_events": len(ramps),
         "live_months": months_live,
+        "accuracy_rows": accuracy_rows,
+        "skill_ci_rows": skill_ci_rows,
+        "euro_rows": euro_rows,
     }
     return meta, report
 
@@ -417,6 +480,9 @@ def render_report(
     live_months_count: int,
     cfg: BenchmarkConfig,
     *,
+    euro_rows: list[dict],
+    euro_start: datetime | None,
+    euro_end: datetime | None,
     preliminary: bool,
     title: str,
 ) -> str:
@@ -440,6 +506,24 @@ def render_report(
             f"| {row['lead_min']} | {row['competitor']} | {row['n']} | "
             f"{row['mae_pct_capacity']:.2f} | {row['skill_vs_fg_rt']:.3f} |"
         )
+    if euro_rows and euro_start and euro_end:
+        lines.extend(
+            [
+                "",
+                "## Euros (national, FG-RT overlap window)",
+                "",
+                f"Window: **{euro_start}** .. **{euro_end}** "
+                "(corrections required on all variants).",
+                "",
+                "| spread €/MWh | variant | intervals | €/MW·year | share saved vs fg-da |",
+                "|---:|---|---:|---:|---:|",
+            ]
+        )
+        for row in euro_rows:
+            lines.append(
+                f"| {row['spread']:.0f} | {row['variant']} | {row['intervals']} | "
+                f"{row['cost_per_mw_year']:.0f} | {row['share_saved_pct']:.1f} |"
+            )
     if skill_ci_rows:
         lines.extend(["", "## TV-KF − FG-RT daily MAE (bootstrap 95 %, MW)", ""])
         for row in skill_ci_rows:
