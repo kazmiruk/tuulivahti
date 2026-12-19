@@ -41,20 +41,13 @@ def read_env() -> dict[str, str]:
 
 
 def nominal_end(product: eumdac.product.Product) -> dt.datetime | None:
-    """Best-effort slot end from product title or properties."""
-    props = product.properties or {}
-    for key in ("date", "start", "beginningDateTime", "startDateTime"):
-        raw = props.get(key)
-        if not raw:
-            continue
-        try:
-            moment = dt.datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
-            if moment.tzinfo is None:
-                moment = moment.replace(tzinfo=dt.UTC)
-            return moment + dt.timedelta(minutes=30)
-        except ValueError:
-            continue
-    return None
+    """Nominal slot end: sensing_start + 30 min (FCI AMV half-hourly product)."""
+    start = getattr(product, "sensing_start", None)
+    if start is None:
+        return None
+    if start.tzinfo is None:
+        start = start.replace(tzinfo=dt.UTC)
+    return start + dt.timedelta(minutes=30)
 
 
 def poll_collection(
@@ -74,6 +67,9 @@ def poll_collection(
         seen.add(pid)
         first_seen = dt.datetime.now(dt.UTC)
         end = nominal_end(product)
+        ingested = getattr(product, "ingested", None)
+        if ingested is not None and ingested.tzinfo is None:
+            ingested = ingested.replace(tzinfo=dt.UTC)
         lag_s = (first_seen - end).total_seconds() if end else None
         if lag_s is not None:
             lags.append(lag_s)
@@ -82,6 +78,7 @@ def poll_collection(
             "product_id": pid,
             "first_seen_utc": first_seen.isoformat(),
             "nominal_end_utc": end.isoformat() if end else None,
+            "store_ingested_utc": ingested.isoformat() if ingested else None,
             "lag_s": lag_s,
         }
         log_handle.write(json.dumps(record) + "\n")
