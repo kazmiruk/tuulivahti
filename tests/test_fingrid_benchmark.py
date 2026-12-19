@@ -117,3 +117,59 @@ def test_fingrid_benchmark__lead_time_gain_known_ramp():
     gain = table["gain_min"][0]
     assert gain is not None
     assert gain > 0
+
+
+def test_fingrid_benchmark__revision_anticipation_sign_agreement():
+    """Scenario: Official revision follows — TV-KF deviation sign matches next FG-RT step."""
+    cfg = BenchmarkConfig()
+    t0 = datetime(2026, 1, 1, 10, 0, tzinfo=UTC)
+    targets = [t0 + timedelta(hours=2), t0 + timedelta(hours=3)]
+    fg_rows = []
+    tv_rows = []
+    for target in targets:
+        issue = target - timedelta(minutes=60)
+        fg_rows.extend(
+            [
+                _series_row("wind_fcst_fg_rt", target, 2000.0, issued=issue),
+                _series_row(
+                    "wind_fcst_fg_rt",
+                    target,
+                    2150.0,
+                    issued=issue + timedelta(minutes=30),
+                ),
+            ]
+        )
+        tv_rows.append(_series_row("nowcast_tvkf", target, 2100.0, issued=issue))
+    issue = targets[0] - timedelta(minutes=60)
+    actual = []
+    ts = t0
+    while ts <= targets[1]:
+        actual.append(_series_row("wind_actual_15m", ts, 2050.0))
+        ts += timedelta(minutes=15)
+    # Persistence lag (22 min): need an actual interval available before issue_time.
+    actual.append(_series_row("wind_actual_15m", issue - timedelta(minutes=45), 2040.0))
+    capacity = [_series_row("wind_capacity_fcst_basis", t0, 6000.0, issued=t0)]
+    da = [_series_row("wind_fcst_fg_da", target, 2000.0, issued=t0) for target in targets]
+
+    class FakeStoreRev:
+        def read(self, key: str) -> pl.DataFrame:
+            if key == "wind_fcst_fg_rt":
+                return pl.DataFrame(fg_rows)
+            if key == "nowcast_tvkf":
+                return pl.DataFrame(tv_rows)
+            if key == "wind_actual_15m":
+                return pl.DataFrame(actual)
+            if key == "wind_capacity_fcst_basis":
+                return pl.DataFrame(capacity)
+            if key == "wind_fcst_fg_da":
+                return pl.DataFrame(da)
+            raise KeyError(key)
+
+    metrics = fb.revision_anticipation_metrics(
+        FakeStoreRev(),  # type: ignore[arg-type]
+        __import__("pathlib").Path("/nonexistent"),
+        cfg,
+        lead_min=60,
+    )
+    assert metrics["n"] >= 1
+    assert metrics["sign_agreement_pct"] == 100.0
