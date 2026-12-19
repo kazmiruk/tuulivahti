@@ -369,6 +369,98 @@ def euro_table(
     return rows, start, end
 
 
+def revision_anticipation_metrics(
+    store: Store,
+    data_dir: Path,
+    cfg: BenchmarkConfig,
+    *,
+    lead_min: int = 60,
+) -> dict:
+    """Correlation and sign agreement: TV-KF − FG-RT vs next FG-RT snapshot on same target."""
+    frame = build_evaluation_rows(store, data_dir, cfg, lead_min, replay_only=False)
+    if frame.is_empty() or "tvkf_mw" not in frame.columns:
+        return {"lead_min": lead_min, "n": 0}
+    fg = store.read(FG_RT).select(
+        pl.col("ts_start_utc").alias("target_start_utc"),
+        pl.col("issued_at_utc"),
+        pl.col("value").alias("fg_rt_mw"),
+    )
+    devs: list[float] = []
+    deltas: list[float] = []
+    for row in frame.drop_nulls(subset=["tvkf_mw", "fg_rt_mw"]).iter_rows(named=True):
+        target = row["target_start_utc"]
+        issue = row["issue_time"]
+        dev = float(row["tvkf_mw"]) - float(row["fg_rt_mw"])
+        nxt = (
+            fg.filter(
+                (pl.col("target_start_utc") == target)
+                & (pl.col("issued_at_utc") > issue)
+                & (pl.col("issued_at_utc") < target)
+            )
+            .sort("issued_at_utc")
+            .head(1)
+        )
+        if nxt.is_empty():
+            continue
+        delta = float(nxt["fg_rt_mw"][0]) - float(row["fg_rt_mw"])
+        if delta == 0.0:
+            continue
+        devs.append(dev)
+        deltas.append(delta)
+    n = len(devs)
+    if n < 2:
+        return {"lead_min": lead_min, "n": n}
+    dev_arr = np.asarray(devs)
+    delta_arr = np.asarray(deltas)
+    corr = float(np.corrcoef(dev_arr, delta_arr)[0, 1])
+    sign_agree = float(np.mean(np.sign(dev_arr) == np.sign(delta_arr)))
+    return {
+        "lead_min": lead_min,
+        "n": n,
+        "pearson_r": corr,
+        "sign_agreement_pct": 100.0 * sign_agree,
+    }
+
+
+def _nowcast_snapshots(store: Store, data_dir: Path) -> pl.DataFrame:
+    nc = load_nowcast_leads(data_dir, 60)
+    if nc is not None and "tvkf_mw" in nc.columns:
+        return nc.rename({"target_start_utc": "ts_start_utc", "tvkf_mw": "value"}).select(
+            "ts_start_utc", "issued_at_utc", "value"
+        )
+    snap = store.read("nowcast_tvkf")
+    return snap.select("ts_start_utc", "issued_at_utc", "value")
+
+
+def ramp_detection_rates(
+    store: Store,
+    data_dir: Path,
+    events: list[RampEvent],
+    cfg: BenchmarkConfig,
+) -> list[dict]:
+    """Share of ramp events detected before ramp end (POD proxy on actual ramps)."""
+    if not events:
+        return []
+    fg_rt = store.read(FG_RT)
+    tvkf = _nowcast_snapshots(store, data_dir)
+    rows = []
+    for label, snap in (("FG-RT", fg_rt), ("TV-KF", tvkf)):
+        detected = sum(
+            1
+            for event in events
+            if first_detection_time(snap, event, cfg, before=event.end_utc) is not None
+        )
+        rows.append(
+            {
+                "competitor": label,
+                "events": len(events),
+                "detected": detected,
+                "pod": detected / len(events),
+            }
+        )
+    return rows
+
+
 def live_months(store: Store) -> int:
     fg = store.read(FG_RT)
     live = fg.filter(pl.col("quality_flag").is_null() | (pl.col("quality_flag") != "replay"))
@@ -433,13 +525,20 @@ def run_evaluate(
     ramps = detect_ramps_from_store(store, cfg)
     max_ramps_lead = 25
     ramps_for_gain = ramps[-max_ramps_lead:] if len(ramps) > max_ramps_lead else ramps
+    gain_lead = 60
+    for lead in cfg.horizons_min:
+        if lead >= 60:
+            gain_lead = lead
+            break
     ramp_table = lead_time_gains_nowcast(
         store,
         data_dir,
         ramps_for_gain,
         cfg,
-        lead_min=cfg.horizons_min[2] if cfg.horizons_min else 60,
+        lead_min=gain_lead,
     )
+    revision = revision_anticipation_metrics(store, data_dir, cfg, lead_min=gain_lead)
+    ramp_pod = ramp_detection_rates(store, data_dir, ramps, cfg)
     months_live = live_months(store)
     preliminary = months_live < cfg.min_live_months or len(ramps) < cfg.min_ramp_events
     title = "preliminary" if preliminary else "replay"
@@ -458,6 +557,8 @@ def run_evaluate(
         euro_rows=euro_rows,
         euro_start=euro_start,
         euro_end=euro_end,
+        revision=revision,
+        ramp_pod=ramp_pod,
         preliminary=preliminary,
         title=title,
     )
@@ -468,6 +569,8 @@ def run_evaluate(
         "accuracy_rows": accuracy_rows,
         "skill_ci_rows": skill_ci_rows,
         "euro_rows": euro_rows,
+        "revision": revision,
+        "ramp_pod": ramp_pod,
     }
     return meta, report
 
@@ -483,6 +586,8 @@ def render_report(
     euro_rows: list[dict],
     euro_start: datetime | None,
     euro_end: datetime | None,
+    revision: dict,
+    ramp_pod: list[dict],
     preliminary: bool,
     title: str,
 ) -> str:
@@ -524,6 +629,31 @@ def render_report(
                 f"| {row['spread']:.0f} | {row['variant']} | {row['intervals']} | "
                 f"{row['cost_per_mw_year']:.0f} | {row['share_saved_pct']:.1f} |"
             )
+    if revision.get("n", 0):
+        lines.extend(
+            [
+                "",
+                "## Revision anticipation (TV-KF − FG-RT vs next FG-RT change)",
+                "",
+                f"Lead **{revision['lead_min']}** min; pairs **n={revision['n']}**. "
+                f"Pearson **r={revision['pearson_r']:.3f}**; "
+                f"sign agreement **{revision['sign_agreement_pct']:.1f} %**.",
+            ]
+        )
+    if ramp_pod:
+        lines.extend(
+            [
+                "",
+                "## Ramp detection (POD on identified events)",
+                "",
+                "| competitor | detected | events | POD |",
+                "|---|---:|---:|---:|",
+            ]
+        )
+        for row in ramp_pod:
+            lines.append(
+                f"| {row['competitor']} | {row['detected']} | {row['events']} | {row['pod']:.2f} |"
+            )
     if skill_ci_rows:
         lines.extend(["", "## TV-KF − FG-RT daily MAE (bootstrap 95 %, MW)", ""])
         for row in skill_ci_rows:
@@ -560,7 +690,8 @@ def render_report(
             "",
             "## Limitations",
             "",
-            "- Costs and early-warning classifiers are not in this slice (M5 tasks 2–5).",
+            "- Early-warning ROC/Brier vs Fingrid-only baseline pending (M5 task 1.5).",
+            "- Ramp FAR/CSI and euro ramp breakdown not in this slice yet.",
             "- FG-RT history in the live store is still short; headline claims stay preliminary.",
             "- National errors smooth park-level imbalance; intraday spread is assumed for euros.",
             "- Replay nowcast uses ECMWF 00/12 UTC archive only (conservative vs live).",
