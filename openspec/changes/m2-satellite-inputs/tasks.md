@@ -12,7 +12,7 @@
 - [ ] 1.3 Archive backfill for the period covered by M0 data
 
 ## 2. FCI imagery
-- [ ] 2.0 Own FCI L1c reader (no satpy): channels, geolocation via pyproj, calibration to brightness temperature/reflectance, crop; verify against a locally produced satpy reference for 3 images (max abs difference in brightness temperature and lat/lon recorded in the explainer Results) — **2026-12-19:** `sources/fci_l1c.py` reads Tailor netCDF radiance + `pyproj` lon/lat; BT calibration **open**
+- [ ] 2.0 Own FCI L1c reader (no satpy): channels, geolocation via pyproj, calibration to brightness temperature/reflectance, crop; verify against a locally produced satpy reference for 3 images (max abs difference in brightness temperature and lat/lon recorded in the explainer Results) — **2026-12-19:** Planck BT + VIS reflectance (`kappa0`) in `fci_l1c.read_crop`; satpy cross-check **open**
 - [ ] 2.1 Regional crop pipeline every 10 minutes (live) — **2026-12-19:** `vahti fci fetch`, `sources/fci_tailor.py`, VM units `vahti-fci-crop.*` (timer manual enable)
 - [x] 2.2 Retention window and cleanup — `FciCropStore.prune()` + `--prune` on fetch (`retention_days` in `config/fci.yaml`)
 - [ ] 2.3 Archive pulls for selected test periods

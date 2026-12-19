@@ -5,7 +5,12 @@ from __future__ import annotations
 import numpy as np
 from netCDF4 import Dataset
 
-from tuulivahti.sources.fci_l1c import list_radiance_variables, lonlat_from_xy, read_crop
+from tuulivahti.sources.fci_l1c import (
+    brightness_temperature_k,
+    list_radiance_variables,
+    lonlat_from_xy,
+    read_crop,
+)
 
 
 def _write_mini_crop(path) -> None:
@@ -34,6 +39,17 @@ def _write_mini_crop(path) -> None:
         )
         rad[:] = np.arange(ny * nx, dtype=np.float32).reshape(ny, nx)
         rad.setncattr("unit", "mW.m-2.sr-1.(cm-1)-1")
+        ir = dataset.createVariable(
+            "ir_105_effective_radiance",
+            "f4",
+            ("y", "x"),
+            fill_value=-2_147_483_648.0,
+        )
+        ir[:] = 50.0
+        ir.setncattr("planck_fk1", 1.0e10)
+        ir.setncattr("planck_fk2", 1000.0)
+        ir.setncattr("planck_bc1", 0.0)
+        ir.setncattr("planck_bc2", 0.0)
 
 
 def test_fci_l1c__read_crop_synthetic(tmp_path):
@@ -42,13 +58,23 @@ def test_fci_l1c__read_crop_synthetic(tmp_path):
     _write_mini_crop(path)
     with Dataset(path, "r") as dataset:
         names = list_radiance_variables(dataset)
-    assert names == ["vis_06_effective_radiance"]
+    assert names == ["ir_105_effective_radiance", "vis_06_effective_radiance"]
     crop = read_crop(path)
     assert crop.sensing_start_utc is not None
     assert crop.radiance["vis_06"].shape == (4, 5)
     assert crop.lon.shape == crop.lat.shape == (4, 5)
     assert np.nanmin(crop.lon) > 0
     assert np.nanmax(crop.lat) > 50
+    assert "ir_105" in crop.brightness_temperature_k
+    assert crop.brightness_temperature_k["ir_105"].shape == (4, 5)
+
+
+def test_fci_l1c__brightness_temperature_planck():
+    """IR radiance with Planck metadata converts to Kelvin."""
+    rad = np.array([[10.0, 20.0], [30.0, 40.0]])
+    bt = brightness_temperature_k(rad, fk1=1.0e10, fk2=1000.0, bc1=0.0, bc2=0.0)
+    assert np.all(np.isfinite(bt))
+    assert bt[1, 1] > bt[0, 0]
 
 
 def test_fci_l1c__lonlat_increasing_with_east_north():

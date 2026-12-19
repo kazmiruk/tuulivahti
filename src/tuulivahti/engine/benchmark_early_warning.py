@@ -31,6 +31,8 @@ log = logging.getLogger(__name__)
 
 FEATURES_NOWCAST = FEATURES_WIND + ["tvkf_minus_fg_da"]
 RECALL_TARGET = 0.70
+SEED = 11
+BOOTSTRAP_DRAWS = 200
 
 
 def _attach_nowcast(
@@ -65,6 +67,24 @@ def _precision_at_recall(y_true: np.ndarray, proba: np.ndarray, recall: float) -
     return float(top.mean()) if top.size else 0.0
 
 
+def _bootstrap_auc(y_true: np.ndarray, proba: np.ndarray, draws: int) -> tuple[float, float]:
+    rng = np.random.default_rng(SEED)
+    n = y_true.size
+    if n < 10 or len(np.unique(y_true)) < 2:
+        auc = float(roc_auc_score(y_true, proba))
+        return auc, auc
+    scores: list[float] = []
+    for _ in range(draws):
+        idx = rng.integers(0, n, n)
+        if len(np.unique(y_true[idx])) < 2:
+            continue
+        scores.append(float(roc_auc_score(y_true[idx], proba[idx])))
+    if not scores:
+        auc = float(roc_auc_score(y_true, proba))
+        return auc, auc
+    return float(np.percentile(scores, 2.5)), float(np.percentile(scores, 97.5))
+
+
 def _fit_binary(
     train: pl.DataFrame,
     test: pl.DataFrame,
@@ -81,10 +101,14 @@ def _fit_binary(
     model = LogisticRegression(max_iter=500, class_weight="balanced")
     model.fit(scaler.fit_transform(x_train), y_train)
     proba = model.predict_proba(scaler.transform(x_test))[:, 1]
+    auc = float(roc_auc_score(y_test, proba))
+    auc_lo, auc_hi = _bootstrap_auc(y_test, proba, BOOTSTRAP_DRAWS)
     return {
         "n_train": train.height,
         "n_test": test.height,
-        "auc": float(roc_auc_score(y_test, proba)),
+        "auc": auc,
+        "auc_ci_low": auc_lo,
+        "auc_ci_high": auc_hi,
         "brier": float(brier_score_loss(y_test, proba)),
         "precision_at_recall": _precision_at_recall(y_test, proba, RECALL_TARGET),
     }

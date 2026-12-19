@@ -173,3 +173,56 @@ def test_fingrid_benchmark__revision_anticipation_sign_agreement():
     )
     assert metrics["n"] >= 1
     assert metrics["sign_agreement_pct"] == 100.0
+
+
+def test_fingrid_benchmark__ramp_detection_pod_far_csi():
+    """Scenario: POD/FAR/CSI — TV-KF detects ramp; FG-RT misses; FP counted on calm windows."""
+    cfg = BenchmarkConfig(ramp_window_min=60, ramp_fraction_capacity=0.05, detect_fraction=0.5)
+    t0 = datetime(2026, 1, 1, 10, 0, tzinfo=UTC)
+    actual_rows = []
+    value = 2000.0
+    ts = t0
+    ramp_start = t0 + timedelta(hours=1, minutes=45)
+    ramp_end = ramp_start + timedelta(minutes=60)
+    while ts <= ramp_end + timedelta(hours=1):
+        if ts >= ramp_start:
+            value += 200.0
+        actual_rows.append(_series_row("wind_actual_15m", ts, value))
+        ts += timedelta(minutes=15)
+    capacity = [_series_row("wind_capacity_fcst_basis", t0, 6000.0, issued=t0)]
+    issue_tv = ramp_start - timedelta(minutes=30)
+    issue_fg = ramp_start + timedelta(minutes=30)
+    fg_rows = [
+        _series_row("wind_fcst_fg_rt", ramp_start, 2000.0, issued=issue_fg),
+        _series_row("wind_fcst_fg_rt", ramp_end, 2050.0, issued=issue_fg),
+    ]
+    tv_rows = [
+        _series_row("nowcast_tvkf", ramp_start, 2000.0, issued=issue_tv),
+        _series_row("nowcast_tvkf", ramp_end, 2500.0, issued=issue_tv),
+    ]
+
+    class FakeStore:
+        def read(self, key: str) -> pl.DataFrame:
+            if key == "wind_actual_15m":
+                return pl.DataFrame(actual_rows)
+            if key == "wind_capacity_fcst_basis":
+                return pl.DataFrame(capacity)
+            if key == "wind_fcst_fg_rt":
+                return pl.DataFrame(fg_rows)
+            if key == "nowcast_tvkf":
+                return pl.DataFrame(tv_rows)
+            raise KeyError(key)
+
+    store = FakeStore()  # type: ignore[arg-type]
+    event = fb.RampEvent(ramp_start, ramp_end, delta_mw=800.0, capacity_mw=6000.0)
+    rows = fb.ramp_detection_metrics(
+        store,
+        __import__("pathlib").Path("/nonexistent"),
+        [event],
+        cfg,
+    )
+    by_name = {row["competitor"]: row for row in rows}
+    assert by_name["TV-KF"]["tp"] == 1
+    assert by_name["FG-RT"]["tp"] == 0
+    assert by_name["TV-KF"]["pod"] == 1.0
+    assert 0.0 <= by_name["TV-KF"]["far"] <= 1.0

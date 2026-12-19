@@ -31,6 +31,8 @@ class FciCrop:
     lat: np.ndarray
     radiance: dict[str, np.ndarray] = field(default_factory=dict)
     units: dict[str, str] = field(default_factory=dict)
+    brightness_temperature_k: dict[str, np.ndarray] = field(default_factory=dict)
+    reflectance: dict[str, np.ndarray] = field(default_factory=dict)
 
 
 def _parse_sensing_time(raw: str | None) -> datetime | None:
@@ -71,6 +73,31 @@ def _mask_fill(values: np.ndarray, fill_value: float | None) -> np.ndarray:
     return np.ma.filled(out, np.nan)
 
 
+def planck_from_variable(var) -> tuple[float, float, float, float] | None:
+    """GOES-R style Planck coefficients on an IR radiance variable, if present."""
+    keys = ("planck_fk1", "planck_fk2", "planck_bc1", "planck_bc2")
+    if not all(hasattr(var, key) for key in keys):
+        return None
+    return tuple(float(getattr(var, key)) for key in keys)
+
+
+def brightness_temperature_k(
+    radiance: np.ndarray,
+    fk1: float,
+    fk2: float,
+    bc1: float,
+    bc2: float,
+) -> np.ndarray:
+    """Convert spectral radiance to brightness temperature (Kelvin)."""
+    safe = np.where(radiance > 0, radiance, np.nan)
+    return fk2 / np.log(fk1 / safe + 1.0) - bc1 - bc2
+
+
+def reflectance_from_vis(radiance: np.ndarray, kappa0: float) -> np.ndarray:
+    """Approximate reflectance factor for a VIS channel (`kappa0` from L1c metadata)."""
+    return radiance * float(kappa0) / np.pi
+
+
 def list_radiance_variables(dataset: Dataset) -> list[str]:
     """Channel variable names (…_effective_radiance) with (y, x) dimensions."""
     names: list[str] = []
@@ -99,12 +126,21 @@ def read_crop(path: Path) -> FciCrop:
         )
         radiance: dict[str, np.ndarray] = {}
         units: dict[str, str] = {}
+        brightness: dict[str, np.ndarray] = {}
+        refl: dict[str, np.ndarray] = {}
         for name in list_radiance_variables(dataset):
             var = dataset.variables[name]
             channel = re.sub(r"_effective_radiance$", "", name)
             fill = float(getattr(var, "_FillValue", _FILL))
-            radiance[channel] = _mask_fill(np.asarray(var[:]), fill)
+            array = _mask_fill(np.asarray(var[:]), fill)
+            radiance[channel] = array
             units[channel] = str(getattr(var, "unit", "radiance"))
+            planck = planck_from_variable(var)
+            if planck is not None:
+                brightness[channel] = brightness_temperature_k(array, *planck)
+            kappa0 = getattr(var, "kappa0", None)
+            if kappa0 is not None and channel.startswith("vis_"):
+                refl[channel] = reflectance_from_vis(array, float(kappa0))
     return FciCrop(
         path=path,
         sensing_start_utc=sensing,
@@ -112,4 +148,6 @@ def read_crop(path: Path) -> FciCrop:
         lat=lat,
         radiance=radiance,
         units=units,
+        brightness_temperature_k=brightness,
+        reflectance=refl,
     )

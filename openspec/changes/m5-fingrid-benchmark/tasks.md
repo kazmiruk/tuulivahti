@@ -3,9 +3,9 @@
 ## 1. Benchmark engine
 - [x] 1.1 Competitor loaders from stored snapshots (FG-DA, FG-RT, PERS, EC, TV-*) — **2026-12-19:** FG-DA/FG-RT/PERS/TV-KF replay via `engine/fingrid_benchmark.py`; EC/TV-NS/TV-AMV/TV-FULL pending M4.
 - [x] 1.2 Accuracy by horizon and quantile calibration — MAE/RMSE/% capacity and skill vs FG-RT at 15–240 min (`vahti benchmark --evaluate`); quantile calibration **open**.
-- [x] 1.3 Ramp events, detection metrics, lead-time gain — ramp list + TV-KF vs FG-RT detection (50 % rule); POD on events in report; FAR/CSI **open**.
+- [x] 1.3 Ramp events, detection metrics, lead-time gain — ramp list + lead-time gain; POD/FAR/CSI with non-event sample in report.
 - [x] 1.4 Revision anticipation — Pearson + sign agreement TV-KF−FG-RT vs next FG-RT snapshot (`revision_anticipation_metrics`, report section)
-- [x] 1.5 Early-warning evaluation vs Fingrid-only baseline — logistic replay table (`benchmark_early_warning.py`, hold-out); bootstrap CIs **open**
+- [x] 1.5 Early-warning evaluation vs Fingrid-only baseline — logistic replay + bootstrap AUC CI (`benchmark_early_warning.py`)
 - [ ] 1.6 Rolling origin, strata, bootstrap, minimum-sample gate
 
 ## 2. Euros

@@ -457,12 +457,32 @@ def revision_anticipation_metrics(
     delta_arr = np.asarray(deltas)
     corr = float(np.corrcoef(dev_arr, delta_arr)[0, 1])
     sign_agree = float(np.mean(np.sign(dev_arr) == np.sign(delta_arr)))
+    low, high = _pair_bootstrap_corr(dev_arr, delta_arr, cfg.bootstrap_draws)
     return {
         "lead_min": lead_min,
         "n": n,
         "pearson_r": corr,
+        "pearson_r_ci_low": low,
+        "pearson_r_ci_high": high,
         "sign_agreement_pct": 100.0 * sign_agree,
     }
+
+
+def _pair_bootstrap_corr(dev: np.ndarray, delta: np.ndarray, draws: int) -> tuple[float, float]:
+    rng = np.random.default_rng(SEED)
+    n = dev.size
+    point = float(np.corrcoef(dev, delta)[0, 1]) if n >= 2 else 0.0
+    if n < 3:
+        return point, point
+    samples: list[float] = []
+    for _ in range(draws):
+        idx = rng.integers(0, n, n)
+        if np.std(dev[idx]) < 1e-9 or np.std(delta[idx]) < 1e-9:
+            continue
+        samples.append(float(np.corrcoef(dev[idx], delta[idx])[0, 1]))
+    if not samples:
+        return point, point
+    return float(np.percentile(samples, 2.5)), float(np.percentile(samples, 97.5))
 
 
 def _nowcast_snapshots(store: Store, data_dir: Path) -> pl.DataFrame:
@@ -475,30 +495,87 @@ def _nowcast_snapshots(store: Store, data_dir: Path) -> pl.DataFrame:
     return snap.select("ts_start_utc", "issued_at_utc", "value")
 
 
-def ramp_detection_rates(
+def _false_alarms(
+    snap: pl.DataFrame,
+    negatives: list[RampEvent],
+    cfg: BenchmarkConfig,
+) -> int:
+    """Detections on sub-threshold actual windows (proxy for FAR numerator)."""
+    count = 0
+    for event in negatives[:120]:
+        if first_detection_time(snap, event, cfg, before=event.end_utc) is not None:
+            count += 1
+    return count
+
+
+def _negative_ramp_windows(
+    store: Store,
+    cfg: BenchmarkConfig,
+    positives: list[RampEvent],
+    *,
+    max_count: int = 120,
+) -> list[RampEvent]:
+    """Windows with actual change below ramp threshold (non-events)."""
+    actual = store.read(ACTUAL_KEY).sort("ts_start_utc")
+    cap = store.read(CAPACITY_KEY).sort("ts_start_utc")
+    joined = actual.join_asof(
+        cap.rename({"value": "capacity_mw", "ts_start_utc": "cap_ts"}),
+        left_on="ts_start_utc",
+        right_on="cap_ts",
+    )
+    window_steps = max(1, cfg.ramp_window_min // 15)
+    positive_starts = {event.start_utc for event in positives}
+    negatives: list[RampEvent] = []
+    frame = joined
+    for index in range(frame.height - window_steps):
+        start = frame["ts_start_utc"][index]
+        if start in positive_starts:
+            continue
+        end = frame["ts_start_utc"][index + window_steps]
+        delta = float(frame["value"][index + window_steps] - frame["value"][index])
+        capacity = float(frame["capacity_mw"][index])
+        if capacity <= 0 or abs(delta) >= cfg.ramp_fraction_capacity * capacity:
+            continue
+        negatives.append(RampEvent(start, end, delta, capacity))
+        if len(negatives) >= max_count:
+            break
+    return negatives
+
+
+def ramp_detection_metrics(
     store: Store,
     data_dir: Path,
     events: list[RampEvent],
     cfg: BenchmarkConfig,
 ) -> list[dict]:
-    """Share of ramp events detected before ramp end (POD proxy on actual ramps)."""
+    """POD, FAR and CSI on ramp events plus a non-event sample."""
     if not events:
         return []
     fg_rt = store.read(FG_RT)
     tvkf = _nowcast_snapshots(store, data_dir)
+    negatives = _negative_ramp_windows(store, cfg, events)
     rows = []
     for label, snap in (("FG-RT", fg_rt), ("TV-KF", tvkf)):
-        detected = sum(
+        tp = sum(
             1
             for event in events
             if first_detection_time(snap, event, cfg, before=event.end_utc) is not None
         )
+        fn = len(events) - tp
+        fp = _false_alarms(snap, negatives, cfg)
+        far = fp / (fp + tp) if (fp + tp) > 0 else 0.0
+        csi = tp / (tp + fp + fn) if (tp + fp + fn) > 0 else 0.0
         rows.append(
             {
                 "competitor": label,
                 "events": len(events),
-                "detected": detected,
-                "pod": detected / len(events),
+                "tp": tp,
+                "fp": fp,
+                "fn": fn,
+                "pod": tp / len(events),
+                "far": far,
+                "csi": csi,
+                "negatives_sampled": len(negatives),
             }
         )
     return rows
@@ -582,7 +659,7 @@ def run_evaluate(
         lead_min=gain_lead,
     )
     revision = revision_anticipation_metrics(store, data_dir, cfg, lead_min=gain_lead)
-    ramp_pod = ramp_detection_rates(store, data_dir, ramps, cfg)
+    ramp_pod = ramp_detection_metrics(store, data_dir, ramps, cfg)
     early_rows: list[dict] = []
     if imbalance_cfg is not None:
         from tuulivahti.engine.benchmark_early_warning import early_warning_rows
@@ -694,8 +771,10 @@ def render_report(
                 "## Revision anticipation (TV-KF − FG-RT vs next FG-RT change)",
                 "",
                 f"Lead **{revision['lead_min']}** min; pairs **n={revision['n']}**. "
-                f"Pearson **r={revision['pearson_r']:.3f}**; "
-                f"sign agreement **{revision['sign_agreement_pct']:.1f} %**.",
+                f"Pearson **r={revision['pearson_r']:.3f}** "
+                f"[{revision.get('pearson_r_ci_low', revision['pearson_r']):.3f}, "
+                f"{revision.get('pearson_r_ci_high', revision['pearson_r']):.3f}] "
+                f"(bootstrap); sign agreement **{revision['sign_agreement_pct']:.1f} %**.",
             ]
         )
     if early_rows:
@@ -704,14 +783,16 @@ def render_report(
                 "",
                 "## Early warning (hold-out, logistic)",
                 "",
-                "| lead | target | model | n_test | AUC | Brier | prec@70%rec |",
+                "| lead | target | model | n_test | AUC [95%] | Brier | prec@70%rec |",
                 "|---:|---|---|---:|---:|---:|---:|",
             ]
         )
         for row in early_rows:
             lines.append(
                 f"| {row['lead_min']} | {row['target']} | {row['model']} | {row['n_test']} | "
-                f"{row['auc']:.3f} | {row['brier']:.3f} | {row['precision_at_recall']:.2f} |"
+                f"{row['auc']:.3f} [{row.get('auc_ci_low', row['auc']):.3f},"
+                f"{row.get('auc_ci_high', row['auc']):.3f}] | "
+                f"{row['brier']:.3f} | {row['precision_at_recall']:.2f} |"
             )
     if euro_ramp_rows:
         lines.extend(
@@ -732,15 +813,16 @@ def render_report(
         lines.extend(
             [
                 "",
-                "## Ramp detection (POD on identified events)",
+                "## Ramp detection (events + non-event sample)",
                 "",
-                "| competitor | detected | events | POD |",
-                "|---|---:|---:|---:|",
+                "| competitor | TP | FP | FN | POD | FAR | CSI |",
+                "|---|---:|---:|---:|---:|---:|---:|",
             ]
         )
         for row in ramp_pod:
             lines.append(
-                f"| {row['competitor']} | {row['detected']} | {row['events']} | {row['pod']:.2f} |"
+                f"| {row['competitor']} | {row['tp']} | {row['fp']} | {row['fn']} | "
+                f"{row['pod']:.2f} | {row['far']:.2f} | {row['csi']:.2f} |"
             )
     if skill_ci_rows:
         lines.extend(["", "## TV-KF − FG-RT daily MAE (bootstrap 95 %, MW)", ""])
