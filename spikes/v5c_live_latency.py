@@ -67,7 +67,7 @@ def poll_collection(
     coll = store.get_collection(collection_id)
     now = dt.datetime.now(dt.UTC)
     window_start = now - dt.timedelta(hours=2)
-    for product in coll.search(dt=window_start):
+    for product in coll.search(dtstart=window_start, dtend=now):
         pid = str(product)
         if pid in seen:
             continue
