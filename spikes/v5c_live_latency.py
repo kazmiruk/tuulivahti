@@ -28,7 +28,7 @@ OUT = ROOT / "spikes" / "output" / "v5c_live_latency.jsonl"
 SUMMARY = ROOT / "spikes" / "output" / "v5c_live_latency_summary.json"
 AMV_COLLECTION = "EO:EUM:DAT:0998"
 # MTG FCI L1C full-disk (verify in catalogue); override with --fci-collection.
-DEFAULT_FCI = "EO:EUM:DAT:0660"
+DEFAULT_FCI = "EO:EUM:DAT:0662"
 
 
 def read_env() -> dict[str, str]:

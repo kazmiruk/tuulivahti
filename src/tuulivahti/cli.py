@@ -586,6 +586,10 @@ def benchmark(
             help="Fingrid benchmark (FG-DA/FG-RT/PERS/TV-KF); writes reports/fingrid_benchmark.md.",
         ),
     ] = False,
+    html: Annotated[
+        bool,
+        typer.Option("--html", help="Also write reports/fingrid_benchmark.html."),
+    ] = False,
 ) -> None:
     """M5: benchmark against Fingrid (preliminary until ≥3 live months)."""
     if not evaluate:
@@ -593,10 +597,12 @@ def benchmark(
         raise typer.Exit(code=EXIT_USAGE)
     from tuulivahti.config import load_benchmark_config
     from tuulivahti.engine.fingrid_benchmark import run_evaluate
+    from tuulivahti.report import benchmark_html
 
     paths, _catalog, store, _event_store, _plugins = _open_project(path)
     cfg = load_benchmark_config(paths.config_dir / "benchmark.yaml")
-    meta, report = run_evaluate(store, paths.data_dir, cfg)
+    settle_cfg = load_settle_config(paths.config_dir / "settle.yaml")
+    meta, report = run_evaluate(store, paths.data_dir, cfg, settle_cfg)
     out = paths.root / "reports" / "fingrid_benchmark.md"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(report, encoding="utf-8")
@@ -604,6 +610,20 @@ def benchmark(
     typer.echo(
         f"wrote {out} ({tag}, ramps={meta['ramp_events']}, live_months={meta['live_months']})"
     )
+    if html:
+        html_out = paths.root / "reports" / "fingrid_benchmark.html"
+        html_out.write_text(
+            benchmark_html.render(
+                preliminary=meta["preliminary"],
+                live_months=meta["live_months"],
+                ramp_count=meta["ramp_events"],
+                accuracy_rows=meta["accuracy_rows"],
+                euro_rows=meta["euro_rows"],
+                skill_ci_rows=meta["skill_ci_rows"],
+            ),
+            encoding="utf-8",
+        )
+        typer.echo(f"wrote {html_out}")
 
 
 @app.command()
